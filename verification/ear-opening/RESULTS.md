@@ -2,9 +2,9 @@
 
 Result: **PASS within the stated bounds; no product finding.**
 
-Reviewed product source: `ebb6e50e4650959b1459abddcae760a53b6128d2`.
-Verified on 2026-11-25 using Apple Swift 6.3.3 (`swiftlang-6.3.3.1.3 clang-2100.1.1.101`),
-the project's SDK wrapper, Swift Testing, and Python 3.9.6. Exact product hashes and the
+Reviewed product source: `9045a31bfc7fa8ec0d869d7d57a17e30590bb0a8`.
+Verified on 2026-11-28 using Apple Swift 6.4 (`swiftlang-6.4.0.34.1 clang-2100.3.34.1`),
+the project's SDK wrapper, Swift Testing, and Python 3.14.9. Exact product hashes and the
 toolchain record are in `coverage.json`.
 
 The selector is deterministic, so bounded enumeration runs against production Swift rather
