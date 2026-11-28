@@ -78,7 +78,7 @@ public final class NotchLibrary {
         guard !SearchWords.words(in: query).isEmpty else { return entries }
         let byName = entries.filter { SearchWords.matches(query, in: [$0.title]) }
         let byWord = entries.filter { entry in
-            !byName.contains(entry) && SearchWords.matches(query, in: [entry.title] + ModuleCatalog.info(entry.id).keywords)
+            !byName.contains(entry) && SearchWords.matches(query, in: [entry.title] + ModuleCatalog.info(entry.id).keywords, prefixFrom: 3)
         }
         return byName + byWord
     }

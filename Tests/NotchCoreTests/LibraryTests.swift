@@ -96,9 +96,9 @@ struct LibraryTests {
         #expect(model.showsLibrary)
         // An arrow key means the keyboard: the search takes typing.
         #expect(model.library.isTyping)
+        // Nothing ringed yet: → goes straight back.
         #expect(model.handleKey(Self.right))
-        #expect(model.handleKey(Self.right))
-        #expect(model.currentPlace == .library || model.currentPlace == .home)
+        #expect(model.showsHome)
     }
 
     @Test func theLibraryButtonComesAndGoesBackWhereYouWere() {
@@ -239,7 +239,8 @@ struct LibraryTests {
         model.setLibraryQuery("todo")
         #expect(model.libraryResults.map(\.id) == ["notes"])
         model.setLibraryQuery("AI")
-        #expect(Set(model.libraryResults.map(\.id)).isSuperset(of: ["agents", "aiUsage"]))
+        // Not the Shelf: "ai" only starts its word "AirDrop".
+        #expect(Set(model.libraryResults.map(\.id)) == ["agents", "aiUsage"])
         // "ai" starts the name "AI Usage": it comes before Agents, found by a word.
         #expect(model.libraryResults.first?.id == "aiUsage")
     }
@@ -282,7 +283,8 @@ struct LibraryTests {
         model.toggleLibrary()
         let ids = model.libraryResults.map(\.id)
         #expect(ids.count == 3)
-        #expect(model.handleKey(Self.right))
+        // ↓ starts the ring on the first tile.
+        #expect(model.handleKey(Self.down))
         #expect(model.library.highlight == ids.first)
         #expect(model.handleKey(Self.down))
         // Fewer tiles than a row: ↓ has nowhere to go.
@@ -369,9 +371,12 @@ struct LibraryTests {
         model.toggleLibrary()
         model.openFromLibrary("notes")
         #expect(asked == ["notes"])
-        #expect(model.showsLibrary)
+        // The notch closes, so it doesn't cover the card.
+        #expect(model.state != .expanded)
+        model.open()
         model.openModuleCard("shelf")
         #expect(asked == ["notes", "shelf"])
+        #expect(model.state != .expanded)
     }
 
     // MARK: Recently used
@@ -403,6 +408,16 @@ struct LibraryTests {
         model.toggleHome()
         model.toggleHome()
         #expect(model.arrangement.recent.prefix(3) == ["timer", "shelf", "nowPlaying"])
+    }
+
+    @Test func practiceNotchesLeaveRecentlyUsedAlone() {
+        let model = makeModel(["nowPlaying", "shelf"])
+        model.homeLeavesOutMissing = true
+        model.open()
+        model.select("shelf")
+        model.toggleHome()
+        model.toggleHome()
+        #expect(model.arrangement.recent.isEmpty)
     }
 
     @Test func recentlyUsedSkipsModulesThatAreOff() {

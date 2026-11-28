@@ -334,7 +334,12 @@ public final class NotchViewModel {
     /// A module's page came up in the open notch: statistics, and the Library's Recently used.
     private func moduleShown(_ moduleID: String) {
         onModuleShown?(moduleID)
-        arrangement.noteOpened(moduleID)
+        noteRecent(moduleID)
+    }
+
+    /// Recently used, for the real notch only: a practice notch shares the person's arrangement.
+    private func noteRecent(_ moduleID: String) {
+        if !homeLeavesOutMissing { arrangement.noteOpened(moduleID) }
     }
 
     /// Opens or closes Home in the open notch. With no module to go back to, Home stays. From the Library,
@@ -446,7 +451,7 @@ public final class NotchViewModel {
         resetHub()
         if state == .expanded {
             module.notchDidOpen()
-            arrangement.noteOpened(module.moduleID)
+            noteRecent(module.moduleID)
         }
     }
 
@@ -594,7 +599,7 @@ public final class NotchViewModel {
     public func openFromLibrary(_ moduleID: String) {
         guard showsLibrary else { return }
         guard modules.contains(where: { $0.moduleID == moduleID }) else {
-            openAppPage?(.module(moduleID))
+            openModuleCard(moduleID)
             return
         }
         select(moduleID, entrance: libraryTileAnchors[moduleID].map { .grow(from: $0) })
@@ -631,7 +636,9 @@ public final class NotchViewModel {
     private func moveLibraryHighlight(by step: Int, leavesAtEnds: Bool) {
         let ids = libraryResults.map(\.id)
         guard let current = library.highlight, let index = ids.firstIndex(of: current) else {
-            if ids.isEmpty, leavesAtEnds { showAdjacentPlace(forward: step > 0, byKey: true); return }
+            // Nothing ringed yet: ←/→ go on along the bar (← into the Library, → straight back); ↓/↑ and
+            // typing start the ring.
+            if leavesAtEnds { showAdjacentPlace(forward: step > 0, byKey: true); return }
             library.highlight = step > 0 ? ids.first : ids.last
             return
         }
@@ -691,9 +698,12 @@ public final class NotchViewModel {
         if !showing { holdReleased() }
     }
 
-    /// Opens the app window on a module's card (its settings open when it's switched on).
+    /// Opens the app window on a module's card (its settings open when it's switched on), and closes the
+    /// notch so it doesn't cover the card.
     public func openModuleCard(_ moduleID: String) {
-        openAppPage?(.module(moduleID))
+        guard let openAppPage else { return }
+        openAppPage(.module(moduleID))
+        close()
     }
 
     /// Home is there unless the person chose tabs only (Notch settings).

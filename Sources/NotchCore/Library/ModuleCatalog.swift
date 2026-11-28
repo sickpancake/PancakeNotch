@@ -45,10 +45,12 @@ enum SearchWords {
     }
 
     /// Whether every word of `search` starts a word in `texts`. An empty search matches everything.
-    static func matches(_ search: String, in texts: [String]) -> Bool {
+    /// Each typed word starts one of the words in `texts`; words shorter than `prefixFrom` must match a whole
+    /// word ("ai" finds AI, not AirDrop).
+    static func matches(_ search: String, in texts: [String], prefixFrom: Int = 1) -> Bool {
         let typed = words(in: search)
         guard !typed.isEmpty else { return true }
         let own = words(in: texts.joined(separator: " "))
-        return typed.allSatisfy { word in own.contains { $0.hasPrefix(word) } }
+        return typed.allSatisfy { word in own.contains { word.count >= prefixFrom ? $0.hasPrefix(word) : $0 == word } }
     }
 }
