@@ -53,6 +53,17 @@ struct NotchLayoutTests {
         #expect(panel.convertToScreen(container.convert(container.content.frame, to: nil)).maxY == edge.y)
     }
 
+    @MainActor @Test func collapsedTargetCatchesADragJumpingBesideTheCameraOnlyWhilePrepared() {
+        let layout = NotchLayout(geometry: geometry)
+        let edge = CGPoint(x: geometry.notchRect.minX - 30, y: geometry.screenFrame.maxY)
+        let closed = NotchPanel.frame(for: layout, state: .closed)
+        let prepared = NotchPanel.frame(for: layout, state: .closed, preparesForDrop: true)
+        #expect(!closed.contains(edge))
+        #expect(prepared.contains(edge))
+        #expect(prepared.height == closed.height)
+        #expect(!prepared.contains(CGPoint(x: layout.outlineFrame(for: .expanded).maxX, y: edge.y)))
+    }
+
     @Test(arguments: NotchState.allCases)
     func windowFitsStateCenteredAtScreenTop(state: NotchState) {
         let layout = NotchLayout(geometry: geometry)

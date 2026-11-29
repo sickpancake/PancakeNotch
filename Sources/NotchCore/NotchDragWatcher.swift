@@ -18,6 +18,8 @@ final class NotchDragWatcher {
     /// The screen y a drag carrying this pasteboard must stay below while it's in the area, or `nil`
     /// to let it reach the top. Asked once per drag, when it's accepted.
     var floor: (NSPasteboard) -> CGFloat? = { _ in nil }
+    /// The first external drag event and its end, even when the source owns the drag pasteboard.
+    var onTrackingChange: (Bool) -> Void = { _ in }
     /// Whether the notch is open now.
     var isOpen: () -> Bool = { false }
     /// The drag came near: open the notch.
@@ -36,6 +38,11 @@ final class NotchDragWatcher {
     private var pasteboard: NSPasteboard?
     /// The content drag's floor (see `floor`), set when it's accepted.
     private var floorY: CGFloat?
+    private var tracking = false {
+        didSet {
+            if tracking != oldValue { onTrackingChange(tracking) }
+        }
+    }
     /// The notch is open because of this drag.
     private var didOpen = false
     /// The last time this drag asked the notch to open.
@@ -69,6 +76,7 @@ final class NotchDragWatcher {
         let local = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { [weak self] event in
             MainActor.assumeIsolated {
                 guard let self else { return }
+                self.tracking = false
                 let count = DragPasteboard.changeCount
                 if event.type == .leftMouseDown { self.drags.ownPressed(count: count) } else { self.drags.settled(count: count) }
             }
@@ -82,6 +90,7 @@ final class NotchDragWatcher {
         monitors = []
         press = .other
         pasteboard = nil
+        tracking = false
         didOpen = false
     }
 
@@ -90,17 +99,20 @@ final class NotchDragWatcher {
     func dragSettled() {
         guard isRunning else { return }
         drags.settled(count: DragPasteboard.changeCount)
+        tracking = false
     }
 
     private func pressed() {
         drags.pressed(count: DragPasteboard.changeCount)
         press = .unknown
+        tracking = false
         didOpen = false
         lastDockCheck = .distantPast
     }
 
     private func dragged() {
         guard press != .other else { return }
+        tracking = true
         var location = NSEvent.mouseLocation
         let zone = zone()
         let isNear = NotchLayout.area(zone, contains: location)
@@ -120,14 +132,11 @@ final class NotchDragWatcher {
                 self.pasteboard = pasteboard
                 floorY = floor(pasteboard)
             } else {
+                tracking = false
                 logger.info("Drag near the notch not taken: \(pasteboard.types?.map(\.rawValue) ?? [], privacy: .public)")
             }
         }
         guard press == .content, let pasteboard else { return }
-        if isNear, let floorY, let point = MissionControlDragGuard.floorPoint(for: location, zone: zone, floorY: floorY) {
-            MissionControlDragGuard.movePointer(to: point)
-            location = point
-        }
         if isNear != didOpen {
             // Entered or left the area: AppKit's own drag events only start once the pointer is over the window.
             didOpen = isNear
@@ -136,7 +145,14 @@ final class NotchDragWatcher {
             // It couldn't open (Mission Control was up): try again while the drag stays near.
             approach(pasteboard)
         }
-        if isNear { onMove(pasteboard, location) }
+        if isNear {
+            // The floor is outside the collapsed window; make it a drop target before moving there.
+            if isOpen(), let floorY, let point = MissionControlDragGuard.floorPoint(for: location, zone: zone, floorY: floorY) {
+                MissionControlDragGuard.movePointer(to: point)
+                location = point
+            }
+            onMove(pasteboard, location)
+        }
     }
 
     private func approach(_ pasteboard: NSPasteboard) {
@@ -148,6 +164,7 @@ final class NotchDragWatcher {
         drags.settled(count: DragPasteboard.changeCount)
         press = .other
         pasteboard = nil
+        tracking = false
         guard didOpen else { return }
         didOpen = false
         onLeave()

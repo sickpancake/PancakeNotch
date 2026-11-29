@@ -78,6 +78,14 @@ final class NotchContainerView: NSView {
         content.frame = Self.contentFrame(in: bounds, contentSize: contentSize).offsetBy(dx: 0, dy: -topInset)
     }
 
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        guard window is NotchPanel else { return }
+        // WindowServer passes drags through clear pixels. Back only the offscreen top edge.
+        NSColor.black.setFill()
+        bounds.divided(atDistance: NotchPanel.topOutset, from: .maxYEdge).slice.fill()
+    }
+
     /// Centered horizontally, flush with the top edge (AppKit's y axis points up).
     nonisolated static func contentFrame(in bounds: CGRect, contentSize: CGSize) -> CGRect {
         CGRect(

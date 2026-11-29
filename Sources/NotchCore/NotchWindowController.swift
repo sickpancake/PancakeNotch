@@ -199,7 +199,7 @@ public final class NotchWindowController {
             layout.isPeeking = model.layout.isPeeking
             model.layout = layout
             container?.contentSize = layout.largestWindowSize
-            panel.setFrame(NotchPanel.frame(for: model.layout, state: model.state), display: true)
+            panel.fit(model.layout, state: model.state)
             model.updatePeekHover()
         } else {
             createPanel(layout: layout)
@@ -235,6 +235,12 @@ public final class NotchWindowController {
             model?.module(accepting: pasteboard) != nil
         }
         dragWatcher.floor = { [weak model] in model?.dragFloor(for: $0) }
+        dragWatcher.onTrackingChange = { [weak panel, weak model] dragging in
+            guard let panel, let model else { return }
+            let guarded = dragging && model.modules.contains { $0.keepsDragsBelowMenuBar }
+            panel.preparesForDrop = guarded
+            panel.fit(model.layout, state: model.state)
+        }
         dragWatcher.isOpen = { [weak model] in model?.state == .expanded }
         dragWatcher.onApproach = { [weak self, weak model] pasteboard in
             self?.logger.info("File drag approaching the notch: opening early")
@@ -289,9 +295,7 @@ public final class NotchWindowController {
         panel.keyHandler = { [weak model] event in model?.handleKey(event) ?? false }
         model.fitWindow = { [weak self, weak panel, weak model] state in
             guard let panel, let model else { return }
-            let frame = NotchPanel.frame(for: model.layout, state: state)
-            // Called before and after every transition: a frame that didn't change needs no redraw.
-            if panel.frame != frame { panel.setFrame(frame, display: true) }
+            panel.fit(model.layout, state: state)
             // A transition's end (the size asked for is the state it settled in) after the shortcut's reveal.
             if state == model.state { self?.hideAfterReveal() }
         }
