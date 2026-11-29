@@ -5,9 +5,8 @@ import os
 ///
 /// macOS starts Mission Control when a drag lingers in the menu bar, which is exactly where the notch
 /// is. So, like other notch shelves, we open as soon as a content drag enters the area the open notch
-/// would cover; the drop then lands well below the edge (ADR-0011). On macOS 27, where file drags
-/// start Mission Control too, a module can also ask to keep the pointer just below the menu bar while
-/// it's over that area (`MissionControlDragGuard`).
+/// would cover; the drop then lands well below the edge (ADR-0011). A module can also ask to keep the
+/// pointer away from the top edge while it's over that area (`MissionControlDragGuard`).
 ///
 /// Event-driven: mouse monitors only (no permission needed for mouse events), and the drag pasteboard
 /// is read only once per press, plus while a drag is inside the area.
@@ -239,22 +238,16 @@ struct DragPasteboardTracker {
     }
 }
 
-/// Keeps a file drag out of the menu bar above the notch, where macOS 27 starts Mission Control
-/// (ADR-0011). While a content drag is over the open notch's area, the pointer stops a little below the
-/// menu bar, like a floor; it needs no permission and ends with the drag. Other apps that solved this
-/// (Dropzone 5, Droppy) do the same, and also only on macOS 27.
+/// Keeps a file drag away from the top edge above the notch, where macOS starts Mission Control once
+/// the drag pushes on it for about a tenth of a second (macOS 26 and 27, measured 2026-11-29). While a
+/// content drag is over the open notch's area, the pointer stops halfway down it, like a floor; it needs
+/// no permission and ends with the drag.
 public enum MissionControlDragGuard {
-    /// How far below the menu bar the pointer stops.
-    static let margin: CGFloat = 6
-
-    /// Whether this macOS starts Mission Control for file drags in the menu bar.
-    public static let isNeeded = ProcessInfo.processInfo.isOperatingSystemAtLeast(
-        OperatingSystemVersion(majorVersion: 27, minorVersion: 0, patchVersion: 0)
-    )
-
-    /// The screen y the pointer stays below, for a menu bar `stripHeight` tall at the top of `screenFrame`.
-    static func floorY(screenFrame: CGRect, stripHeight: CGFloat) -> CGFloat {
-        screenFrame.maxY - stripHeight - margin
+    /// The screen y the pointer stays below, in the open notch's area `zone`. The pointer is moved back
+    /// only after each step, so the floor's depth is the longest step that can't reach the edge: just
+    /// below the menu bar (as it once was), a brisk drag got through.
+    static func floorY(zone: CGRect) -> CGFloat {
+        zone.midY
     }
 
     /// Where to move a pointer at `location` (screen coordinates, y up), or `nil` to leave it.

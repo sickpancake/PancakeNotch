@@ -235,12 +235,8 @@ public final class NotchWindowController {
             model?.module(accepting: pasteboard) != nil
         }
         dragWatcher.floor = { [weak model] pasteboard in
-            guard MissionControlDragGuard.isNeeded, let model,
-                  model.module(accepting: pasteboard)?.keepsDragsBelowMenuBar == true else { return nil }
-            let geometry = model.layout.geometry
-            // The menu bar reaches the bottom of the notch; with the menu bar hidden, the notch's own height.
-            let stripHeight = max(geometry.compactHeight, geometry.notchRect.height)
-            return MissionControlDragGuard.floorY(screenFrame: geometry.screenFrame, stripHeight: stripHeight)
+            guard let model, model.module(accepting: pasteboard)?.keepsDragsBelowMenuBar == true else { return nil }
+            return MissionControlDragGuard.floorY(zone: NotchLayout(geometry: model.layout.geometry).outlineFrame(for: .expanded))
         }
         dragWatcher.isOpen = { [weak model] in model?.state == .expanded }
         dragWatcher.onApproach = { [weak self, weak model] pasteboard in
