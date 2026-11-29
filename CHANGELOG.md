@@ -5,7 +5,7 @@ so write them for people using the app: short, plain, no code talk.
 
 ## Unreleased
 
-- **Dragging to the notch no longer opens Mission Control.** While you drag a file to the notch, the pointer now stops on the open Shelf, well short of the top of the screen, on every macOS version. To let Mission Control open instead, set **Dragging a file to the top** in Shelf settings.
+- **Dragging to the notch no longer opens Mission Control.** While you drag a file to the notch, the pointer now stops on the open Shelf, well short of the top of the screen, on every macOS version, and the Shelf no longer closes under a file held against the top edge. To let Mission Control open instead, set **Dragging a file to the top** in Shelf settings.
 - **Agents rows keep their inset.** Resting the pointer on an agent no longer lets its hover fill reach the sides of the notch.
 
 ## 0.5.1

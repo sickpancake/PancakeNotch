@@ -17,6 +17,16 @@ struct NotchPreviewTests {
         container.viewDidMoveToWindow()
         #expect(visible == false)
     }
+
+    @Test func contentHangsBelowTheOverhang() {
+        let content = NSView()
+        let container = NotchContainerView(content: content, contentSize: CGSize(width: 100, height: 50))
+        container.topOverhang = 1
+        container.frame = CGRect(x: 0, y: 0, width: 100, height: 51)
+        container.layout()
+        #expect(content.frame == CGRect(x: 0, y: 0, width: 100, height: 50))
+    }
+
     @Test func restingSizeFitsTheOpenPanel() {
         let size = NotchPreview.restingSize(screenWidth: 560)
         let layout = NotchPreviewHost.layout(screenWidth: 560)

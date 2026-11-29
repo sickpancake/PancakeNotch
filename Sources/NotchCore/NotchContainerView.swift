@@ -64,13 +64,21 @@ final class NotchContainerView: NSView {
         onVisibilityChange?(window?.occlusionState.contains(.visible) == true)
     }
 
+    /// How much of the view's top is above the screen (`NotchWindowController.topOverhang`): the
+    /// content hangs from the screen's edge, below it.
+    var topOverhang: CGFloat = 0
+
     override func layout() {
         super.layout()
-        content.frame = Self.contentFrame(in: bounds, contentSize: contentSize)
+        placeContent()
     }
 
     override func resizeSubviews(withOldSize oldSize: NSSize) {
-        content.frame = Self.contentFrame(in: bounds, contentSize: contentSize)
+        placeContent()
+    }
+
+    private func placeContent() {
+        content.frame = Self.contentFrame(in: bounds, contentSize: contentSize).offsetBy(dx: 0, dy: -topOverhang)
     }
 
     /// Centered horizontally, flush with the top edge (AppKit's y axis points up).

@@ -199,7 +199,7 @@ public final class NotchWindowController {
             layout.isPeeking = model.layout.isPeeking
             model.layout = layout
             container?.contentSize = layout.largestWindowSize
-            panel.setFrame(model.layout.windowFrame(for: model.state), display: true)
+            panel.setFrame(Self.panelFrame(model.layout, model.state), display: true)
             model.updatePeekHover()
         } else {
             createPanel(layout: layout)
@@ -278,11 +278,12 @@ public final class NotchWindowController {
             self?.presentPeek(of: moduleID, for: duration, revealsInFullScreen: reveals)
         }
         model.releaseKeyFocus = { [weak self] in self?.releaseKeyFocus() }
-        let panel = NotchPanel(contentRect: model.layout.windowFrame(for: model.state))
+        let panel = NotchPanel(contentRect: Self.panelFrame(model.layout, model.state))
         panel.onResignKey = { [weak model] in model?.keyFocusLost() }
         let hostingView = NSHostingView(rootView: NotchView(model: model).followsMotionSettings(model.motion))
         hostingView.sizingOptions = []
         let container = NotchContainerView(content: hostingView, contentSize: layout.largestWindowSize)
+        container.topOverhang = Self.topOverhang
         container.onVisibilityChange = { [weak self, weak model] visible in
             model?.isOnScreen = visible && self?.isShowing == true
         }
@@ -292,7 +293,7 @@ public final class NotchWindowController {
         panel.keyHandler = { [weak model] event in model?.handleKey(event) ?? false }
         model.fitWindow = { [weak self, weak panel, weak model] state in
             guard let panel, let model else { return }
-            let frame = model.layout.windowFrame(for: state)
+            let frame = Self.panelFrame(model.layout, state)
             // Called before and after every transition: a frame that didn't change needs no redraw.
             if panel.frame != frame { panel.setFrame(frame, display: true) }
             // A transition's end (the size asked for is the state it settled in) after the shortcut's reveal.
@@ -351,6 +352,17 @@ public final class NotchWindowController {
 extension NotchWindowController {
     /// Converts a screen point (y up) to the expanded notch body: the body is centered on the notch
     /// and hangs from the top of the screen.
+    /// How far the panel reaches above the screen. AppKit counts a drag pushed against the top of the
+    /// screen (y == the window's maxY) as outside the window: the open notch got `draggingExited`
+    /// there and closed under the drag (measured on macOS 26.6, 2026-11-29).
+    private static let topOverhang: CGFloat = 1
+
+    private static func panelFrame(_ layout: NotchLayout, _ state: NotchState) -> CGRect {
+        var frame = layout.windowFrame(for: state)
+        frame.size.height += topOverhang
+        return frame
+    }
+
     private func bodyPoint(screen point: CGPoint, layout: NotchLayout) -> CGPoint {
         let bodyWidth = layout.bodySize(for: .expanded).width
         return CGPoint(
