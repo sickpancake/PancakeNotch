@@ -5,6 +5,8 @@ so write them for people using the app: short, plain, no code talk.
 
 ## Unreleased
 
+- **Agents rows keep their inset.** Resting the pointer on an agent no longer lets its hover fill reach the sides of the notch.
+
 ## 0.5.1
 
 **This is a beta.** PancakeNotch is still being tested, so expect bugs: some things may not work as they should yet. If something goes wrong, please report it on GitHub.
