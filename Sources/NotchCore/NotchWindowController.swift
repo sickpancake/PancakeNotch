@@ -199,7 +199,7 @@ public final class NotchWindowController {
             layout.isPeeking = model.layout.isPeeking
             model.layout = layout
             container?.contentSize = layout.largestWindowSize
-            panel.setFrame(model.layout.windowFrame(for: model.state), display: true)
+            panel.setFrame(NotchPanel.frame(for: model.layout, state: model.state), display: true)
             model.updatePeekHover()
         } else {
             createPanel(layout: layout)
@@ -234,14 +234,7 @@ public final class NotchWindowController {
         dragWatcher.accepts = { [weak model] pasteboard in
             model?.module(accepting: pasteboard) != nil
         }
-        dragWatcher.floor = { [weak model] pasteboard in
-            guard MissionControlDragGuard.isNeeded, let model,
-                  model.module(accepting: pasteboard)?.keepsDragsBelowMenuBar == true else { return nil }
-            let geometry = model.layout.geometry
-            // The menu bar reaches the bottom of the notch; with the menu bar hidden, the notch's own height.
-            let stripHeight = max(geometry.compactHeight, geometry.notchRect.height)
-            return MissionControlDragGuard.floorY(screenFrame: geometry.screenFrame, stripHeight: stripHeight)
-        }
+        dragWatcher.floor = { [weak model] in model?.dragFloor(for: $0) }
         dragWatcher.isOpen = { [weak model] in model?.state == .expanded }
         dragWatcher.onApproach = { [weak self, weak model] pasteboard in
             self?.logger.info("File drag approaching the notch: opening early")
@@ -251,7 +244,7 @@ public final class NotchWindowController {
             guard let self, let model, model.state == .expanded, !model.showsHome else { return }
             model.selectedModule?.dragApproaching(pasteboard, at: self.bodyPoint(screen: location, layout: model.layout))
         }
-        dragWatcher.onLeave = { [weak model] in model?.approachingDragEnded() }
+        dragWatcher.onLeave = { [weak model] in model?.dragExited() }
         dragWatcher.start()
     }
 
@@ -282,7 +275,7 @@ public final class NotchWindowController {
             self?.presentPeek(of: moduleID, for: duration, revealsInFullScreen: reveals)
         }
         model.releaseKeyFocus = { [weak self] in self?.releaseKeyFocus() }
-        let panel = NotchPanel(contentRect: model.layout.windowFrame(for: model.state))
+        let panel = NotchPanel(contentRect: NotchPanel.frame(for: model.layout, state: model.state))
         panel.onResignKey = { [weak model] in model?.keyFocusLost() }
         let hostingView = NSHostingView(rootView: NotchView(model: model).followsMotionSettings(model.motion))
         hostingView.sizingOptions = []
@@ -296,7 +289,7 @@ public final class NotchWindowController {
         panel.keyHandler = { [weak model] event in model?.handleKey(event) ?? false }
         model.fitWindow = { [weak self, weak panel, weak model] state in
             guard let panel, let model else { return }
-            let frame = model.layout.windowFrame(for: state)
+            let frame = NotchPanel.frame(for: model.layout, state: state)
             // Called before and after every transition: a frame that didn't change needs no redraw.
             if panel.frame != frame { panel.setFrame(frame, display: true) }
             // A transition's end (the size asked for is the state it settled in) after the shortcut's reveal.

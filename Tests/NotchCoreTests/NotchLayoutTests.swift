@@ -1,4 +1,4 @@
-import CoreGraphics
+import AppKit
 import Testing
 @testable import NotchCore
 
@@ -37,6 +37,20 @@ struct NotchLayoutTests {
         #expect(compact.height == closed.height)
         #expect(expanded.width > compact.width)
         #expect(expanded.height > compact.height)
+    }
+
+    @MainActor @Test func nativeDropTargetIncludesTopEdgeWithoutMovingContent() throws {
+        let screen = CGRect(x: -30_000, y: -30_000, width: 1600, height: 1200)
+        let edge = CGPoint(x: screen.midX, y: screen.maxY)
+        let existing = Set(NSApplication.shared.windows.map(ObjectIdentifier.init))
+        let controller = NotchWindowController(initialState: .expanded)
+        defer { controller.isEnabled = false }
+        controller.update(geometry: .simulated(in: screen))
+        let panel = try #require(NSApplication.shared.windows.first { $0 is NotchPanel && !existing.contains(ObjectIdentifier($0)) })
+        let container = try #require(panel.contentView as? NotchContainerView)
+        container.layoutSubtreeIfNeeded()
+        #expect(panel.frame.contains(edge))
+        #expect(panel.convertToScreen(container.convert(container.content.frame, to: nil)).maxY == edge.y)
     }
 
     @Test(arguments: NotchState.allCases)

@@ -66,11 +66,16 @@ final class NotchContainerView: NSView {
 
     override func layout() {
         super.layout()
-        content.frame = Self.contentFrame(in: bounds, contentSize: contentSize)
+        positionContent()
     }
 
     override func resizeSubviews(withOldSize oldSize: NSSize) {
-        content.frame = Self.contentFrame(in: bounds, contentSize: contentSize)
+        positionContent()
+    }
+
+    private func positionContent() {
+        let topInset = window is NotchPanel ? NotchPanel.topOutset : 0
+        content.frame = Self.contentFrame(in: bounds, contentSize: contentSize).offsetBy(dx: 0, dy: -topInset)
     }
 
     /// Centered horizontally, flush with the top edge (AppKit's y axis points up).

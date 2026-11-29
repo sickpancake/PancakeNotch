@@ -5,6 +5,7 @@ so write them for people using the app: short, plain, no code talk.
 
 ## Unreleased
 
+- **Top-edge drops no longer flicker.** Drag a file to the notch and the Shelf stays open. Choose **Allow Mission Control** in Shelf settings if you prefer the Mac’s top-edge gesture.
 - **Agents rows keep their inset.** Resting the pointer on an agent no longer lets its hover fill reach the sides of the notch.
 
 ## 0.5.1
