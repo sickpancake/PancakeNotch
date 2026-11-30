@@ -32,7 +32,17 @@ public struct Note: Codable, Identifiable, Hashable, Sendable {
 
     /// The first line with text in it, or nothing for an empty note.
     public var title: String {
-        lines.first ?? ""
+        var lineStart = text.startIndex
+        var index = text.startIndex
+        while index < text.endIndex {
+            if text[index].isNewline {
+                let line = text[lineStart..<index].trimmingCharacters(in: .whitespaces)
+                if !line.isEmpty { return line }
+                lineStart = text.index(after: index)
+            }
+            index = text.index(after: index)
+        }
+        return text[lineStart...].trimmingCharacters(in: .whitespaces)
     }
 
     /// The lines after the title, joined by spaces, for one-line previews.
