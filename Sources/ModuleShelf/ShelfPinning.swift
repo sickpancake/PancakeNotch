@@ -130,7 +130,9 @@ struct ShelfPinNoteView: View {
             .font(.system(size: 11.5))
             .foregroundStyle(.white.opacity(0.6))
             .lineLimit(1)
+            // The note gives way first: Undo stays readable beside the tab next to the camera.
             ShelfPillButton(title: String(localized: "Undo")) { module.undoPin() }
+                .fixedSize()
                 .accessibilityHint(Text(note.pinned ? "Unpins what you just pinned." : "Pins it again."))
         }
         .accessibilityElement(children: .contain)

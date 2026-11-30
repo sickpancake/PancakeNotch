@@ -196,22 +196,16 @@ private struct ShelfHeader: View {
                 } else if count == 0, module.dropZone == nil, module.prompt == nil, module.settings.pasteEnabled {
                     ShelfPasteButton(module: module, compact: false)
                 } else if count > 0, module.dropZone == nil, module.prompt == nil {
-                    let clearable = module.clearableCount
-                    if module.settings.pasteEnabled { ShelfPasteButton(module: module, compact: true) }
-                    ShelfDragAllHandle(module: module)
-                    if clearable > 0 {
-                        ShelfPillButton(
-                            title: !module.confirmingClear ? String(localized: "Clear all")
-                                : clearable == 1 ? String(localized: "Clear 1 item?")
-                                : String(localized: "Clear \(clearable) items?", comment: "Second click confirms clearing the shelf"),
-                            prominent: module.confirmingClear
-                        ) { module.clearAll() }
-                        .help(clearable < count ? String(localized: "Pinned items stay on the Shelf.") : "")
+                    // Beside the tab next to the camera the room is tight: shorter labels, never "Cl…".
+                    ViewThatFits(in: .horizontal) {
+                        ShelfItemsActions(module: module, clearAll: String(localized: "Clear all"))
+                        ShelfItemsActions(module: module, clearAll: String(localized: "Clear", comment: "Short form of \"Clear all\" when space is tight"))
+                        ShelfItemsActions(module: module, clearAll: String(localized: "Clear", comment: "Short form of \"Clear all\" when space is tight"), iconOnly: true)
                     }
                 }
             }
             .animation(.easeInOut(duration: 0.2), value: module.pinNote)
-            .frame(width: layout.headerSideWidth, alignment: .trailing)
+            .notchBandRightSide(width: layout.headerSideWidth, alignment: .trailing)
             .animation(.easeOut(duration: 0.2), value: module.pasteFeedback)
         }
     }
@@ -275,15 +269,54 @@ extension ShelfHeader {
             clipboardPill(iconOnly: iconOnly)
             ShelfDragAllHandle(module: module)
             if count > 0 {
-                ShelfPillButton(
-                    title: !module.confirmingClear ? clearAll
-                        : count == 1 ? String(localized: "Clear 1 item?")
-                        : String(localized: "Clear \(count) items?", comment: "Second click confirms clearing the shelf"),
-                    prominent: module.confirmingClear
-                ) { module.clearAll() }
-                .help(count < module.store.items.count ? String(localized: "Pinned items stay on the Shelf.") : "")
+                ShelfClearAllButton(module: module, clearable: count, clearAll: clearAll, iconOnly: iconOnly)
             }
         }
+    }
+}
+
+/// The Shelf header's buttons for its items: paste, drag all and Clear all. `iconOnly` when the room is
+/// shortest (a tab beside the camera): Clear all becomes a trash can, its words in the tooltip.
+struct ShelfItemsActions: View {
+    let module: ShelfModule
+    let clearAll: String
+    var iconOnly = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if module.settings.pasteEnabled { ShelfPasteButton(module: module, compact: true) }
+            ShelfDragAllHandle(module: module)
+            let clearable = module.clearableCount
+            if clearable > 0 {
+                ShelfClearAllButton(module: module, clearable: clearable, clearAll: clearAll, iconOnly: iconOnly)
+            }
+        }
+    }
+}
+
+/// Clear all, then a second click to confirm ("Clear 3 items?").
+struct ShelfClearAllButton: View {
+    let module: ShelfModule
+    let clearable: Int
+    let clearAll: String
+    let iconOnly: Bool
+
+    /// The button's words; a trash can's are its tooltip and VoiceOver label, never shortened.
+    var title: String {
+        module.confirmingClear
+            ? clearable == 1 ? String(localized: "Clear 1 item?")
+                : String(localized: "Clear \(clearable) items?", comment: "Second click confirms clearing the shelf")
+            : iconOnly ? String(localized: "Clear all") : clearAll
+    }
+
+    var tooltip: String {
+        let pinnedStay = clearable < module.store.items.count ? String(localized: "Pinned items stay on the Shelf.") : ""
+        return iconOnly ? [title, pinnedStay].filter { !$0.isEmpty }.joined(separator: " ") : pinnedStay
+    }
+
+    var body: some View {
+        ShelfPillButton(title: title, symbol: iconOnly ? "trash" : nil, prominent: module.confirmingClear) { module.clearAll() }
+            .help(tooltip)
     }
 }
 
@@ -334,8 +367,8 @@ struct ShelfPillButton: View {
                 .font(.system(size: 11.5, weight: .semibold))
                 .lineLimit(1)
                 .foregroundStyle(prominent ? .black : .white)
-                .padding(.horizontal, 10)
-                .frame(height: 22)
+                .padding(.horizontal, symbol == nil ? 10 : 0)
+                .frame(width: symbol == nil ? nil : 28, height: 22)
                 .background(.white.opacity(prominent ? (isHovered && isEnabled ? 0.88 : 1) : (isHovered && isEnabled ? 0.2 : 0.14)), in: Capsule())
                 .opacity(isEnabled ? 1 : 0.4)
                 .keyFocusRing(isKeyFocused, in: Capsule())

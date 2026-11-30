@@ -498,8 +498,8 @@ public final class ShelfModule: NotchModule {
             guard prompt == nil else { return false }
             if let id = orderedSelection.first { openDetail(id) }
             return true
-        case 123, 124: // ← →: move the selection along the row
-            guard prompt == nil || isChoosing else { return false }
+        case 123, 124: // ← →: move the selection along the row; on an empty Shelf they're the notch's
+            guard !store.items.isEmpty, prompt == nil || isChoosing else { return false }
             moveSelection(by: event.keyCode == 123 ? -1 : 1, extending: event.modifierFlags.contains(.shift))
             return true
         case 0 where command: // ⌘A

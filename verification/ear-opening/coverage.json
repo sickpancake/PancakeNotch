@@ -1,16 +1,16 @@
 {
-  "sync_commit": "d57ab4645601b24a6dc858707c54f7785a133df9",
-  "toolchain": "Apple Swift 6.3.3 (swiftlang-6.3.3.1.3 clang-2100.1.1.101), SDK selected by scripts/swift.sh; Python 3.9.6",
+  "sync_commit": "7f114bd7bd412d4fafae6b457ac314efd22ab0c0",
+  "toolchain": "Apple Swift 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1), SDK selected by scripts/swift.sh; Python 3.14.9",
   "sha256": {
     "Sources/NotchCore/EarAllocator.swift": "6156b64fb185c49f443085beb581e2b783eb3cee3f1e645b65b308b43ce5374d",
-    "Sources/NotchCore/NotchViewModel.swift": "9b9bfad2c25e6695ad99ad1b50d52afce47abe9e8844964cc02a0adec220d35e",
-    "Sources/NotchCore/NotchModule.swift": "e87668284d67c5ebce7de39d8e9fb88ee5a36e6ad80b7e06841d9006342360a1",
+    "Sources/NotchCore/NotchViewModel.swift": "03fdc9ce63d8e4afcd136b6684a2636f2d988f4b98eb47b5d94c63a61306ac9c",
+    "Sources/NotchCore/NotchModule.swift": "8e1fe2ed73f2776c76334ad59f1083c22c8cfdcbbe6fb5157ccb5fd735dd8d11",
     "Sources/ModuleNowPlaying/NowPlayingModule.swift": "2adb69da2d431d28649b202efa791f5f7d5a956a51e16e95274012d0f744d9bb",
-    "Sources/ModuleTimer/TimerModule.swift": "7e30eb1cfb094f39dc2043c00368ea5a6db66b346a1fbc9160e1a5d5f331e244",
-    "Sources/ModuleKeepAwake/KeepAwakeModule.swift": "bc962c04ca88fe1610cc287622232b3895743af26e6780343b61991fc508cc89",
+    "Sources/ModuleTimer/TimerModule.swift": "c1dcee9e27fea1493fede55999fb27e7a4ef2ee9c77d3230f0994ac7ca3e22ce",
+    "Sources/ModuleKeepAwake/KeepAwakeModule.swift": "dd86ffe72b23807ecfcbeba966fa1265f1fc302cfa0e03ca17f0c08ceb2b0cc8",
     "Sources/ModuleAgents/AgentsModule.swift": "3c5204a6c7a516d6192a2a273969451d7b71141870db739649af34dbd198ae10",
     "Sources/ModuleAgents/AIUsageModule.swift": "30108cbb6d10eee301cbd13605863d1e57c5cff15a42fca8c0a3e0a2c5bdf5b9",
-    "Sources/ModuleShelf/ShelfModule.swift": "ec452ea23ebe29b952fb2e795910bce8da9866448bf4b61eecd649c4cf66ed98",
+    "Sources/ModuleShelf/ShelfModule.swift": "d722a44974bd303e9fba88485dae1b5289e813c01207bdf902d24a2ac9c48f1b",
     "Sources/ModuleShelf/ShelfPreviewModule.swift": "abc4b7fdfabc307b0fb966107b13bcea0ce565624b52faaacfb065a679048285"
   }
 }
