@@ -42,7 +42,8 @@ const QUESTIONS: { question: string; answer: ReactNode }[] = [
     question: 'Which AI tools does it work with?',
     answer: (
       <>
-        Agents follows Claude Code and Codex with no setup, and Cursor and Devin once you connect them. Connect
+        Agents follows Claude Code and Codex with no setup, and Cursor and Devin once you connect them (it offers
+        to connect Devin when it finds it on your Mac). Connect
         Claude Code, Codex or Devin, and you can Allow or Deny their requests from the notch. Cloud agents show up
         too: Devin cloud sessions, Codex cloud and GitHub’s coding agent. AI Usage shows how much of your Claude
         and Codex limits is left, and the ACUs Devin used. <More href={`${HELP}#agents`}>How Agents works</More>

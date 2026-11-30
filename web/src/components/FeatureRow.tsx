@@ -13,17 +13,18 @@ type Feature = { title: string; line: string; art: ReactNode; top?: boolean; fre
 
 const FEATURES: Feature[] = [
   { title: 'Now Playing', line: 'Music from any app: the cover and sound bars beside the notch, the controls inside.', art: <NowPlayingArt />, top: true },
-  { title: 'Notes', line: 'Jot things down right in the notch. Pin, search with ⌘F, and drop text files in.', art: <NotesArt />, fresh: true },
-  { title: 'Shelf', line: 'Drop or paste files, notes and links. Pin what matters, and catch new screenshots.', art: <ShelfArt />, fresh: true },
+  { title: 'Library', line: 'Every module in one place, a swipe from Home. Search, star favorites, open any one.', art: <LibraryArt />, fresh: true },
+  { title: 'Notes', line: 'Jot things down right in the notch. Pin, search with ⌘F, and drop text files in.', art: <NotesArt /> },
+  { title: 'Shelf', line: 'Drop files right at the top edge, or paste them. Pin what matters, and catch screenshots.', art: <ShelfArt />, fresh: true },
   { title: 'Convert', line: 'Turn pictures, PDFs, sound and video into another format in one click.', art: <ConvertArt /> },
-  { title: 'Timers and Stopwatch', line: 'Name several timers or keep laps. The next one up waits beside the notch.', art: <TimerArt />, top: true, fresh: true },
+  { title: 'Timers and Stopwatch', line: 'Name several timers or keep laps. Each shades to yellow, orange, then red as it runs out.', art: <TimerArt />, top: true, fresh: true },
   { title: 'Keep Awake', line: 'Keep your Mac and its screen awake while your agents work.', art: <KeepAwakeArt /> },
-  { title: 'Agents', line: 'Claude Code, Codex, Cursor and Devin, local or in the cloud. Allow or Deny from the notch.', art: <AgentsArt />, fresh: true },
+  { title: 'Agents', line: 'Claude Code, Codex, Cursor and Devin, local or in the cloud. It spots Devin and offers to connect it.', art: <AgentsArt />, fresh: true },
   { title: 'AI Usage', line: 'Your Claude and Codex limits and tokens, and the ACUs your Devin sessions use.', art: <UsageArt /> },
   { title: 'Home', line: 'Every module as a widget, in the open notch. Drag them where you want.', art: <MenuArt /> },
   { title: 'Statistics', line: 'What you listen to, and how light the app stays.', art: <StatsArt /> },
   { title: 'Full screen', line: 'Steps aside while you watch a video.', art: <FullScreenArt /> },
-  { title: 'Reduce motion', line: 'Fades instead of springs and still sound bars. Follows your Mac’s setting too.', art: <ReduceMotionArt />, fresh: true },
+  { title: 'Reduce motion', line: 'Fades instead of springs and still sound bars. Follows your Mac’s setting too.', art: <ReduceMotionArt /> },
   { title: 'Your shortcut', line: 'Open it from the keyboard, with keys you choose.', art: <ShortcutArt /> },
   { title: 'Open on click', line: 'Rather it opened only when you click? One switch.', art: <ClickArt />, top: true },
 ]
@@ -253,6 +254,30 @@ function UsageArt() {
   )
 }
 
+/** The Library: a search field over every module's tile, one of them dashed because it's turned off. */
+function LibraryArt() {
+  const tiles: (IconName | null)[] = ['play', 'tray', 'agents', 'clock', 'note', 'battery', 'link', null]
+  return (
+    <div aria-hidden="true" className={cn('w-[14.5rem] rounded-2xl p-3.5', SURFACE)}>
+      <div className="flex h-7 items-center gap-2 rounded-full bg-[#1f1f1f] px-3">
+        <span className="size-2.5 rounded-full ring-[1.5px] ring-white/45" />
+        <span className="h-1.5 w-16 rounded-full bg-white/18" />
+      </div>
+      <div className="mt-3 grid grid-cols-4 gap-2">
+        {tiles.map((name, i) =>
+          name ? (
+            <span key={i} className="grid h-10 place-items-center rounded-xl bg-[#1f1f1f] text-lg text-ink">
+              <Icon name={name} />
+            </span>
+          ) : (
+            <span key={i} className="h-10 rounded-xl border border-dashed border-white/30" />
+          ),
+        )}
+      </div>
+    </div>
+  )
+}
+
 function MenuArt() {
   const favorites: IconName[] = ['note', 'tray', 'grid']
   return (
@@ -333,17 +358,19 @@ function ConvertArt() {
 }
 
 /** The closed notch with a timer running beside it: a ring that has drained a little, and the time left. */
+/** The closed notch's timer ear late in a countdown: the ring and time have shaded to orange. */
 function TimerArt() {
-  const left = 0.72 // share of the ring still to go
+  const left = 0.28 // share of the ring still to go
+  const tint = '#ff9f0a' // the app's orange, reached at 30% left
   return (
     <div aria-hidden="true" className={cn('flex w-[14rem] items-center justify-between rounded-b-[1.4rem] px-3.5 py-2.5', SURFACE)}>
       <span className="size-9" />
-      <span className="flex items-center gap-2 text-[15px] font-semibold text-ink tabular-nums">
+      <span className="flex items-center gap-2 text-[15px] font-semibold tabular-nums" style={{ color: tint }}>
         <svg viewBox="0 0 20 20" className="size-[18px] -rotate-90">
-          <circle cx="10" cy="10" r="7.5" fill="none" stroke="#fff" strokeOpacity=".2" strokeWidth="2.5" />
-          <circle cx="10" cy="10" r="7.5" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" pathLength="1" strokeDasharray={`${left} 1`} />
+          <circle cx="10" cy="10" r="7.5" fill="none" stroke={tint} strokeOpacity=".2" strokeWidth="2.5" />
+          <circle cx="10" cy="10" r="7.5" fill="none" stroke={tint} strokeWidth="2.5" strokeLinecap="round" pathLength="1" strokeDasharray={`${left} 1`} />
         </svg>
-        7:14
+        1:41
       </span>
     </div>
   )
