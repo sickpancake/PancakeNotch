@@ -5,6 +5,8 @@ so write them for people using the app: short, plain, no code talk.
 
 ## Unreleased
 
+- **Install from the ZIP.** Unzip PancakeNotch.zip and move PancakeNotch to Applications.
+
 ## 0.6.0
 
 **This is a beta.** PancakeNotch is still being tested, so expect bugs: some things may not work as they should yet. If something goes wrong, please report it on GitHub.
@@ -32,7 +34,6 @@ so write them for people using the app: short, plain, no code talk.
 
 **This is a beta.** PancakeNotch is still being tested, so expect bugs: some things may not work as they should yet. If something goes wrong, please report it on GitHub.
 
-- **Install from a disk image.** Each release now comes as PancakeNotch.dmg: open it and drag PancakeNotch onto Applications.
 - **Notes.** A new module for jotting things down for later, right in the notch: the first line is the title and it saves as you type. Pin the notes you need most, undo a delete, and sort by last edited, newest or oldest.
 - **Find a note fast.** A search field sits above the Notes list: press ⌘F and type a few words. Only notes with all of them stay, pinned ones first, with the words highlighted. Use the arrows and Return to open a match, and Esc to clear. In Notes' settings, hide the field until you search, search titles only, or keep the search for next time.
 - **Count as you write.** Notes shows live word and character counts for the whole note or just the text you select. Turn them off with **Show text counts** in Notes settings.
