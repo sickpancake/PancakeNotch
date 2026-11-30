@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
 # Makes PancakeNotch.dmg, the disk image people install from: the signed app, a link to Applications,
 # and a window that shows both with an arrow between them. It fills a copy of
-# Resources/DMG/template.dmg (made by design/dmg/make-layout.sh), which already holds the layout,
-# then signs the disk image with the same certificate as the app.
-# sign-release.sh runs it after signing the app; it uses only hdiutil, ditto and codesign, so
-# nothing else runs next to the keys (ADR-0005).
-# Usage: scripts/make-dmg.sh <signed PancakeNotch.app> <out PancakeNotch.dmg> <identity>
+# Resources/DMG/template.dmg (made by design/dmg/make-layout.sh), which already holds the layout.
+# The disk image itself stays unsigned: macOS checks a signed disk image before opening it, and one
+# signed with our self-signed certificate is called "damaged" with no Open Anyway (issue #169).
+# Unsigned, it opens and macOS checks the signed app inside instead.
+# sign-release.sh runs it after signing the app; it uses only hdiutil and ditto, so nothing else
+# runs next to the keys (ADR-0005).
+# Usage: scripts/make-dmg.sh <signed PancakeNotch.app> <out PancakeNotch.dmg>
 set -euo pipefail
 
-APP="${1:?usage: scripts/make-dmg.sh <PancakeNotch.app> <out.dmg> <identity>}"
-DMG="${2:?usage: scripts/make-dmg.sh <PancakeNotch.app> <out.dmg> <identity>}"
-IDENTITY="${3:?missing the signing identity}"
+APP="${1:?usage: scripts/make-dmg.sh <PancakeNotch.app> <out.dmg>}"
+DMG="${2:?usage: scripts/make-dmg.sh <PancakeNotch.app> <out.dmg>}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TEMPLATE="$ROOT/Resources/DMG/template.dmg"
 
@@ -39,7 +40,4 @@ hdiutil detach -quiet "$WORK/mount" || fail "hdiutil couldn't close it."
 rmdir "$WORK/mount"
 hdiutil resize -quiet -sectors min "$WORK/rw.dmg" || fail "hdiutil couldn't shrink it."
 hdiutil convert -quiet "$WORK/rw.dmg" -format ULFO -o "$DMG" || fail "hdiutil couldn't compress it."
-
-codesign --sign "$IDENTITY" --timestamp=none "$DMG" || fail "signing failed."
-codesign --verify --strict "$DMG" || fail "its signature doesn't verify."
 echo "Made $DMG"

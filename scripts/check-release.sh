@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks a signed release with public information only (no keys), the way people's Macs will see it:
-#   - PancakeNotch.dmg is signed with the project certificate and holds the same app as the zip, a link
+#   - PancakeNotch.dmg is unsigned (a self-signed disk image is "damaged" to macOS) and holds the same app as the zip, a link
 #     to Applications and the window layout;
 #   - the app in PancakeNotch.zip is signed with the project certificate and carries this version, the
 #     update key, and the settings that make it refuse unsigned feeds and downloads;
@@ -104,10 +104,11 @@ read -r build version url length signature <<<"$entry"
 [[ "$length" == "$(stat -f %z "$ZIP")" ]] || fail "The feed's download size doesn't match PancakeNotch.zip."
 swift "$ROOT/scripts/verify-update-signature.swift" "$ZIP" "$signature" "$SPARKLE_PUBLIC_ED_KEY"
 
-# The disk image: signed like the app, and holding exactly the app from the zip.
-codesign --verify --strict "$DMG" || fail "PancakeNotch.dmg's signature doesn't verify."
-authority="$(codesign -dvv "$DMG" 2>&1 | sed -n 's/^Authority=//p' | head -1)"
-[[ "$authority" == "PancakeNotch" ]] || fail "PancakeNotch.dmg is signed by '${authority:-nobody}', not the PancakeNotch certificate."
+# The disk image: unsigned, because macOS refuses a disk image signed without an Apple certificate as
+# "damaged" with no Open Anyway (issue #169); it holds exactly the signed app from the zip.
+if codesign -dv "$DMG" >/dev/null 2>&1; then
+  fail "PancakeNotch.dmg is signed; macOS would call it damaged. Leave the disk image unsigned."
+fi
 cdhash() { codesign -dvvv "$1" 2>&1 | sed -n 's/^CDHash=//p'; }
 MOUNT="$(mktemp -d)"
 hdiutil attach -quiet -readonly -nobrowse -noautoopen -mountpoint "$MOUNT" "$DMG" || fail "PancakeNotch.dmg doesn't open."
