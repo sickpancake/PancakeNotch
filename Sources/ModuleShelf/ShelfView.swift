@@ -295,19 +295,28 @@ struct ShelfItemsActions: View {
 }
 
 /// Clear all, then a second click to confirm ("Clear 3 items?").
-private struct ShelfClearAllButton: View {
+struct ShelfClearAllButton: View {
     let module: ShelfModule
     let clearable: Int
     let clearAll: String
     let iconOnly: Bool
 
-    var body: some View {
-        let title = !module.confirmingClear ? clearAll
-            : clearable == 1 ? String(localized: "Clear 1 item?")
-            : String(localized: "Clear \(clearable) items?", comment: "Second click confirms clearing the shelf")
+    /// The button's words; a trash can's are its tooltip and VoiceOver label, never shortened.
+    var title: String {
+        module.confirmingClear
+            ? clearable == 1 ? String(localized: "Clear 1 item?")
+                : String(localized: "Clear \(clearable) items?", comment: "Second click confirms clearing the shelf")
+            : iconOnly ? String(localized: "Clear all") : clearAll
+    }
+
+    var tooltip: String {
         let pinnedStay = clearable < module.store.items.count ? String(localized: "Pinned items stay on the Shelf.") : ""
+        return iconOnly ? [title, pinnedStay].filter { !$0.isEmpty }.joined(separator: " ") : pinnedStay
+    }
+
+    var body: some View {
         ShelfPillButton(title: title, symbol: iconOnly ? "trash" : nil, prominent: module.confirmingClear) { module.clearAll() }
-            .help(iconOnly ? [title, pinnedStay].filter { !$0.isEmpty }.joined(separator: " ") : pinnedStay)
+            .help(tooltip)
     }
 }
 
