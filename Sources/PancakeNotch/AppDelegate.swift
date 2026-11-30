@@ -575,11 +575,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // The Library on its own sheet too ("notch-library.png", ADR-0045).
             let libraryURL = URL(fileURLWithPath: url.deletingPathExtension().path + "-library.png")
             try NotchSnapshot.write(geometry: geometry, to: libraryURL, includesStates: false,
-                                    moduleRows: { LibrarySnapshot.models(layout: $0) })
+                                    moduleRows: { LibrarySnapshot.models(layout: $0) + Self.barTipSnapshots(layout: $0) })
         } catch {
             logger.error("Snapshot failed: \(error.localizedDescription, privacy: .public)")
         }
         NSApp.terminate(nil)
+    }
+
+    /// The bar's tips, as if hovered: a tab's number key, Home's 0, the Library's swipe, no key past the ninth.
+    private static func barTipSnapshots(layout: NotchLayout) -> [NotchViewModel] {
+        func tip(_ id: String, order: [String]? = nil) -> NotchViewModel {
+            let arrangement = ModuleArrangement()
+            if let order { arrangement.order = order }
+            let model = NotchViewModel(layout: layout, state: .expanded, arrangement: arrangement)
+            model.modules = [NowPlayingSnapshot.module(), ShelfPreviewModule(), TimerSnapshot.module()]
+            model.select("shelf")
+            model.snapshotBarTip = id
+            return model
+        }
+        let pastNine = (1...9).map { "removed\($0)" } + ["timer"] + ModuleArrangement.knownModules.filter { $0 != "timer" }
+        return [tip("shelf"), tip(NotchViewModel.homeTip), tip(NotchViewModel.libraryTip), tip("timer", order: pastNine)]
     }
 
     /// Now Playing and the Shelf together: both ears, the tabs, Home, the Shelf picked, "Home only".

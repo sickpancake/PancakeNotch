@@ -132,6 +132,11 @@ public final class NotchViewModel {
     @ObservationIgnored public var homeExtras: HomeExtraWidgets?
     /// Set for off-screen snapshots: Home's widgets show this time and never tick.
     @ObservationIgnored public var snapshotClock: Date?
+    /// Set for off-screen snapshots: the bar shows this button's tip, as if hovered: a module id, `homeTip` or `libraryTip`.
+    @ObservationIgnored public var snapshotBarTip: String?
+    /// Tip ids of the bar's place buttons; a tab's tip id is its module's.
+    public static let homeTip = "place.home"
+    public static let libraryTip = "place.library"
     /// The module whose strip shows under the compact notch right now (see `peek`).
     public private(set) var peekModuleID: String?
     @ObservationIgnored private var peekGeneration = 0
@@ -1368,9 +1373,7 @@ public final class NotchViewModel {
                 if !showsHome { toggleHome() }
                 return true
             }
-            let order = arrangement.order
-            guard order.indices.contains(digit - 1),
-                  let module = modules.first(where: { $0.moduleID == order[digit - 1] }) else { return false }
+            guard let module = modules.first(where: { numberKey(for: $0.moduleID) == digit }) else { return false }
             // The person is still typing here: finish any Home edit without giving the keys back
             // or closing the notch under the module they just picked.
             endHomeEditing(keepsNotchFocused: true)
@@ -1389,6 +1392,12 @@ public final class NotchViewModel {
             return true
         }
         return false
+    }
+
+    /// The number key (1–9) that shows this module: its place on the Modules page. `nil` past the ninth.
+    public func numberKey(for moduleID: String) -> Int? {
+        guard let index = arrangement.order.firstIndex(of: moduleID), index < 9 else { return nil }
+        return index + 1
     }
 
     /// Key codes of the 0–9 keys on the top row, in digit order.

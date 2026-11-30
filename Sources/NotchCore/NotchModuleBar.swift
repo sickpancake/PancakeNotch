@@ -11,6 +11,15 @@ struct NotchModuleBar: View {
     let highlight: Namespace.ID
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isMenuHovered = false
+    /// The button the pointer rests on, and the one whose tip shows (after a short rest, like a tooltip).
+    @State private var hoveredTip: String?
+    @State private var shownTip: String?
+    @State private var tipTask: Task<Void, Never>?
+
+    static let homeTip = NotchViewModel.homeTip
+    static let libraryTip = NotchViewModel.libraryTip
+    /// From a button's bottom edge to its tip.
+    static let tipGap: CGFloat = 6
 
     /// From the notch body's left edge to the first button.
     static let leadingInset: CGFloat = 16
@@ -132,8 +141,82 @@ struct NotchModuleBar: View {
         .clipped()
         .animation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.3, dampingFraction: 0.85), value: model.currentPlace)
         .animation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.3, dampingFraction: 0.85), value: fit.tabModuleIDs)
+        // Outside the clip, so the tip can hang below the bar over the page.
+        .overlayPreferenceValue(BarTipAnchors.self, alignment: .topLeading) { anchors in
+            GeometryReader { proxy in
+                if let id = shownTip ?? model.snapshotBarTip, let anchor = anchors[id], let text = tipText(id) {
+                    let rect = proxy[anchor]
+                    // Centred under the button, but never closer than 8 pt to the notch's left edge.
+                    let left = 8 - Self.leadingInset
+                    NotchBarTip(text: text)
+                        .frame(minWidth: 2 * max(0, rect.midX - left))
+                        // Its own width, even when wider than the bar.
+                        .fixedSize()
+                        .offset(x: left, y: rect.maxY + Self.tipGap)
+                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: -3)))
+                }
+            }
+            .allowsHitTesting(false)
+        }
+        .onChange(of: model.currentPlace) { hideTip() }
+        .onDisappear { tipTask?.cancel() }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Modules"))
+    }
+
+    /// A tip appears once the pointer rests on a button, then follows it from button to button straight away.
+    private func tipHover(_ id: String, _ inside: Bool) {
+        if inside {
+            hoveredTip = id
+            tipTask?.cancel()
+            guard shownTip == nil else {
+                withAnimation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.3, dampingFraction: 0.85)) { shownTip = id }
+                return
+            }
+            tipTask = Task {
+                try? await Task.sleep(for: .milliseconds(500))
+                guard !Task.isCancelled, hoveredTip == id else { return }
+                withAnimation(.easeOut(duration: 0.15)) { shownTip = id }
+            }
+        } else if hoveredTip == id {
+            hoveredTip = nil
+            tipTask?.cancel()
+            // A moment's grace, so crossing the gap to the next button doesn't blink the tip.
+            tipTask = Task {
+                try? await Task.sleep(for: .milliseconds(120))
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeOut(duration: 0.15)) { shownTip = nil }
+            }
+        }
+    }
+
+    /// A click or key moved somewhere: the tip has done its job until the pointer comes back.
+    private func hideTip() {
+        tipTask?.cancel()
+        hoveredTip = nil
+        withAnimation(.easeOut(duration: 0.15)) { shownTip = nil }
+    }
+
+    /// "Shelf — press 1": the button's name and the key that does the same. The Library has no key.
+    private func tipText(_ id: String) -> Text? {
+        if id == Self.libraryTip {
+            return Text(model.homeIsAvailable ? librarySwipeHelp : String(localized: "Library"))
+        }
+        if id == Self.homeTip { return Self.keyTip(String(localized: "Home"), key: 0) }
+        guard let module = model.modules.first(where: { $0.moduleID == id }) else { return nil }
+        return Self.keyTip(module.title, key: model.numberKey(for: id))
+    }
+
+    private static func keyTip(_ title: String, key: Int?) -> Text {
+        guard let key else { return Text(title) }
+        let digit = Text(verbatim: "\(key)").fontWeight(.bold).foregroundStyle(.white)
+        return Text("\(title) — press \(digit)", comment: "Tooltip of a notch tab: its name and the number key that shows it")
+    }
+
+    /// VoiceOver hears the key after what the button does.
+    private static func keyHint(_ hint: String, key: Int?) -> Text {
+        guard let key else { return Text(hint) }
+        return Text("\(hint) Press \(key).", comment: "VoiceOver hint of a notch tab, then its number key")
     }
 
     private var divider: some View {
@@ -153,10 +236,11 @@ struct NotchModuleBar: View {
                     model.select(id)
                 }
                 .moduleMenu(model: model, moduleID: id)
-                .help(Text(module.title))
+                .barTip(id, onHover: tipHover)
                 .accessibilityLabel(Text(module.title))
                 .accessibilityAddTraits(isSelected ? [.isSelected] : [])
-                .accessibilityHint(Text("Shows \(module.title) in the notch."))
+                .accessibilityHint(Self.keyHint(String(localized: "Shows \(module.title) in the notch."),
+                                                key: model.numberKey(for: id)))
                 .moduleMenuAccessibilityActions(model: model, moduleID: id)
                 .transition(.opacity)
             }
@@ -168,21 +252,24 @@ struct NotchModuleBar: View {
                        width: fit.buttonWidth) {
             model.toggleHome()
         }
-        .help(Text("Home"))
+        .barTip(Self.homeTip, onHover: tipHover)
         .accessibilityLabel(Text("Home"))
         .accessibilityAddTraits(model.showsHome ? [.isSelected] : [])
-        .accessibilityHint(Text("Shows your widgets."))
+        .accessibilityHint(Self.keyHint(String(localized: "Shows your widgets."), key: 0))
+    }
+
+    private var librarySwipeHelp: String {
+        model.arrangement.librarySide == .left
+            ? String(localized: "Library (or swipe right on Home)", comment: "Library button's tooltip: fingers move right")
+            : String(localized: "Library (or swipe left on Home)", comment: "Library button's tooltip: fingers move left")
     }
 
     private func libraryButton(_ fit: Fit) -> some View {
-        let swipe = model.arrangement.librarySide == .left
-            ? String(localized: "Library (or swipe right on Home)", comment: "Library button's tooltip: fingers move right")
-            : String(localized: "Library (or swipe left on Home)", comment: "Library button's tooltip: fingers move left")
-        return NotchBarButton(symbol: LibrarySymbol.name, isSelected: model.showsLibrary, highlight: highlight,
+        NotchBarButton(symbol: LibrarySymbol.name, isSelected: model.showsLibrary, highlight: highlight,
                               width: fit.buttonWidth) {
             model.toggleLibrary()
         }
-        .help(Text(model.homeIsAvailable ? swipe : String(localized: "Library")))
+        .barTip(Self.libraryTip, onHover: tipHover)
         .accessibilityLabel(Text("Library"))
         .accessibilityAddTraits(model.showsLibrary ? [.isSelected] : [])
         .accessibilityHint(Text("Shows every module, with a search."))
@@ -218,6 +305,43 @@ struct NotchModuleBar: View {
         .disabled(model.showsHome && model.selectedModule == nil)
         .accessibilityLabel(Text(model.showsHome ? String(localized: "Close Home") : String(localized: "\(Self.menuTitle(for: model)), opens Home")))
         .accessibilityHint(Text("Shows your widgets."))
+    }
+}
+
+/// Where each bar button sits, so its tip can hang under it.
+private struct BarTipAnchors: PreferenceKey {
+    static let defaultValue: [String: Anchor<CGRect>] = [:]
+    static func reduce(value: inout [String: Anchor<CGRect>], nextValue: () -> [String: Anchor<CGRect>]) {
+        value.merge(nextValue()) { $1 }
+    }
+}
+
+private extension View {
+    func barTip(_ id: String, onHover: @escaping (String, Bool) -> Void) -> some View {
+        anchorPreference(key: BarTipAnchors.self, value: .bounds) { [id: $0] }
+            .onHover { onHover(id, $0) }
+    }
+}
+
+/// A bar button's tooltip, drawn in the notch: its name and number key in a small grey capsule.
+private struct NotchBarTip: View {
+    let text: Text
+
+    var body: some View {
+        text
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(.white.opacity(0.75))
+            .lineLimit(1)
+            .fixedSize()
+            .contentTransition(.opacity)
+            .padding(.horizontal, 9)
+            .frame(height: 22)
+            .background(Color(white: 0.13), in: Capsule())
+            .overlay(Capsule().strokeBorder(.white.opacity(0.12), lineWidth: 1))
+            .shadow(color: .black.opacity(0.5), radius: 8, y: 3)
+            .allowsHitTesting(false)
+            // VoiceOver reads the same words from the button's label and hint.
+            .accessibilityHidden(true)
     }
 }
 
