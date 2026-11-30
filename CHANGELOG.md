@@ -5,8 +5,15 @@ so write them for people using the app: short, plain, no code talk.
 
 ## Unreleased
 
+## 0.6.0
+
+**This is a beta.** PancakeNotch is still being tested, so expect bugs: some things may not work as they should yet. If something goes wrong, please report it on GitHub.
+
+- **The Library: every module in one place.** Click the grid button next to Home, or swipe sideways on Home with two fingers, to see all your modules. Search by name or a word like "music" or "files", open one from Recently used, and click the star on a tile to give it a tab in the bar. A dashed tile is a module that's off: click it to turn it on.
+- **A tidier bar.** Tabs sit closer together, and new installs start with five favorites, Agents included. A module without a tab shows its icon and name beside the camera while it's open.
+- **A reminder to connect Devin.** When PancakeNotch finds Devin on your Mac, even if you install it later, it offers to connect it: once in a strip under the notch, in a Connect row at the top of Agents, and on a card in Overview and Modules. Not Now stops it for Devin only.
 - **Timers shift colour as time runs out.** The ring and time beside the notch, in Home and on the Timer page now shade from white to yellow halfway through, orange at 30% left and red at 10% left.
-- **Top-edge drops no longer flicker.** Drag a file to the notch and the Shelf stays open. Choose **Allow Mission Control** in Shelf settings if you prefer the Mac’s top-edge gesture.
+- **Drop files right at the top edge.** Drag a file from Finder to the very top of the screen and the Shelf opens and stays open, without flickering. Choose **Allow Mission Control** in Shelf settings if you prefer the Mac’s top-edge gesture.
 - **Agents rows keep their inset.** Resting the pointer on an agent no longer lets its hover fill reach the sides of the notch.
 
 ## 0.5.1
