@@ -15,6 +15,7 @@ final class RankedModule: NotchModule {
     var ownCount = 0
     var canPeek = true
     var acceptsDrags = false
+    var keepsDragsBelowMenuBar = false
     var opens = 0
     var closes = 0
     var switchedAway = 0
@@ -399,6 +400,20 @@ struct NotchModulesTests {
         #expect(model.state == .expanded)
         #expect(model.selectedModule === shelf)
         #expect(music.opens == 0)
+    }
+
+    @Test func shelfDragFloorDoesNotDependOnWhichModuleReceivesTheDrop() {
+        let (model, selected, shelf) = makeModel()
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        shelf.keepsDragsBelowMenuBar = true
+        selected.acceptsDrags = true
+        #expect(model.dragFloor(for: pasteboard) == nil) // Only the selected module accepts.
+        shelf.acceptsDrags = true
+        #expect(model.module(accepting: pasteboard) === selected)
+        #expect(model.dragFloor(for: pasteboard) == layout.geometry.notchRect.minY - 6)
+        shelf.keepsDragsBelowMenuBar = false // Allow Mission Control.
+        #expect(model.dragFloor(for: pasteboard) == nil)
     }
 
     @Test func removingTheShownModuleShowsAnother() {

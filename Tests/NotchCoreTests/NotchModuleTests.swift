@@ -64,6 +64,18 @@ struct NotchModuleTests {
         #expect(module.closes == 1)
     }
 
+    @Test func edgeExitAfterWarpKeepsDropTargetUntilDragConcludes() async throws {
+        let floor = CGPoint(x: layout.geometry.notchRect.midX, y: layout.geometry.notchRect.minY - 6)
+        let (model, module) = makeModel(pointer: floor)
+        model.dragEntered()
+        model.dragExited()
+        try await Task.sleep(for: .milliseconds(80)) // Past the close delay.
+        #expect(model.state == .expanded)
+        #expect(module.dragEnds == 0)
+        model.dragConcluded()
+        #expect(module.dragEnds == 1)
+    }
+
     @Test func dropWithPointerStillOnNotchStaysOpen() async throws {
         let (model, _) = makeModel(pointer: Self.inside)
         model.dragEntered()

@@ -175,7 +175,7 @@ private struct AgentsList: View {
                     }
                 }
             }
-            // The rows' highlight reaches 10 pt past their content, so the content lines up with the band.
+            // The rows' 10 pt inset is hit area, not hover fill, so their content lines up with the band.
             .padding(.horizontal, AgentsLayout.sidePadding - AgentRow.inset)
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: shownIDs)
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: module.previewed)
@@ -218,8 +218,8 @@ private struct AgentRow: View {
                     .padding(.bottom, 9)
             }
         }
-        .padding(.horizontal, Self.inset)
         .background(.white.opacity(isHovered && thread.canOpen ? 0.08 : 0), in: .rect(cornerRadius: 9, style: .continuous))
+        .padding(.horizontal, Self.inset)
         .contentShape(.rect(cornerRadius: 9, style: .continuous))
         .onHover { inside in
             isHovered = inside

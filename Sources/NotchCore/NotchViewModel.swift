@@ -1086,6 +1086,13 @@ public final class NotchViewModel {
         return rankedModules.first { $0.canAcceptDrag(pasteboard) }
     }
 
+    /// The Shelf's drag-to-top preference still applies when another module takes the drop (e.g. Notes).
+    func dragFloor(for pasteboard: NSPasteboard) -> CGFloat? {
+        guard modules.contains(where: { $0.keepsDragsBelowMenuBar && $0.canAcceptDrag(pasteboard) }) else { return nil }
+        let geometry = layout.geometry
+        return MissionControlDragGuard.floorY(screenFrame: geometry.screenFrame, stripHeight: geometry.compactHeight)
+    }
+
     // MARK: Ears
 
     /// One compact ear's content, with an ID so a change of owner can animate.
@@ -1244,10 +1251,9 @@ public final class NotchViewModel {
         dragEntered(focusing: pasteboard.flatMap { module(accepting: $0)?.moduleID })
     }
 
-    /// A drag that opened the notch early moved away or was released, maybe somewhere else (or Mission
-    /// Control took it). AppKit sends no hover events during a drag, so check where the pointer is now.
-    /// Over the notch, the window's own drag events handle the drop (and may not have arrived yet).
-    public func approachingDragEnded() {
+    /// AppKit can report an exit at the pre-warp location. If the pointer is still over the notch,
+    /// let the destination handle the drop or cancellation instead of tearing down its zones.
+    public func dragExited() {
         guard !layout.outline(for: state, contains: pointerLocation()) else { return }
         modules.forEach { $0.dragEnded() }
         scheduleCloseIfIdle()
@@ -1276,12 +1282,6 @@ public final class NotchViewModel {
         }
         // Grow the window now, shrink it once the animation settles.
         if grows { fitWindow?(state) }
-    }
-
-    /// The drag left the notch without dropping: close like a hover exit.
-    public func dragExited() {
-        modules.forEach { $0.dragEnded() }
-        scheduleCloseIfIdle()
     }
 
     /// A drag over the notch finished (dropped or cancelled). The pointer may have left during it,
