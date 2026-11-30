@@ -5,9 +5,7 @@ import os
 ///
 /// macOS starts Mission Control when a drag lingers in the menu bar, which is exactly where the notch
 /// is. So, like other notch shelves, we open as soon as a content drag enters the area the open notch
-/// would cover; the drop then lands well below the edge (ADR-0011). On macOS 27, where file drags
-/// start Mission Control too, a module can also ask to keep the pointer just below the menu bar while
-/// it's over that area (`MissionControlDragGuard`).
+/// would cover. A module can also keep the pointer just below the menu bar while it's over that area.
 ///
 /// Event-driven: mouse monitors only (no permission needed for mouse events), and the drag pasteboard
 /// is read only once per press, plus while a drag is inside the area.
@@ -20,6 +18,8 @@ final class NotchDragWatcher {
     /// The screen y a drag carrying this pasteboard must stay below while it's in the area, or `nil`
     /// to let it reach the top. Asked once per drag, when it's accepted.
     var floor: (NSPasteboard) -> CGFloat? = { _ in nil }
+    /// The first external drag event and its end, even when the source owns the drag pasteboard.
+    var onTrackingChange: (Bool) -> Void = { _ in }
     /// Whether the notch is open now.
     var isOpen: () -> Bool = { false }
     /// The drag came near: open the notch.
@@ -38,6 +38,11 @@ final class NotchDragWatcher {
     private var pasteboard: NSPasteboard?
     /// The content drag's floor (see `floor`), set when it's accepted.
     private var floorY: CGFloat?
+    private var tracking = false {
+        didSet {
+            if tracking != oldValue { onTrackingChange(tracking) }
+        }
+    }
     /// The notch is open because of this drag.
     private var didOpen = false
     /// The last time this drag asked the notch to open.
@@ -71,6 +76,7 @@ final class NotchDragWatcher {
         let local = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { [weak self] event in
             MainActor.assumeIsolated {
                 guard let self else { return }
+                self.tracking = false
                 let count = DragPasteboard.changeCount
                 if event.type == .leftMouseDown { self.drags.ownPressed(count: count) } else { self.drags.settled(count: count) }
             }
@@ -84,6 +90,7 @@ final class NotchDragWatcher {
         monitors = []
         press = .other
         pasteboard = nil
+        tracking = false
         didOpen = false
     }
 
@@ -92,17 +99,20 @@ final class NotchDragWatcher {
     func dragSettled() {
         guard isRunning else { return }
         drags.settled(count: DragPasteboard.changeCount)
+        tracking = false
     }
 
     private func pressed() {
         drags.pressed(count: DragPasteboard.changeCount)
         press = .unknown
+        tracking = false
         didOpen = false
         lastDockCheck = .distantPast
     }
 
     private func dragged() {
         guard press != .other else { return }
+        tracking = true
         var location = NSEvent.mouseLocation
         let zone = zone()
         let isNear = NotchLayout.area(zone, contains: location)
@@ -122,14 +132,11 @@ final class NotchDragWatcher {
                 self.pasteboard = pasteboard
                 floorY = floor(pasteboard)
             } else {
+                tracking = false
                 logger.info("Drag near the notch not taken: \(pasteboard.types?.map(\.rawValue) ?? [], privacy: .public)")
             }
         }
         guard press == .content, let pasteboard else { return }
-        if isNear, let floorY, let point = MissionControlDragGuard.floorPoint(for: location, zone: zone, floorY: floorY) {
-            MissionControlDragGuard.movePointer(to: point)
-            location = point
-        }
         if isNear != didOpen {
             // Entered or left the area: AppKit's own drag events only start once the pointer is over the window.
             didOpen = isNear
@@ -138,7 +145,14 @@ final class NotchDragWatcher {
             // It couldn't open (Mission Control was up): try again while the drag stays near.
             approach(pasteboard)
         }
-        if isNear { onMove(pasteboard, location) }
+        if isNear {
+            // The floor is outside the collapsed window; make it a drop target before moving there.
+            if isOpen(), let floorY, let point = MissionControlDragGuard.floorPoint(for: location, zone: zone, floorY: floorY) {
+                MissionControlDragGuard.movePointer(to: point)
+                location = point
+            }
+            onMove(pasteboard, location)
+        }
     }
 
     private func approach(_ pasteboard: NSPasteboard) {
@@ -150,6 +164,7 @@ final class NotchDragWatcher {
         drags.settled(count: DragPasteboard.changeCount)
         press = .other
         pasteboard = nil
+        tracking = false
         guard didOpen else { return }
         didOpen = false
         onLeave()
@@ -239,18 +254,10 @@ struct DragPasteboardTracker {
     }
 }
 
-/// Keeps a file drag out of the menu bar above the notch, where macOS 27 starts Mission Control
-/// (ADR-0011). While a content drag is over the open notch's area, the pointer stops a little below the
-/// menu bar, like a floor; it needs no permission and ends with the drag. Other apps that solved this
-/// (Dropzone 5, Droppy) do the same, and also only on macOS 27.
-public enum MissionControlDragGuard {
+/// Keeps the drag over the drop target instead of the system's top-edge gesture.
+enum MissionControlDragGuard {
     /// How far below the menu bar the pointer stops.
     static let margin: CGFloat = 6
-
-    /// Whether this macOS starts Mission Control for file drags in the menu bar.
-    public static let isNeeded = ProcessInfo.processInfo.isOperatingSystemAtLeast(
-        OperatingSystemVersion(majorVersion: 27, minorVersion: 0, patchVersion: 0)
-    )
 
     /// The screen y the pointer stays below, for a menu bar `stripHeight` tall at the top of `screenFrame`.
     static func floorY(screenFrame: CGRect, stripHeight: CGFloat) -> CGFloat {

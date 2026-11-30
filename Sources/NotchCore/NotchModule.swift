@@ -70,7 +70,7 @@ public protocol NotchModule: AnyObject {
     /// notch early, before the drag reaches the top edge where macOS starts Mission Control.
     func canAcceptDrag(_ pasteboard: NSPasteboard) -> Bool
     /// Whether a drag this module takes should stop just below the menu bar over the open notch, so
-    /// macOS 27 doesn't start Mission Control (`MissionControlDragGuard`).
+    /// macOS doesn't take the drop.
     var keepsDragsBelowMenuBar: Bool { get }
     /// A drag from another app moved over the open notch. `point` is in notch-body coordinates
     /// (origin at the body's top-left, y down). Return `[]` to refuse it.

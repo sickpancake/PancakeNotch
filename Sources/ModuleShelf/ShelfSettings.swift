@@ -33,7 +33,7 @@ public final class ShelfSettings {
         }
     }
 
-    /// What a file drag to the top of the screen does on macOS 27, where it can start Mission Control.
+    /// What a file drag to the top of the screen does.
     public enum DragToTop: String, CaseIterable, Sendable {
         /// The pointer stops just below the menu bar over the open notch, so the drop lands on the Shelf.
         case openShelf
