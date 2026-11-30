@@ -209,8 +209,8 @@ struct HelpView: View {
             } else {
                 if settings.dragToTop == .allowMissionControl {
                     SettingsRow(
-                        title: String(localized: "Mission Control opens instead"),
-                        subtitle: String(localized: "Dragging into the menu bar opens Mission Control, because Shelf settings let it. Drop a little lower, on the open notch, or let the Shelf keep the pointer below the menu bar.")
+                        title: String(localized: "Mission Control can open instead"),
+                        subtitle: String(localized: "Dragging into the menu bar can open Mission Control, because Shelf settings let the pointer reach it. Drop a little lower, on the open notch, or let the Shelf keep the pointer below the menu bar.")
                     ) {
                         Button(String(localized: "Keep Mission Control Away")) { settings.dragToTop = .openShelf }
                     }
