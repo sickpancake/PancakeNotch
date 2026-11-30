@@ -45,6 +45,7 @@ public final class NotchViewModel {
     /// The open notch shows Home (the widget grid) instead of a module (ADR-0042).
     public private(set) var showsHome = false {
         didSet {
+            if showsHome { lastHub = .home }
             if !showsHome { endHomeEditing(); resetHomeMotion() }
             guard showsHome, !oldValue else { return }
             homeVisit &+= 1
@@ -54,6 +55,7 @@ public final class NotchViewModel {
     /// The open notch shows the Library (every module, searchable) instead of Home or a module (ADR-0045).
     public private(set) var showsLibrary = false {
         didSet {
+            if showsLibrary { lastHub = .library }
             guard !showsLibrary, oldValue else { return }
             // A typed search held the notch open; leaving the Library lets it close again if the pointer's gone.
             let held = library.isTyping && !library.query.isEmpty
@@ -63,6 +65,10 @@ public final class NotchViewModel {
     }
     /// A module's page shows: neither Home nor the Library.
     public var showsModule: Bool { !showsHome && !showsLibrary }
+    /// The page Home and the Library's pager shows: the current one, or while a module takes over, the one
+    /// it leaves, so the Library never turns into Home as it fades out.
+    var hubPlace: NotchPlace { currentPlace.isHub ? currentPlace : lastHub }
+    @ObservationIgnored private var lastHub: NotchPlace = .home
     /// The Library's search, highlight and notes.
     public let library = NotchLibrary()
     /// Where Esc and the Library button go back to from the Library: where the person came from.
@@ -1341,6 +1347,13 @@ public final class NotchViewModel {
             return true
         }
         if showsHome, event.keyCode == 123 || event.keyCode == 124 { // Left and Right: along the bar
+            showAdjacentPlace(forward: event.keyCode == 124, byKey: true)
+            return true
+        }
+        // Left and Right on a module that doesn't use them: on along the bar, not while typing in a field.
+        if showsModule, event.keyCode == 123 || event.keyCode == 124,
+           event.modifierFlags.intersection([.command, .option, .control]).isEmpty,
+           !(event.window?.firstResponder is NSTextView) {
             showAdjacentPlace(forward: event.keyCode == 124, byKey: true)
             return true
         }

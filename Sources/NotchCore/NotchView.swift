@@ -136,7 +136,7 @@ private struct NotchHubPager: View {
     var body: some View {
         let pages = model.hubPages
         let width = layout.bodySize(for: .expanded).width
-        let current = model.currentPlace.isHub ? model.currentPlace : .home
+        let current = model.hubPlace
         let position = model.hubPosition ?? CGFloat(pages.firstIndex(of: current) ?? 0)
         let shown = model.hubPosition == nil ? [current] : pages
         // A page that comes in starts beside the one the move started from.

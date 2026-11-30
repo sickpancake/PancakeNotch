@@ -87,6 +87,35 @@ struct LibraryTests {
         #expect(model.currentPlace == .module("timer"))
     }
 
+    @Test func theRightArrowWalksOnThroughTheModules() {
+        let model = makeModel(["nowPlaying", "shelf", "timer"])
+        model.open()
+        model.toggleHome()
+        #expect(model.handleKey(Self.right))
+        #expect(model.currentPlace == .module("nowPlaying"))
+        #expect(model.handleKey(Self.right))
+        #expect(model.currentPlace == .module("shelf"))
+        #expect(model.handleKey(Self.right))
+        #expect(model.currentPlace == .module("timer"))
+        #expect(model.handleKey(Self.right))
+        #expect(model.currentPlace == .module("timer"))
+        #expect(model.handleKey(Self.left))
+        #expect(model.currentPlace == .module("shelf"))
+    }
+
+    @Test func aModuleOpenedFromTheLibraryLeavesTheLibraryNotHome() {
+        let model = makeModel(["nowPlaying", "shelf"])
+        model.open()
+        model.toggleLibrary()
+        #expect(model.hubPlace == .library)
+        model.openFromLibrary("shelf")
+        #expect(model.showsModule)
+        // The pager fading out keeps showing the Library rather than switching to Home.
+        #expect(model.hubPlace == .library)
+        model.toggleHome()
+        #expect(model.hubPlace == .home)
+    }
+
     @Test func theArrowKeysOnHomeWalkTheBar() {
         let model = makeModel(["nowPlaying", "shelf"])
         model.open()
@@ -238,6 +267,13 @@ struct LibraryTests {
         #expect(model.libraryResults.map(\.id) == ["keepAwake"])
         model.setLibraryQuery("todo")
         #expect(model.libraryResults.map(\.id) == ["notes"])
+        // Words find their modules as they're typed, not from the third letter.
+        model.setLibraryQuery("mu")
+        #expect(model.libraryResults.map(\.id).contains("nowPlaying"))
+        model.setLibraryQuery("co")
+        #expect(model.libraryResults.map(\.id).contains("keepAwake"))
+        model.setLibraryQuery("fi")
+        #expect(model.libraryResults.map(\.id).contains("shelf"))
         model.setLibraryQuery("AI")
         // Not the Shelf: "ai" only starts its word "AirDrop".
         #expect(Set(model.libraryResults.map(\.id)) == ["agents", "aiUsage"])
