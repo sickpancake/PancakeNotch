@@ -236,7 +236,7 @@ public final class NotchWindowController {
         }
         dragWatcher.floor = { [weak model] pasteboard in
             guard let model, model.module(accepting: pasteboard)?.keepsDragsBelowMenuBar == true else { return nil }
-            return MissionControlDragGuard.floorY(zone: NotchLayout(geometry: model.layout.geometry).outlineFrame(for: .expanded))
+            return MissionControlDragGuard.floorY(notch: model.layout.geometry.notchRect)
         }
         dragWatcher.isOpen = { [weak model] in model?.state == .expanded }
         dragWatcher.onApproach = { [weak self, weak model] pasteboard in

@@ -240,14 +240,13 @@ struct DragPasteboardTracker {
 
 /// Keeps a file drag away from the top edge above the notch, where macOS starts Mission Control once
 /// the drag pushes on it for about a tenth of a second (macOS 26 and 27, measured 2026-11-29). While a
-/// content drag is over the open notch's area, the pointer stops halfway down it, like a floor; it needs
-/// no permission and ends with the drag.
+/// content drag is over the open notch's area, the pointer stops level with the bottom of the notch
+/// itself, like a floor; it needs no permission and ends with the drag.
 public enum MissionControlDragGuard {
-    /// The screen y the pointer stays below, in the open notch's area `zone`. The pointer is moved back
-    /// only after each step, so the floor's depth is the longest step that can't reach the edge: just
-    /// below the menu bar (as it once was), a brisk drag got through.
-    static func floorY(zone: CGRect) -> CGFloat {
-        zone.midY
+    /// The screen y the pointer stays below: the bottom of the notch `notch` itself. The pointer is
+    /// moved back only after each step, so a step longer than the notch is tall still reaches the edge.
+    static func floorY(notch: CGRect) -> CGFloat {
+        notch.minY
     }
 
     /// Where to move a pointer at `location` (screen coordinates, y up), or `nil` to leave it.

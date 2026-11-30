@@ -85,13 +85,14 @@ struct MissionControlDragGuardTests {
     let screen = CGRect(x: 0, y: 0, width: 1512, height: 982)
     let zone = CGRect(x: 438, y: 802, width: 636, height: 180)
 
-    /// Far enough from the top edge that a brisk drag's next step can't reach it.
-    @Test func floorSitsHalfwayDownTheOpenNotch() {
-        #expect(MissionControlDragGuard.floorY(zone: zone) == CGFloat(982 - 90))
+    let notch = CGRect(x: 663.5, y: 950, width: 185, height: 32)
+
+    @Test func floorSitsAtTheBottomOfTheNotch() {
+        #expect(MissionControlDragGuard.floorY(notch: notch) == 950)
     }
 
     @Test func pointerAboveTheFloorOverTheNotchStops() {
-        let floorY = MissionControlDragGuard.floorY(zone: zone)
+        let floorY = MissionControlDragGuard.floorY(notch: notch)
         #expect(MissionControlDragGuard.floorPoint(for: CGPoint(x: 756, y: 970), zone: zone, floorY: floorY)
             == CGPoint(x: 756, y: floorY))
         #expect(MissionControlDragGuard.floorPoint(for: CGPoint(x: 438, y: 982), zone: zone, floorY: floorY)
@@ -99,14 +100,14 @@ struct MissionControlDragGuardTests {
     }
 
     @Test func pointerBelowTheFloorIsLeftAlone() {
-        let floorY = MissionControlDragGuard.floorY(zone: zone)
+        let floorY = MissionControlDragGuard.floorY(notch: notch)
         #expect(MissionControlDragGuard.floorPoint(for: CGPoint(x: 756, y: floorY), zone: zone, floorY: floorY) == nil)
         #expect(MissionControlDragGuard.floorPoint(for: CGPoint(x: 756, y: 850), zone: zone, floorY: floorY) == nil)
     }
 
     /// Menu bar icons beside the open notch's area still take drops.
     @Test func pointerBesideTheNotchAreaIsLeftAlone() {
-        let floorY = MissionControlDragGuard.floorY(zone: zone)
+        let floorY = MissionControlDragGuard.floorY(notch: notch)
         #expect(MissionControlDragGuard.floorPoint(for: CGPoint(x: 437, y: 975), zone: zone, floorY: floorY) == nil)
         #expect(MissionControlDragGuard.floorPoint(for: CGPoint(x: 1074, y: 975), zone: zone, floorY: floorY) == nil)
     }
