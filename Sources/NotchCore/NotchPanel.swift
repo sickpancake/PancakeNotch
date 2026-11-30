@@ -2,6 +2,28 @@ import AppKit
 
 /// Borderless, transparent, non-activating panel that floats above the menu bar on every Space.
 final class NotchPanel: NSPanel {
+    // AppKit excludes the window's maxY, but a drag pushed to the screen edge lands exactly there.
+    static let topOutset: CGFloat = 1
+
+    var preparesForDrop = false
+
+    static func frame(for layout: NotchLayout, state: NotchState, preparesForDrop: Bool = false) -> CGRect {
+        var frame = layout.windowFrame(for: state)
+        if preparesForDrop, state != .expanded {
+            // Finder chooses a destination at the event location, not the cursor's later warped location.
+            let open = layout.outlineFrame(for: .expanded)
+            frame.origin.x = open.minX
+            frame.size.width = open.width
+        }
+        frame.size.height += topOutset
+        return frame
+    }
+
+    func fit(_ layout: NotchLayout, state: NotchState) {
+        let target = Self.frame(for: layout, state: state, preparesForDrop: preparesForDrop)
+        if frame != target { setFrame(target, display: true) }
+    }
+
     init(contentRect: NSRect) {
         super.init(
             contentRect: contentRect,

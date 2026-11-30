@@ -1118,20 +1118,18 @@ private struct ShelfSettingsRows: View {
                 .labelsHidden()
         }
         ShelfScreenshotsRow(settings: settings, screenshots: screenshots)
-        if MissionControlDragGuard.isNeeded {
-            SettingsRow(
+        SettingsRow(
+            title: String(localized: "Dragging a file to the top"),
+            subtitle: String(localized: "Open the Shelf stops the pointer just below the menu bar near the notch, so Mission Control doesn't start.")
+        ) {
+            MonochromeSegmented(
                 title: String(localized: "Dragging a file to the top"),
-                subtitle: String(localized: "Open the Shelf stops the pointer just below the menu bar near the notch, so Mission Control doesn't start.")
-            ) {
-                MonochromeSegmented(
-                    title: String(localized: "Dragging a file to the top"),
-                    options: [
-                        (.openShelf, String(localized: "Open the Shelf")),
-                        (.allowMissionControl, String(localized: "Allow Mission Control")),
-                    ],
-                    selection: $settings.dragToTop
-                )
-            }
+                options: [
+                    (.openShelf, String(localized: "Open the Shelf")),
+                    (.allowMissionControl, String(localized: "Allow Mission Control")),
+                ],
+                selection: $settings.dragToTop
+            )
         }
         SettingsRow(
             title: String(localized: "Dragging files out"),

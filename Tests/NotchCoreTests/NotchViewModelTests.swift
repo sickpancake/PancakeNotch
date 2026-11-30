@@ -189,7 +189,7 @@ struct NotchTallTests {
         )
         model.dragApproached()
         #expect(model.state == .expanded)
-        model.approachingDragEnded()
+        model.dragExited()
         try await settle(.milliseconds(200)) { model.state == .closed }
         #expect(model.state == .closed)
     }

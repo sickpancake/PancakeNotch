@@ -230,7 +230,7 @@ extension AppWindowController {
         nowPlayingSettings.soundBars = .gentle
         nowPlayingSettings.soundBarsAccess = .unknown
 
-        // The Shelf's settings open (the drag-to-top choice shows on macOS 27 and later).
+        // The Shelf's settings open.
         let shelfSettingsOpen = ModulesView(context: context, openLesson: { _ in }, openSettings: ["shelf"])
             .background(AppPalette.background)
         try render("modules-shelf-settings", rootView: shelfSettingsOpen.appWindowStyle(), size: CGSize(width: 1000, height: 2600))
