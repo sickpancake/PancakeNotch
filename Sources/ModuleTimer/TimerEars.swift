@@ -4,7 +4,7 @@ import TimerCore
 
 /// The countdown urgency tint everywhere a timer shows: white at the start, yellow halfway, orange at 30%
 /// left and red at 10%. The colour is chosen for the current tick, so nothing animates and the layout
-/// doesn't change; paused and ended timers keep their ordinary styling.
+/// doesn't change. A paused timer keeps the colour it had when paused; an ended one is white.
 enum TimerTint {
     struct RGB: Equatable {
         let red: Double
@@ -23,7 +23,7 @@ enum TimerTint {
     }
 
     static func rgb(for timer: CountdownTimer, at now: Date) -> RGB {
-        guard timer.isRunning else { return white }
+        guard timer.isRunning || timer.isPaused else { return white }
         let fraction = timer.fractionLeft(at: now)
         guard fraction > 0 else { return white }
         if fraction <= 0.1 { return red }

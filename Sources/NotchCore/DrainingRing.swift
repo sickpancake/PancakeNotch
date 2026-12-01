@@ -125,12 +125,25 @@ final class RingView: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    /// Recolours the ring without restarting its animation.
+    /// Recolours the ring without restarting its animation. While it drains, the tint is updated once a second
+    /// (the Timer's urgency colour), so the new colour fades in over that second on the render server: the
+    /// colour flows instead of stepping on every tick.
     func setTint(_ color: NSColor) {
+        let colors = [(track, color.withAlphaComponent(0.25).cgColor), (arc, color.cgColor)]
+        guard arc.strokeColor != colors[1].1 || track.strokeColor != colors[0].1 else { return }
+        let draining = window != nil && plan.secondsLeft(at: now()) > 0
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        track.strokeColor = color.withAlphaComponent(0.25).cgColor
-        arc.strokeColor = color.cgColor
+        for (shape, new) in colors {
+            let old = shape.presentation()?.strokeColor ?? shape.strokeColor
+            shape.strokeColor = new
+            guard draining, let old else { continue }
+            let fade = CABasicAnimation(keyPath: "strokeColor")
+            fade.fromValue = old
+            fade.toValue = new
+            fade.duration = 1
+            shape.add(fade, forKey: "tint")
+        }
         CATransaction.commit()
     }
 
