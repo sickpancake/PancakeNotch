@@ -71,7 +71,7 @@ public final class DevinCloud {
                    send: { _ in throw URLError(.notConnectedToInternet) })
     }
 
-    private struct NoStore: DevinTokenStore {
+    struct NoStore: DevinTokenStore {
         func read() -> String? { nil }
         func save(_ token: String) -> Bool { false }
         func delete() {}

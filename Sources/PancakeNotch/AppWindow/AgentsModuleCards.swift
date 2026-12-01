@@ -177,11 +177,16 @@ struct AgentsSettingsRows: View {
             ForEach(AgentTool.allCases, id: \.self) { tool in
                 ConnectRow(tool: tool, connector: connector)
             }
+            SettingsRowLabel(
+                title: String(localized: "Cloud accounts"),
+                subtitle: String(localized: "Sign in to follow the agents that run on a service's own servers. PancakeNotch only reads them. A key you paste is kept in your Keychain and only ever sent to the service it's for.")
+            )
+            .settingsRowPadding()
             if let cloud = connector.devinCloud {
                 DevinCloudRow(cloud: cloud)
             }
             if let cloud = connector.cloudAgents {
-                ForEach(CloudService.allCases, id: \.self) { service in
+                ForEach([CloudService.cursor, .github, .codex], id: \.self) { service in
                     CloudServiceRow(service: service, cloud: cloud)
                 }
             }
@@ -704,57 +709,149 @@ private struct AccountRow: View {
 private struct CloudServiceRow: View {
     let service: CloudService
     let cloud: CloudAgents
+    /// The key being pasted; nil when not connecting with one.
+    @State private var draft: String?
+    @FocusState private var isTyping: Bool
 
     var body: some View {
         let state = cloud.state(service)
+        let usesKey = cloud.keyed.contains(service)
+        // Cursor has no command-line tool that lists its cloud agents: a key is the only way.
+        let needsKey = service == .cursor
         HStack(spacing: 12) {
-            Image(systemName: service == .codex ? AgentTool.codex.symbol : AgentTool.github.symbol)
+            Image(systemName: service.symbol)
                 .font(.app(size: 13, weight: .semibold))
                 .frame(width: 30, height: 30)
                 .background(AppPalette.selection, in: .rect(cornerRadius: 8, style: .continuous))
                 .accessibilityHidden(true)
-            SettingsRowLabel(title: service.name, subtitle: subtitle(state))
-                .frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: 8) {
-                switch state {
-                case .off where cloud.problems[service] != nil:
-                    Button(String(localized: "Try Again")) { Task { await cloud.turnOn(service) } }
-                        .accessibilityLabel(Text("Try \(service.name) again"))
-                case .off, .checking:
-                    Button(String(localized: "Turn On")) { Task { await cloud.turnOn(service) } }
+            VStack(alignment: .leading, spacing: 6) {
+                SettingsRowLabel(title: service.name, subtitle: subtitle(state, usesKey: usesKey))
+                if draft != nil, let page = service.keyPage {
+                    SecureField(service == .cursor ? String(localized: "Cursor API key") : String(localized: "Fine-grained token (github_pat_…)"),
+                                text: Binding(get: { draft ?? "" }, set: { draft = $0 }))
+                        .textFieldStyle(.plain)
+                        .font(.app(size: 13.5, weight: .medium))
+                        .padding(.horizontal, 10)
+                        .frame(height: 30)
+                        .background(AppPalette.hover, in: .rect(cornerRadius: 8, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(AppPalette.hairlineStrong))
+                        .focused($isTyping)
+                        .onAppear { isTyping = true }
+                        .onSubmit(save)
+                        .onExitCommand(perform: cancel)
                         .disabled(state == .checking)
-                        .accessibilityLabel(Text("Turn on \(service.name)"))
-                case .on:
-                    ConnectedBadge()
-                    Button(String(localized: "Turn Off")) { cloud.turnOff(service) }
-                        .accessibilityLabel(Text("Turn off \(service.name)"))
-                case .unavailable:
-                    Button(String(localized: "Try Again")) { Task { await cloud.turnOn(service) } }
-                        .accessibilityLabel(Text("Try \(service.name) again"))
-                    Button(String(localized: "Turn Off")) { cloud.turnOff(service) }
-                        .accessibilityLabel(Text("Turn off \(service.name)"))
+                        .accessibilityLabel(Text("\(service.name) key"))
+                    Button {
+                        NSWorkspace.shared.open(page)
+                    } label: {
+                        Label(service == .cursor ? String(localized: "Make a key in Cursor") : String(localized: "Make a token on GitHub"), systemImage: "arrow.up.right")
+                            .labelStyle(TrailingIconLabelStyle())
+                    }
+                    .help(service == .cursor
+                        ? Text("Opens Cursor's dashboard in your browser. Make one under API Keys.")
+                        : Text("Opens GitHub in your browser. Give the token read access to \"Agent tasks\" on the repositories to follow."))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 8) {
+                if draft != nil {
+                    Button(String(localized: "Cancel"), action: cancel)
+                    Button(String(localized: "Connect"), action: save)
+                        .buttonStyle(ProminentPillButtonStyle())
+                        .disabled(state == .checking || (draft ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .accessibilityLabel(Text("Connect \(service.name)"))
+                } else {
+                    switch state {
+                    case .on:
+                        ConnectedBadge()
+                        Button(usesKey ? String(localized: "Disconnect") : String(localized: "Turn Off")) { cloud.turnOff(service) }
+                            .accessibilityLabel(Text("Disconnect \(service.name)"))
+                            .accessibilityHint(usesKey ? Text("Removes the key from the Keychain. Your agents stay on the service.") : Text(""))
+                    case .unavailable:
+                        Button(String(localized: "Try Again")) { Task { await cloud.turnOn(service) } }
+                            .accessibilityLabel(Text("Try \(service.name) again"))
+                        Button(usesKey ? String(localized: "Disconnect") : String(localized: "Turn Off")) { cloud.turnOff(service) }
+                            .accessibilityLabel(Text("Disconnect \(service.name)"))
+                    case .off, .checking:
+                        if !needsKey {
+                            Button(cloud.problems[service] != nil ? String(localized: "Try Again") : service == .github ? String(localized: "Use gh") : String(localized: "Turn On")) {
+                                Task { await cloud.turnOn(service) }
+                            }
+                            .disabled(state == .checking)
+                            .help(service == .github ? Text("Follows Copilot through the GitHub CLI and its sign-in, without a token") : Text(""))
+                            .accessibilityLabel(Text("Turn on \(service.name) with its command-line tool"))
+                        }
+                        if service.takesKey {
+                            Button(String(localized: "Connect…")) { draft = "" }
+                                .disabled(state == .checking)
+                                .accessibilityLabel(Text("Connect \(service.name) with a key"))
+                        }
+                    }
                 }
             }
             .fixedSize()
         }
         .animation(.easeInOut(duration: 0.2), value: state)
+        .animation(.easeInOut(duration: 0.2), value: draft != nil)
         .settingsRowPadding()
     }
 
-    private func subtitle(_ state: CloudAgents.State) -> String {
+    private func cancel() {
+        draft = nil
+        cloud.clearProblem(service)
+    }
+
+    private func save() {
+        guard let key = draft, cloud.state(service) != .checking else { return }
+        Task {
+            if await cloud.connect(service, key: key) == nil { draft = nil }
+        }
+    }
+
+    private func subtitle(_ state: CloudAgents.State, usesKey: Bool) -> String {
         if state == .checking {
-            return service == .codex ? String(localized: "Asking Codex…") : String(localized: "Asking GitHub…")
+            return String(localized: "Asking \(service.toolName)…", comment: "A cloud account in Settings: checking the sign-in with the service")
         }
         if let problem = cloud.problems[service] { return problem }
+        if draft != nil {
+            return service == .cursor
+                ? String(localized: "Paste an API key from Cursor's dashboard. It's kept in your Keychain, and PancakeNotch only ever sends it to Cursor.")
+                : String(localized: "Paste a fine-grained token that can read \"Agent tasks\". It's kept in your Keychain, and PancakeNotch only ever sends it to GitHub.")
+        }
         switch (service, state == .off) {
+        case (.cursor, true):
+            return String(localized: "Agents you start on cursor.com, in Cursor or from Slack that run on Cursor's servers. Needs an API key, since nothing on this Mac hears about them.")
+        case (.cursor, false):
+            return String(localized: "Your Cursor cloud agents show up in Agents. PancakeNotch asks Cursor while one runs, and when you're back at your Mac.")
+        case (.github, false) where usesKey:
+            return String(localized: "Copilot's tasks show up in Agents. PancakeNotch asks GitHub while one runs, and when you're back at your Mac.")
         case (.codex, true):
             return String(localized: "Tasks you start in Codex on the web, in the Codex app or with codex cloud. Uses the Codex CLI on this Mac and its ChatGPT sign-in.")
         case (.codex, false):
             return String(localized: "Your Codex cloud tasks show up in Agents. PancakeNotch asks Codex while one runs, and when you're back at your Mac.")
         case (.github, true):
-            return String(localized: "Tasks you give Copilot on GitHub, plus CI checks on the pull requests cloud agents finish. Uses the GitHub CLI (gh) and its sign-in.")
+            return String(localized: "Tasks you give Copilot on GitHub. Connect with a fine-grained token, or use the GitHub CLI (gh) and its sign-in, which also shows CI checks on finished pull requests.")
         case (.github, false):
             return String(localized: "Copilot's tasks show up in Agents, with the checks on finished pull requests. PancakeNotch asks GitHub while one runs, and when you're back at your Mac.")
+        }
+    }
+}
+
+private extension CloudService {
+    var symbol: String {
+        switch self {
+        case .cursor: AgentTool.cursor.symbol
+        case .codex: AgentTool.codex.symbol
+        case .github: AgentTool.github.symbol
+        }
+    }
+
+    /// Who is asked: "Cursor", "Codex", "GitHub".
+    var toolName: String {
+        switch self {
+        case .cursor: "Cursor"
+        case .codex: "Codex"
+        case .github: "GitHub"
         }
     }
 }

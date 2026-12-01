@@ -422,6 +422,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if agentsOn {
             if agentsModule == nil {
                 agentsModule = AgentsModule(center: agents, reminder: connectReminder)
+                agentsModule?.openAccounts = { [weak self] in self?.appWindow.show(module: "agents") }
                 agents.start()
                 connector.updateHelperIfConnected()
             } else if accountsChanged {

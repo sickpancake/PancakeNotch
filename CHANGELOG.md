@@ -5,6 +5,7 @@ so write them for people using the app: short, plain, no code talk.
 
 ## Unreleased
 
+- **Cursor cloud agents and Copilot sign-in in Agents.** Agents settings now has a Cloud accounts section: connect Devin, Cursor and GitHub Copilot there, and their cloud agents show up next to your other agents. Cursor and Copilot take a key you paste, kept in your Keychain; Copilot still works with the GitHub CLI too. The open Agents list has a Cloud accounts button that takes you there.
 - **Install from the ZIP.** Unzip PancakeNotch.zip and move PancakeNotch to Applications.
 - **Long notes feel faster.** Notes with lots of text now show titles and title-only search results without reading the whole note first, and unchanged search highlights aren't found again.
 - **Searching long notes is quicker.** Notes with lots of text now answer each keystroke faster.

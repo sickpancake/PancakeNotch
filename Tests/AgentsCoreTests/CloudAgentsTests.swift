@@ -77,7 +77,7 @@ struct CloudAgentsTests {
         #expect(tasks[1].link?.absoluteString == "https://github.com/me/app/pull/7")
         #expect(tasks[1].byline == "app · PR #7 · Open")
         #expect(tasks[2].byline == "Timed out")
-        #expect(tasks[3].title == "GitHub coding agent")
+        #expect(tasks[3].title == "GitHub Copilot")
     }
 
     @Test func checksReadFromTheirBuckets() {

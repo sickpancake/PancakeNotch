@@ -35,7 +35,18 @@ struct DevinCloudAPI: Sendable {
         return URLSession(configuration: configuration)
     }()
 
-    static let ephemeralSend: Send = { request in try await session.data(for: request) }
+    /// A redirect is never followed, so the key can't travel to another host.
+    private final class NoRedirects: NSObject, URLSessionTaskDelegate {
+        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                        newRequest request: URLRequest) async -> URLRequest? { nil }
+    }
+
+    static let ephemeralSend: Send = { request in try await session.data(for: request, delegate: NoRedirects()) }
+
+    /// A key that can go in a header as it is: printable ASCII without spaces, of a sane length.
+    static func isPlausibleKey(_ key: String) -> Bool {
+        (9...512).contains(key.utf8.count) && key.utf8.allSatisfy { $0 > 0x20 && $0 < 0x7F }
+    }
 
     func identity() async throws(Failure) -> DevinCloudIdentity {
         try await get(Self.base.appending(path: "self"), as: DevinCloudIdentity.self)
@@ -127,12 +138,14 @@ protocol DevinTokenStore: Sendable {
 }
 
 struct DevinKeychain: DevinTokenStore {
-    private static let service = "io.github.sickpancake.PancakeNotch.devin-cloud"
+    /// Each cloud account has its own Keychain item.
+    var service = "io.github.sickpancake.PancakeNotch.devin-cloud"
+    var label = "PancakeNotch: Devin cloud"
     private static let account = "personal-access-token"
 
     private var query: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,
-         kSecAttrService as String: Self.service,
+         kSecAttrService as String: service,
          kSecAttrAccount as String: Self.account]
     }
 
@@ -150,7 +163,7 @@ struct DevinKeychain: DevinTokenStore {
         var item = query
         item[kSecValueData as String] = Data(token.utf8)
         item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        item[kSecAttrLabel as String] = "PancakeNotch: Devin cloud"
+        item[kSecAttrLabel as String] = label
         return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
     }
 

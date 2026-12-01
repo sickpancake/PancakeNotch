@@ -20,26 +20,59 @@ struct CloudTask: Equatable, Sendable {
     var link: URL? { status.isFinished ? (pullRequest ?? page) : page }
 }
 
-/// A cloud service PancakeNotch follows through its command-line tool, after the user turns it on.
+/// A cloud service PancakeNotch follows after the user turns it on: through its command-line tool,
+/// or through its API with a key of the user's that's kept in the Keychain.
 public enum CloudService: String, CaseIterable, Sendable {
+    /// Cursor's cloud agents, through its Cloud Agents API and the user's API key.
+    case cursor
     /// Codex cloud tasks, through `codex cloud list` and Codex's own ChatGPT sign-in.
     case codex
-    /// GitHub's Copilot coding agent, through `gh agent-task list` and the GitHub CLI's sign-in.
+    /// GitHub's Copilot coding agent, through `gh agent-task list` and the GitHub CLI's sign-in, or
+    /// through GitHub's API with a fine-grained token.
     case github
 
     public var name: String {
         switch self {
+        case .cursor: String(localized: "Cursor cloud agents", comment: "Cursor's cloud coding agents")
         case .codex: String(localized: "Codex cloud", comment: "OpenAI's cloud coding agent")
-        case .github: String(localized: "GitHub coding agent", comment: "GitHub Copilot's cloud coding agent")
+        case .github: String(localized: "GitHub Copilot", comment: "GitHub Copilot's cloud coding agent")
         }
     }
 
-    var tool: AgentTool { self == .codex ? .codex : .github }
-    var program: CloudCommand.Program { self == .codex ? .codex : .gh }
+    var tool: AgentTool {
+        switch self {
+        case .cursor: .cursor
+        case .codex: .codex
+        case .github: .github
+        }
+    }
+
+    /// Its command-line tool; Cursor has none that lists cloud agents.
+    var program: CloudCommand.Program? {
+        switch self {
+        case .cursor: nil
+        case .codex: .codex
+        case .github: .gh
+        }
+    }
+
+    /// It can be followed with a key of the user's (the only way for Cursor).
+    public var takesKey: Bool { self != .codex }
+
+    /// Where the user makes that key.
+    public var keyPage: URL? {
+        switch self {
+        case .cursor: URL(string: "https://cursor.com/dashboard")
+        case .codex: nil
+        case .github: URL(string: "https://github.com/settings/personal-access-tokens/new")
+        }
+    }
+
     var idPrefix: String { "\(rawValue)-cloud:" }
 
     var listArguments: [String] {
         switch self {
+        case .cursor: []
         case .codex: ["cloud", "list", "--json", "--limit", "20"]
         case .github:
             ["agent-task", "list", "--limit", "30", "--json",
@@ -50,6 +83,7 @@ public enum CloudService: String, CaseIterable, Sendable {
     /// Its tasks from what the tool printed; nil when that isn't the tool's JSON at all.
     func tasks(from data: Data) -> [CloudTask]? {
         switch self {
+        case .cursor: nil
         case .codex: CodexCloudTask.tasks(from: data)
         case .github: GitHubAgentTask.tasks(from: data)
         }
@@ -183,7 +217,7 @@ public enum PullRequestChecks: Equatable, Sendable {
 // MARK: Helpers
 
 /// A list item that may not decode: it's skipped, not the whole list.
-struct Lossy<Value: Decodable>: Decodable {
+struct Lossy<Value: Decodable & Sendable>: Decodable, Sendable {
     var value: Value?
     init(from decoder: Decoder) throws { value = try? Value(from: decoder) }
 }
