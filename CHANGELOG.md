@@ -7,6 +7,7 @@ so write them for people using the app: short, plain, no code talk.
 
 - **Install from the ZIP.** Unzip PancakeNotch.zip and move PancakeNotch to Applications.
 - **Long notes feel faster.** Notes with lots of text now show titles and title-only search results without reading the whole note first.
+- **Searching long notes is quicker.** Notes with lots of text now answer each keystroke faster.
 
 ## 0.6.0
 
