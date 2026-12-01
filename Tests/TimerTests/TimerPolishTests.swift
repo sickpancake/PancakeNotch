@@ -218,8 +218,34 @@ struct TimerPolishTests {
 
         // Ended is its own state, not urgency.
         #expect(TimerTint.rgb(for: timer, at: start + 100) == TimerTint.white)
-        // A paused timer keeps its paused styling rather than looking urgent.
+        // A paused timer keeps the colour it had when it was paused, however long it stays paused.
         timer.pause(now: start + 90)
-        #expect(TimerTint.rgb(for: timer, at: start + 1_000) == TimerTint.white)
+        #expect(TimerTint.rgb(for: timer, at: start + 1_000) == TimerTint.red)
+        var halfway = CountdownTimer()
+        halfway.start(100, now: start)
+        halfway.pause(now: start + 50)
+        #expect(TimerTint.rgb(for: halfway, at: start + 1_000) == TimerTint.yellow)
+    }
+
+    @MainActor @Test func aDrainingRingFadesToItsNewTintInsteadOfJumping() {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 40, height: 40), styleMask: [], backing: .buffered, defer: true)
+        let ring = RingView(frame: NSRect(x: 0, y: 0, width: 20, height: 20))
+        window.contentView?.addSubview(ring)
+        let now = start
+        ring.apply(plan: .drain(end: now + 30, total: 60), epoch: 0, lineWidth: 2, now: { now })
+        ring.setTint(.white)
+        ring.arc.removeAllAnimations()
+        ring.setTint(.orange)
+        #expect(ring.arc.animation(forKey: "tint") != nil)
+        #expect(ring.arc.strokeColor == NSColor.orange.cgColor)
+        // The same colour again (a tick with no change) starts nothing new.
+        ring.arc.removeAllAnimations()
+        ring.setTint(.orange)
+        #expect(ring.arc.animation(forKey: "tint") == nil)
+        // A still (paused) ring changes colour at once.
+        ring.apply(plan: .still(0.5), epoch: 0, lineWidth: 2, now: { now })
+        ring.setTint(.red)
+        #expect(ring.arc.animation(forKey: "tint") == nil)
+        #expect(ring.arc.strokeColor == NSColor.red.cgColor)
     }
 }

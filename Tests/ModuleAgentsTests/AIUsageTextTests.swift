@@ -105,9 +105,21 @@ struct StatusColorsTests {
     @Test func limitsChangeColorAsTheyRunLow() {
         #expect(StatusColors.color(left: 80) == StatusColors.green)
         #expect(StatusColors.color(left: 50) == StatusColors.green)
-        #expect(StatusColors.color(left: 35) == StatusColors.yellow)
-        #expect(StatusColors.color(left: 12) == StatusColors.orange)
-        #expect(StatusColors.color(left: 8) == StatusColors.red)
+        #expect(StatusColors.color(left: 20) == StatusColors.yellow)
+        #expect(StatusColors.color(left: 10) == StatusColors.orange)
+        #expect(StatusColors.color(left: 0) == StatusColors.red)
+    }
+
+    @Test func limitColorsBlendBetweenTheirSteps() {
+        // Halfway between yellow (20%) and green (50%), and between red (0%) and orange (10%): never a jump.
+        let yellowGreen = StatusColors.rgb(left: 35)
+        #expect(abs(yellowGreen.red - (1 + 48.0 / 255) / 2) < 1e-9)
+        #expect(abs(yellowGreen.blue - (10.0 + 88) / 255 / 2) < 1e-9)
+        let redOrange = StatusColors.rgb(left: 5)
+        #expect(abs(redOrange.green - (69.0 + 159) / 255 / 2) < 1e-9)
+        // One percent apart is only a small change.
+        let a = StatusColors.rgb(left: 20.5), b = StatusColors.rgb(left: 19.5)
+        #expect(abs(a.green - b.green) < 0.02 && abs(a.red - b.red) < 0.02)
     }
 
     @Test func eachStatusHasItsColor() {
