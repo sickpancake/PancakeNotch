@@ -383,6 +383,7 @@ private struct CompactEarsView: View {
                      width: CGFloat, height: CGFloat) -> some View {
         let shown = isAsleep ? nil : count
         let reserve = shown == nil ? 0 : NotchLayout.earCountWidth
+        let contentAlignment: Alignment = shown == nil ? .center : (outerEdge == .leading ? .leading : .trailing)
         return HStack(spacing: 0) {
             if outerEdge == .leading { countView(shown, height: height) }
             ZStack {
@@ -392,7 +393,7 @@ private struct CompactEarsView: View {
                         .transition(reduceMotion ? .opacity : .scale(scale: 0.5).combined(with: .opacity))
                 }
             }
-            .frame(width: width - reserve, height: height)
+            .frame(width: width - reserve, height: height, alignment: contentAlignment)
             if outerEdge == .trailing { countView(shown, height: height) }
         }
         .frame(width: width, height: height, alignment: outerEdge == .leading ? .trailing : .leading)

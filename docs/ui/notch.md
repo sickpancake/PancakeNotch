@@ -269,8 +269,8 @@ An ear is `compactEarWidth` wide (44 pt minimum) and as tall as the menu bar. Th
   doesn't jump as it changes.
 - Lay a fixed-width ear out at `layout.compactEarContentWidth`, not `compactEarWidth`: when more than two modules
   are active, `NotchView` puts a centred "+n" count (7.5 semibold, white 0.6, in a `NotchLayout.earCountWidth`
-  column) at the outer edge of one ear and hands that ear's module a narrower layout. Nothing in the compact notch hangs below
-  the ears or outside the outline. A module with its own "+n" (the Timer) leaves it out when
+  column) at the outer edge of one ear and aligns its module content toward the count. Nothing in the
+  compact notch hangs below the ears or outside the outline. A module with its own "+n" (the Timer) leaves it out when
   `compactEarReserve` > 0 and hands the number over as `CompactEars.mergedCount`, so the ear shows one count.
 - Ears are hidden from VoiceOver; `accessibilityStatus` speaks for them.
 - Don't animate the ear in or out yourself: `NotchView` slides ear content out from under the notch as it grows,
