@@ -403,10 +403,12 @@ private struct CompactEarsView: View {
     private func countView(_ count: Int?, height: CGFloat) -> some View {
         if let count {
             Text(verbatim: "+\(count)")
-                .font(.system(size: 9, weight: .semibold).monospacedDigit())
+                .font(.system(size: 7.5, weight: .semibold).monospacedDigit())
                 .foregroundStyle(.white.opacity(0.6))
-                .fixedSize()
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
                 .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(count)))
+                .padding(.horizontal, 1)
                 .frame(width: NotchLayout.earCountWidth, height: height)
                 .offset(y: 1)
                 .transition(.opacity)

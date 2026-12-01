@@ -37,10 +37,10 @@ struct AgentsEar: View {
 
     var body: some View {
         if let attention = module.center.attention {
-            HStack(spacing: 4) {
-                AgentMark(status: attention.status, size: 15)
+            HStack(spacing: 2) {
+                AgentMark(status: attention.status, size: 13)
                 Text(attention.count > 9 ? "9+" : "\(attention.count)")
-                    .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                    .font(.system(size: 10.5, weight: .semibold).monospacedDigit())
                     .foregroundStyle(.white)
                     .fixedSize()
             }

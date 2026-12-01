@@ -45,8 +45,9 @@ struct NotchLayoutTests {
             size: CGSize(width: geometry.notchRect.width, height: notchHeight))
         var layout = NotchLayout(geometry: shortNotch)
         layout.compactEarReserve = NotchLayout.earCountWidth
-        // The 15 pt status mark, 4 pt gap, and room for "9+" with clearance on both sides.
-        #expect(layout.compactEarContentWidth >= 38)
+        // The 13 pt status mark, 2 pt gap, and room for "9+" with clearance.
+        #expect(layout.compactEarContentWidth >= 30)
+        #expect(layout.compactEarWidth == 44)
     }
 
     @MainActor @Test func nativeDropTargetIncludesTopEdgeWithoutMovingContent() throws {

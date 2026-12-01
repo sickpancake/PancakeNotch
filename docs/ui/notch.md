@@ -260,7 +260,7 @@ Every state gets a real design, and the page keeps the same shape across them so
 
 ## Ears
 
-An ear is `compactEarWidth` wide (56 pt minimum) and as tall as the menu bar. That's tiny: show **one thing**.
+An ear is `compactEarWidth` wide (44 pt minimum) and as tall as the menu bar. That's tiny: show **one thing**.
 
 - A symbol (12 semibold) at white 0.9 while active, 0.45 when dim; album art at corners 6; a ring 17 pt with a
   1.5 pt line; four sound bars 2.5 wide; or a short text (10.5 semibold, monospaced digits,
@@ -268,7 +268,7 @@ An ear is `compactEarWidth` wide (56 pt minimum) and as tall as the menu bar. Th
 - Size text for its **widest** value (the Timer lays out for "10:00" before it reaches "9:59"), so the ear
   doesn't jump as it changes.
 - Lay a fixed-width ear out at `layout.compactEarContentWidth`, not `compactEarWidth`: when more than two modules
-  are active, `NotchView` puts a centred "+n" count (9 semibold, white 0.6, in a `NotchLayout.earCountWidth`
+  are active, `NotchView` puts a centred "+n" count (7.5 semibold, white 0.6, in a `NotchLayout.earCountWidth`
   column) at the outer edge of one ear and hands that ear's module a narrower layout. Nothing in the compact notch hangs below
   the ears or outside the outline. A module with its own "+n" (the Timer) leaves it out when
   `compactEarReserve` > 0 and hands the number over as `CompactEars.mergedCount`, so the ear shows one count.
