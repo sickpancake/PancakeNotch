@@ -9,10 +9,16 @@ struct DevinCloudTests {
     final class MemoryStore: DevinTokenStore, @unchecked Sendable {
         private let lock = NSLock()
         private var token: String?
+        /// The Keychain refuses to delete.
+        var isStuck = false
         init(_ token: String? = nil) { self.token = token }
         func read() -> String? { lock.withLock { token } }
         func save(_ token: String) -> Bool { lock.withLock { self.token = token }; return true }
-        func delete() { lock.withLock { token = nil } }
+        func delete() -> Bool {
+            guard !isStuck else { return false }
+            lock.withLock { token = nil }
+            return true
+        }
     }
 
     /// Answers like Devin's API: `/self`, then the sessions JSON it's given; counts the requests.
@@ -122,6 +128,10 @@ struct DevinCloudTests {
         #expect(working.link?.absoluteString == "https://app.devin.ai/sessions/x")
         let odd = DevinCloudSession(sessionId: "x", url: "file:///etc/passwd", status: "running")
         #expect(odd.link == nil)
+        // A pull request somewhere unexpected doesn't open: the session does, when it's Devin's.
+        let elsewhere = [DevinCloudSession.PullRequest(prUrl: "https://evil.example/o/r/pull/1", prState: "open")]
+        #expect(DevinCloudSession(sessionId: "x", url: "https://app.devin.ai/sessions/x", status: "exit", pullRequests: elsewhere).link?.host() == "app.devin.ai")
+        #expect(DevinCloudSession(sessionId: "x", url: "https://devin.ai.evil.example/sessions/x", status: "exit", pullRequests: elsewhere).link == nil)
         #expect(DevinCloudSession(sessionId: "x", status: "exit").pullRequestLabel == nil)
     }
 
@@ -408,6 +418,15 @@ struct DevinCloudTests {
         #expect(agents.threads.isEmpty)
         #expect(!usage.accounts.contains(.devinCloud))
         #expect(!cloud.hasScheduledCheck)
+        #expect(cloud.problem == nil)
+
+        // A key the Keychain won't let go of is said, not passed over.
+        _ = await cloud.connect(token: "cog_secret123")
+        store.isStuck = true
+        cloud.disconnect()
+        #expect(cloud.phase == .notConnected)
+        #expect(store.read() == "cog_secret123")
+        #expect(cloud.problem == DevinCloud.keyRemains("Devin cloud"))
     }
 
     // MARK: AI Usage

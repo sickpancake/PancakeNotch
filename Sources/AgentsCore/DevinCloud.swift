@@ -74,7 +74,7 @@ public final class DevinCloud {
     struct NoStore: DevinTokenStore {
         func read() -> String? { nil }
         func save(_ token: String) -> Bool { false }
-        func delete() {}
+        func delete() -> Bool { true }
     }
 
     init(defaults: UserDefaults, store: any DevinTokenStore, send: @escaping DevinCloudAPI.Send) {
@@ -134,7 +134,7 @@ public final class DevinCloud {
 
     /// Forgets the key and every cloud session it showed.
     public func disconnect() {
-        store.delete()
+        let removed = store.delete()
         defaults.removeObject(forKey: Self.connectedKey)
         defaults.removeObject(forKey: Self.userNameKey)
         defaults.removeObject(forKey: Self.waitingKey)
@@ -147,6 +147,13 @@ public final class DevinCloud {
         pause()
         forgetShown()
         usage?.setDevinUsage(nil)
+        // Not followed any more, but the key is still on this Mac: say so instead of "disconnected".
+        if !removed { problem = Self.keyRemains(String(localized: "Devin cloud", comment: "Devin's hosted agent service")) }
+    }
+
+    /// `name` is the Keychain item's name after "PancakeNotch: ".
+    static func keyRemains(_ name: String) -> String {
+        String(localized: "No longer followed, but the key couldn't be removed from your Keychain. Delete \"PancakeNotch: \(name)\" in Keychain Access.", comment: "A cloud account in Settings: disconnecting couldn't delete the key")
     }
 
     // MARK: Following
@@ -236,7 +243,7 @@ public final class DevinCloud {
     }
 
     private func run() async {
-        if token == nil { token = store.read() }
+        if token == nil { token = try? store.read() }
         guard let token else {
             problem = String(localized: "The Devin token is missing from the Keychain. Connect again.", comment: "Devin cloud")
             disconnectKeepingProblem()
@@ -333,7 +340,7 @@ public final class DevinCloud {
                     project: Self.byline(session, reason: status.needsYou ? nil : reason),
                     hostName: String(localized: "the cloud", comment: "Where a cloud agent runs, after 'Devin in'"),
                     link: .some(session.link),
-                pullRequest: .some(status.isFinished ? session.pullRequests?.first?.prUrl.flatMap(CloudDates.web) : nil),
+                pullRequest: .some(status.isFinished ? session.pullRequest : nil),
                 // Devin's messages can't approve a request, so only a session waiting for its next message gets them.
                 quickReplies: status == .needsYou(.input) ? [.proceed, .stop] : [],
                     // The first look shows what's going on without popping up, except for what needs you.
@@ -358,7 +365,7 @@ public final class DevinCloud {
     /// sleep (a message from Devin wakes it). The row moves on right away, and the next check shows
     /// where Devin really is.
     func send(_ reply: AgentQuickReply, to id: String) {
-        guard phase == .connected, let token = token ?? store.read(), let org = identity?.sessionsOrg,
+        guard phase == .connected, let token = token ?? (try? store.read()), let org = identity?.sessionsOrg,
               id.hasPrefix(Self.idPrefix), let thread = agents?.thread(id) else { return }
         let session = String(id.dropFirst(Self.idPrefix.count))
         waitingIDs.remove(session)

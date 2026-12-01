@@ -12,7 +12,6 @@ struct CloudTask: Equatable, Sendable {
     /// "sickpancake/PancakeNotch", "PancakeNotch · 3 files": what shows under its name.
     var byline: String?
     var pullRequest: URL?
-    var pullRequestLabel: String?
     /// Its own page on the service.
     var page: URL?
 
@@ -131,7 +130,7 @@ struct CodexCloudTask: Decodable, Sendable {
         if let reason { byline = [byline, reason].compactMap { $0 }.joined(separator: " · ") }
         return CloudTask(id: id, title: title?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty ?? CloudService.codex.name,
                          status: status, reason: reason, started: nil, changed: updatedAt, byline: byline,
-                         page: url.flatMap(CloudDates.web))
+                         page: url.flatMap { CloudLinks.web($0, on: CloudLinks.codex) })
     }
 }
 
@@ -173,7 +172,7 @@ struct GitHubAgentTask: Decodable, Sendable {
         case "cancelled": (status, reason) = (.stopped, nil)
         default: return nil
         }
-        let pr = pullRequestUrl.flatMap(CloudDates.web)
+        let pr = pullRequestUrl.flatMap { CloudLinks.web($0, on: CloudLinks.github) }
         let label = pullRequestNumber.map { number in
             let name = String(localized: "PR #\(number)", comment: "A pull request and its number")
             guard let state = pullRequestState?.trimmingCharacters(in: .whitespaces).nonEmpty else { return name }
@@ -185,7 +184,7 @@ struct GitHubAgentTask: Decodable, Sendable {
         let page = pr.flatMap { URL(string: $0.absoluteString + "/agent-sessions/" + id) } ?? pr
         return CloudTask(id: id, title: name?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty ?? CloudService.github.name,
                          status: status, reason: reason, started: createdAt, changed: completedAt ?? updatedAt,
-                         byline: byline.nonEmpty, pullRequest: pr, pullRequestLabel: label, page: page)
+                         byline: byline.nonEmpty, pullRequest: pr, page: page)
     }
 }
 
@@ -233,9 +232,23 @@ enum CloudDates {
         throw DecodingError.dataCorruptedError(in: container, debugDescription: "Not a date: \(text)")
     }
 
-    /// Only an https page opens from a row.
-    static func web(_ text: String) -> URL? {
-        guard let url = URL(string: text), url.scheme?.lowercased() == "https", url.host() != nil else { return nil }
+}
+
+/// Where a click on a cloud agent's row may go. The addresses come from a service's answer, so only
+/// an https page on a site that's expected opens: the service's own, or one known to host pull requests.
+enum CloudLinks {
+    static let cursor = ["cursor.com"]
+    static let codex = ["chatgpt.com", "openai.com"]
+    static let github = ["github.com"]
+    static let devin = ["devin.ai"]
+    /// shortcut: a self-hosted Git server's pull request doesn't open (the row opens the agent's own
+    /// page instead); upgrade to asking the user when someone needs one.
+    static let repositories = ["github.com", "gitlab.com", "bitbucket.org", "dev.azure.com"]
+
+    /// `text` as a URL when it's https on one of `sites` or a subdomain of one.
+    static func web(_ text: String, on sites: [String]) -> URL? {
+        guard let url = URL(string: text), url.scheme?.lowercased() == "https", url.user == nil,
+              let host = url.host()?.lowercased(), sites.contains(where: { host == $0 || host.hasSuffix(".\($0)") }) else { return nil }
         return url
     }
 }

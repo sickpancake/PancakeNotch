@@ -4,7 +4,16 @@ import Foundation
 /// GitHub's agent tasks API. Read-only, only `api.cursor.com` and `api.github.com`, only GET, and
 /// like `DevinCloudAPI` nothing is cached, stored or followed to another host.
 struct CloudAccountAPI: Sendable {
-    typealias Failure = DevinCloudAPI.Failure
+    enum Failure: Error, Equatable {
+        /// The key is wrong, expired or revoked (401).
+        case rejected
+        /// The key is fine but may not read the agents (403).
+        case forbidden
+        /// Too many requests: nothing more before `until`, when the service said when.
+        case slowDown(until: Date?)
+        /// Offline, a server error or an answer that doesn't read.
+        case unavailable
+    }
 
     /// What one read found. `complete` is false when part of it couldn't be read, so a task that's
     /// missing from `tasks` may still run.
@@ -13,6 +22,8 @@ struct CloudAccountAPI: Sendable {
         var complete = true
         /// Cursor's ended runs by id: they never change, so they're asked for once.
         var runs: [String: CursorRun] = [:]
+        /// Some of Cursor's runs weren't read this time: ask again before long even if nothing works.
+        var deferred = false
     }
 
     static let cursor = URL(string: "https://api.cursor.com/v1")!
@@ -27,10 +38,11 @@ struct CloudAccountAPI: Sendable {
     var send: DevinCloudAPI.Send = DevinCloudAPI.ephemeralSend
 
     /// `runs` are the ended Cursor runs already known and `open` the ids of the tasks shown as still
-    /// going; `now` decides which other finished agents are too old to matter.
-    func tasks(runs: [String: CursorRun] = [:], open: Set<String> = [], now: Date = .now) async throws(Failure) -> Found {
+    /// going; `now` decides which other finished agents are too old to matter. `turn` counts the
+    /// checks, so each starts further down the runs that were left for later.
+    func tasks(runs: [String: CursorRun] = [:], open: Set<String> = [], turn: Int = 0, now: Date = .now) async throws(Failure) -> Found {
         switch service {
-        case .cursor: try await cursorAgents(known: runs, open: open, now: now)
+        case .cursor: try await cursorAgents(known: runs, open: open, turn: turn, now: now)
         case .github: try await gitHubTasks()
         case .codex: throw .unavailable
         }
@@ -38,7 +50,7 @@ struct CloudAccountAPI: Sendable {
 
     // MARK: Cursor
 
-    private func cursorAgents(known: [String: CursorRun], open: Set<String>, now: Date) async throws(Failure) -> Found {
+    private func cursorAgents(known: [String: CursorRun], open: Set<String>, turn: Int, now: Date) async throws(Failure) -> Found {
         var agents: [CursorAgent] = []
         var found = Found()
         var cursor: String?
@@ -58,21 +70,28 @@ struct CloudAccountAPI: Sendable {
             guard next != cursor else { break }
             cursor = next
         }
-        var asked = 0
+        // Idle is finished, failed or cancelled; only its last run tells which, and only the recent
+        // ones and those shown as going matter.
+        func matters(_ agent: CursorAgent) -> Bool {
+            agent.status?.uppercased() == "IDLE"
+                && (open.contains(agent.id) || agent.updatedAt.map { now.timeIntervalSince($0) <= AgentsCenter.keepAfterSeen } ?? false)
+        }
+        // At most `maxRuns` are asked for, starting further down each check so none is left out for good.
+        let wanted = agents.filter { agent in matters(agent) && agent.latestRunId.map { !$0.isEmpty && known[$0] == nil } ?? false }.map(\.id)
+        let start = wanted.isEmpty ? 0 : (max(turn, 0) * Self.maxRuns) % wanted.count
+        let asking = Set((wanted[start...] + wanted[..<start]).prefix(Self.maxRuns))
+        found.deferred = asking.count < wanted.count
         for agent in agents {
             switch agent.status?.uppercased() {
             case "ACTIVE":
                 found.tasks.append(agent.task(.working))
             case "IDLE":
-                // Idle is finished, failed or cancelled; only its last run tells which.
-                let recent = agent.updatedAt.map { now.timeIntervalSince($0) <= AgentsCenter.keepAfterSeen } ?? false
-                guard recent || open.contains(agent.id) else { continue }
+                guard matters(agent) else { continue }
                 guard let id = agent.latestRunId, !id.isEmpty else { found.complete = false; continue }
                 var run = known[id]
-                if run == nil, asked < Self.maxRuns {
-                    asked += 1
+                if run == nil, asking.contains(agent.id) {
                     let url = Self.cursor.appending(path: "agents").appending(path: agent.id).appending(path: "runs").appending(path: id)
-                    do { run = try await get(url, as: CursorRun.self) } catch .unavailable {} catch { throw error }
+                    do { run = try await get(url, as: CursorRun.self) } catch .unavailable { found.deferred = true } catch { throw error }
                 }
                 guard let run, let status = run.agentStatus else { found.complete = false; continue }
                 if status.isFinished { found.runs[id] = run }
@@ -111,16 +130,31 @@ struct CloudAccountAPI: Sendable {
         let data: Data, response: URLResponse
         // The error is dropped, not passed on: nothing about the request, and so the key, leaves here.
         do { (data, response) = try await send(request) } catch { throw .unavailable }
-        switch (response as? HTTPURLResponse)?.statusCode ?? 0 {
+        let http = response as? HTTPURLResponse
+        switch http?.statusCode ?? 0 {
         case 200..<300: break
         case 401: throw .rejected
-        case 403: throw .forbidden
-        case 429: throw .slowDown
+        // GitHub says "slow down" with a 403 as well as a 429: that's not a key without the right.
+        case 403: throw http.flatMap { Self.throttled($0, now: .now) } ?? .forbidden
+        case 429: throw http.flatMap { Self.throttled($0, now: .now) } ?? .slowDown(until: nil)
         default: throw .unavailable
         }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .custom(CloudDates.decode)
         do { return try decoder.decode(T.self, from: data) } catch { throw .unavailable }
+    }
+
+    /// The wait a throttled answer asks for (`retry-after`, or `x-ratelimit-reset` once nothing
+    /// remains), kept between a minute and an hour; nil when the answer isn't about throttling.
+    static func throttled(_ response: HTTPURLResponse, now: Date) -> Failure? {
+        var wait: TimeInterval?
+        if let seconds = response.value(forHTTPHeaderField: "retry-after").flatMap(TimeInterval.init) {
+            wait = seconds
+        } else if response.value(forHTTPHeaderField: "x-ratelimit-remaining") == "0" {
+            wait = response.value(forHTTPHeaderField: "x-ratelimit-reset").flatMap(TimeInterval.init)
+                .map { $0 - now.timeIntervalSince1970 } ?? 60
+        }
+        return wait.map { .slowDown(until: now.addingTimeInterval(min(max($0, 60), 3600))) }
     }
 }
 
@@ -146,9 +180,8 @@ struct CursorAgent: Decodable, Sendable {
         }
         return CloudTask(id: id, title: name?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty ?? CloudService.cursor.name,
                          status: status, reason: reason, started: createdAt, changed: run?.updatedAt ?? updatedAt, byline: reason,
-                         pullRequest: run?.git?.branches?.lazy.compactMap { $0.value?.prUrl.flatMap(CloudDates.web) }.first,
-                         // Only Cursor's own pages open from its rows.
-                         page: url.flatMap(CloudDates.web).flatMap { $0.host()?.lowercased() == "cursor.com" ? $0 : nil })
+                         pullRequest: run?.git?.branches?.lazy.compactMap { $0.value?.prUrl.flatMap { CloudLinks.web($0, on: CloudLinks.repositories) } }.first,
+                         page: url.flatMap { CloudLinks.web($0, on: CloudLinks.cursor) })
     }
 }
 
@@ -192,7 +225,7 @@ struct GitHubAPITask: Decodable, Sendable {
     /// The same statuses as the GitHub CLI's list; the API names no repository or pull request.
     var cloudTask: CloudTask? {
         guard var task = GitHubAgentTask(id: id, name: name, state: state, createdAt: createdAt, updatedAt: updatedAt).cloudTask else { return nil }
-        task.page = htmlUrl.flatMap(CloudDates.web).flatMap { $0.host()?.lowercased() == "github.com" ? $0 : nil }
+        task.page = htmlUrl.flatMap { CloudLinks.web($0, on: CloudLinks.github) }
         return task
     }
 }

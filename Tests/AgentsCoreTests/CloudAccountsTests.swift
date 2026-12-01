@@ -8,25 +8,95 @@ struct CloudAccountsTests {
     /// Answers like the services' APIs: the JSON given for a path; keeps the requests.
     final class FakeAPI: @unchecked Sendable {
         private let lock = NSLock()
-        private var answers: [String: (status: Int, json: String)] = [:]
+        private var answers: [String: (status: Int, json: String, headers: [String: String])] = [:]
         private var _requests: [URLRequest] = []
+        private var held: String?
+        private var waiting: [CheckedContinuation<Void, Never>] = []
         var isOffline = false
         var requests: [URLRequest] { lock.withLock { _requests } }
         var paths: [String] { requests.map { $0.url?.path() ?? "" } }
 
-        func answer(_ path: String, _ json: String, status: Int = 200) {
-            lock.withLock { answers[path] = (status, json) }
+        func answer(_ path: String, _ json: String, status: Int = 200, headers: [String: String] = [:]) {
+            lock.withLock { answers[path] = (status, json, headers) }
+        }
+
+        /// Answers to `path` wait for `release()`, as a slow service's would.
+        func hold(_ path: String) { lock.withLock { held = path } }
+
+        /// Returns once a request is waiting.
+        func arrived() async {
+            while lock.withLock({ waiting.isEmpty }) { try? await Task.sleep(for: .milliseconds(2)) }
+        }
+
+        func release() {
+            let waiting = lock.withLock {
+                held = nil
+                defer { self.waiting = [] }
+                return self.waiting
+            }
+            for continuation in waiting { continuation.resume() }
         }
 
         var send: DevinCloudAPI.Send {
             { [self] request in
-                try lock.withLock {
+                let path = request.url?.path() ?? ""
+                let answer = try lock.withLock {
                     _requests.append(request)
                     if isOffline { throw URLError(.notConnectedToInternet) }
-                    let answer = answers[request.url?.path() ?? ""] ?? (404, "{}")
-                    return (Data(answer.json.utf8), HTTPURLResponse(url: request.url!, statusCode: answer.status, httpVersion: nil, headerFields: nil)!)
+                    return answers[path] ?? (404, "{}", [:])
                 }
+                await withCheckedContinuation { continuation in
+                    let waits = lock.withLock {
+                        guard held == path else { return false }
+                        waiting.append(continuation)
+                        return true
+                    }
+                    if !waits { continuation.resume() }
+                }
+                return (Data(answer.json.utf8), HTTPURLResponse(url: request.url!, statusCode: answer.status, httpVersion: nil, headerFields: answer.headers)!)
             }
+        }
+    }
+
+    /// A Keychain that can't be read, written or cleared (locked, or denied).
+    struct BrokenStore: DevinTokenStore {
+        struct Locked: Error {}
+        func read() throws -> String? { throw Locked() }
+        func save(_ token: String) -> Bool { false }
+        func delete() -> Bool { false }
+    }
+
+    /// Answers every request with a redirect to `target`, and counts the requests: stands in for
+    /// the network under a real `URLSession`.
+    final class Redirecting: URLProtocol, @unchecked Sendable {
+        private static let lock = NSLock()
+        nonisolated(unsafe) private static var _seen: [URL] = []
+        nonisolated(unsafe) private static var _target = URL(string: "https://api.cursor.com/elsewhere")!
+        static var seen: [URL] { lock.withLock { _seen } }
+        static func redirect(to target: URL) { lock.withLock { _target = target; _seen = [] } }
+
+        override class func canInit(with request: URLRequest) -> Bool { true }
+        override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+        override func stopLoading() {}
+        override func startLoading() {
+            guard let url = request.url else { return }
+            let (target, first) = Self.lock.withLock {
+                Self._seen.append(url)
+                return (Self._target, Self._seen.count == 1)
+            }
+            guard first else {
+                // The redirect was followed: the key went where it was sent.
+                client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+                client?.urlProtocolDidFinishLoading(self)
+                return
+            }
+            let response = HTTPURLResponse(url: url, statusCode: 302, httpVersion: "HTTP/1.1", headerFields: ["Location": target.absoluteString])!
+            var next = URLRequest(url: target)
+            next.setValue(request.value(forHTTPHeaderField: "Authorization"), forHTTPHeaderField: "Authorization")
+            client?.urlProtocol(self, wasRedirectedTo: next, redirectResponse: response)
+            // For a session that doesn't follow it, the redirect is the whole answer.
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocolDidFinishLoading(self)
         }
     }
 
@@ -129,10 +199,10 @@ struct CloudAccountsTests {
 
     @Test func failuresTellATurnedDownKeyFromAServiceThatCannotBeReached() async {
         let api = FakeAPI()
-        func failure() async -> DevinCloudAPI.Failure? {
+        func failure() async -> CloudAccountAPI.Failure? {
             do { _ = try await CloudAccountAPI(service: .cursor, token: key, send: api.send).tasks(); return nil } catch { return error }
         }
-        for (status, expected) in [(401, DevinCloudAPI.Failure.rejected), (403, .forbidden), (429, .slowDown), (500, .unavailable), (302, .unavailable)] {
+        for (status, expected) in [(401, CloudAccountAPI.Failure.rejected), (403, .forbidden), (429, .slowDown(until: nil)), (500, .unavailable), (302, .unavailable)] {
             api.answer("/v1/agents", "{}", status: status)
             #expect(await failure() == expected)
         }
@@ -228,8 +298,8 @@ struct CloudAccountsTests {
         await cloud.settle()
         #expect(agents.thread("cursor-cloud:bc-1")?.status == .working)
 
-        // Offline, a server error, too many requests: the row stays, and it's tried again later.
-        for status in [0, 500, 429] {
+        // Offline or a server error: the row stays, and it's tried again later.
+        for status in [0, 500] {
             api.isOffline = status == 0
             api.answer("/v1/agents", "{}", status: status)
             cloud.check()
@@ -293,5 +363,240 @@ struct CloudAccountsTests {
         #expect(cloud.hasScheduledCheck)
         // The key stays in the Keychain until Disconnect.
         #expect(store.read() == key)
+    }
+
+    // MARK: Slow down
+
+    @Test func aThrottledAnswerIsNotAKeyWithoutTheRight() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        func throttled(_ headers: [String: String]) -> CloudAccountAPI.Failure? {
+            CloudAccountAPI.throttled(HTTPURLResponse(url: CloudAccountAPI.github, statusCode: 403, httpVersion: nil, headerFields: headers)!, now: now)
+        }
+        #expect(throttled([:]) == nil)
+        #expect(throttled(["X-RateLimit-Remaining": "12"]) == nil)
+        #expect(throttled(["Retry-After": "120"]) == .slowDown(until: now.addingTimeInterval(120)))
+        #expect(throttled(["x-ratelimit-remaining": "0", "x-ratelimit-reset": "1800000900"]) == .slowDown(until: now.addingTimeInterval(900)))
+        // Never sooner than a minute nor later than an hour, whatever the service says.
+        #expect(throttled(["Retry-After": "0"]) == .slowDown(until: now.addingTimeInterval(60)))
+        #expect(throttled(["x-ratelimit-remaining": "0", "x-ratelimit-reset": "1900000000"]) == .slowDown(until: now.addingTimeInterval(3600)))
+        #expect(throttled(["x-ratelimit-remaining": "0"]) == .slowDown(until: now.addingTimeInterval(60)))
+    }
+
+    @Test func aThrottledServiceKeepsItsRowsAndIsLeftAloneWhileTheOthersAreAsked() async {
+        let api = FakeAPI()
+        api.answer("/v1/agents", #"{"items": [{"id": "bc-1", "status": "ACTIVE"}]}"#)
+        api.answer("/agents/tasks", #"{"tasks": [{"id": "t1", "name": "Speed up CI", "state": "in_progress"}]}"#)
+        let agents = AgentsCenter(settings: AgentsSettings(defaults: defaults()))
+        let cloud = cloud(api)
+        cloud.follow(agents: agents)
+        #expect(await cloud.connect(.cursor, key: key) == nil)
+        #expect(await cloud.connect(.github, key: key) == nil)
+        await cloud.settle()
+
+        // GitHub throttles with a 403: not "that token can't read agent tasks", and the row stays.
+        api.answer("/agents/tasks", "{}", status: 403, headers: ["x-ratelimit-remaining": "0", "x-ratelimit-reset": "\(Int(Date().timeIntervalSince1970) + 900)"])
+        cloud.check()
+        await cloud.settle()
+        #expect(cloud.state(.github) == .on)
+        #expect(cloud.problems[.github] == CloudAgents.unreachable(.github))
+        #expect(agents.thread("github-cloud:t1")?.status == .working)
+
+        // Cursor's working agent brings the next check sooner; GitHub isn't asked before its time.
+        let asked = api.paths.filter { $0 == "/agents/tasks" }.count
+        let cursor = api.paths.filter { $0 == "/v1/agents" }.count
+        cloud.check()
+        await cloud.settle()
+        #expect(api.paths.filter { $0 == "/agents/tasks" }.count == asked)
+        #expect(api.paths.filter { $0 == "/v1/agents" }.count == cursor + 1)
+        #expect(agents.thread("github-cloud:t1")?.status == .working)
+        #expect(cloud.hasScheduledCheck)
+
+        // Connecting again asks at once.
+        api.answer("/agents/tasks", #"{"tasks": []}"#)
+        #expect(await cloud.connect(.github, key: key) == nil)
+    }
+
+    // MARK: Accounts that change meanwhile
+
+    @Test func disconnectingOneAccountMidCheckKeepsFollowingTheOthers() async {
+        let api = FakeAPI()
+        api.answer("/v1/agents", #"{"items": [{"id": "bc-1", "status": "ACTIVE"}]}"#)
+        api.answer("/agents/tasks", #"{"tasks": [{"id": "t1", "name": "Speed up CI", "state": "in_progress"}]}"#)
+        let agents = AgentsCenter(settings: AgentsSettings(defaults: defaults()))
+        let cloud = cloud(api)
+        cloud.follow(agents: agents)
+        #expect(await cloud.connect(.cursor, key: key) == nil)
+        #expect(await cloud.connect(.github, key: key) == nil)
+        await cloud.settle()
+        #expect(agents.thread("cursor-cloud:bc-1") != nil)
+
+        // Cursor is slow to answer, and is disconnected before it does.
+        api.answer("/agents/tasks", #"{"tasks": [{"id": "t1", "name": "Speed up CI", "state": "waiting_for_user"}]}"#)
+        api.hold("/v1/agents")
+        cloud.check()
+        await api.arrived()
+        cloud.turnOff(.cursor)
+        api.release()
+        await cloud.settle()
+
+        // Its late answer shows nothing, and GitHub was still read and is looked at again.
+        #expect(agents.thread("cursor-cloud:bc-1") == nil)
+        #expect(cloud.state(.cursor) == .off)
+        #expect(agents.thread("github-cloud:t1")?.status == .needsYou(.input))
+        #expect(cloud.hasScheduledCheck)
+    }
+
+    @Test func cancellingAConnectSavesNothingEvenWhenTheKeyIsGood() async {
+        let api = FakeAPI(), store = DevinCloudTests.MemoryStore(), saved = defaults()
+        api.answer("/v1/agents", #"{"items": [{"id": "bc-1", "status": "ACTIVE"}]}"#)
+        let agents = AgentsCenter(settings: AgentsSettings(defaults: defaults()))
+        let cloud = cloud(api, defaults: saved, store: store)
+        cloud.follow(agents: agents)
+
+        api.hold("/v1/agents")
+        let connecting = Task { await cloud.connect(.cursor, key: key) }
+        await api.arrived()
+        #expect(cloud.state(.cursor) == .checking)
+        cloud.cancelConnect(.cursor)
+        #expect(cloud.state(.cursor) == .off)
+        api.release()
+
+        #expect(await connecting.value == nil)
+        await cloud.settle()
+        #expect(store.read() == nil)
+        #expect(cloud.keyed.isEmpty)
+        #expect(cloud.state(.cursor) == .off)
+        #expect(agents.thread("cursor-cloud:bc-1") == nil)
+        #expect(!self.cloud(api, defaults: saved, store: store).isOn(.cursor))
+    }
+
+    // MARK: The Keychain and the chosen sign-in
+
+    @Test func aKeyThatCannotBeReadNeverBecomesTheCommandLineSignIn() async {
+        let api = FakeAPI(), saved = defaults(), tools = CloudAgentsTests.FakeTools()
+        api.answer("/agents/tasks", #"{"tasks": [{"id": "t1", "name": "Speed up CI", "state": "in_progress"}]}"#)
+        api.answer("/v1/agents", """
+        {"items": [{"id": "bc-1", "status": "IDLE", "updatedAt": "\(stamp())", "latestRunId": "run-1"}]}
+        """)
+        api.answer("/v1/agents/bc-1/runs/run-1", #"{"status": "FINISHED", "git": {"branches": [{"prUrl": "https://github.com/me/app/pull/7"}]}}"#)
+        // Someone else's sign-in is in the GitHub CLI.
+        tools.answer("gh agent-task list", #"[{"id": "other", "name": "Not mine", "state": "in_progress"}]"#)
+        let agents = AgentsCenter(settings: AgentsSettings(defaults: defaults()))
+        let first = cloud(api, defaults: saved, tools: tools)
+        first.follow(agents: agents)
+        #expect(await first.connect(.github, key: key) == nil)
+        #expect(await first.connect(.cursor, key: key) == nil)
+        await first.settle()
+        // With a token, nothing runs under the GitHub CLI's sign-in: not the list, not a pull request's checks.
+        #expect(agents.thread("cursor-cloud:bc-1")?.pullRequest != nil)
+        #expect(tools.runs.isEmpty)
+        first.follow(agents: nil)
+
+        // The next launch can't read the Keychain: said, and still nothing from the GitHub CLI.
+        let next = CloudAgents(defaults: saved, run: tools.run, send: api.send, store: { _ in BrokenStore() })
+        #expect(next.keyed == [.cursor, .github])
+        next.follow(agents: agents)
+        await next.settle()
+        #expect(next.state(.github) == .unavailable)
+        #expect(next.problems[.github] == CloudAgents.keyUnreadable)
+        #expect(agents.thread("github-cloud:other") == nil)
+        #expect(agents.thread("github-cloud:t1") == nil)
+        #expect(tools.runs.isEmpty)
+        #expect(await next.turnOn(.github) == CloudAgents.keyUnreadable)
+
+        // Disconnect stops following, and says the key is still there.
+        #expect(next.turnOff(.github) == DevinCloud.keyRemains(CloudService.github.name))
+        #expect(next.state(.github) == .off)
+        #expect(!next.keyed.contains(.github))
+        // Only now, chosen by the user, is the GitHub CLI used.
+        #expect(await next.turnOn(.github) == nil)
+        await next.settle()
+        #expect(agents.thread("github-cloud:other") != nil)
+    }
+
+    // MARK: Runs left for later
+
+    @Test func aRunLeftForLaterIsAskedForOnTheNextCheck() async {
+        let api = FakeAPI()
+        let items = (1...9).map { #"{"id": "bc-\#($0)", "status": "IDLE", "updatedAt": "\#(stamp())", "latestRunId": "run-\#($0)"}"# }
+        api.answer("/v1/agents", #"{"items": [\#(items.joined(separator: ","))]}"#)
+        // The first eight don't answer; only the ninth would.
+        api.answer("/v1/agents/bc-9/runs/run-9", #"{"status": "FINISHED"}"#)
+        let agents = AgentsCenter(settings: AgentsSettings(defaults: defaults()))
+        let cloud = cloud(api)
+        cloud.follow(agents: agents)
+        #expect(await cloud.connect(.cursor, key: key) == nil)
+        await cloud.settle()
+        #expect(!api.paths.contains("/v1/agents/bc-9/runs/run-9"))
+        #expect(agents.thread("cursor-cloud:bc-9") == nil)
+        // Nothing works or waits, but it's looked at again for the runs that weren't read.
+        #expect(cloud.hasScheduledCheck)
+
+        cloud.check()
+        await cloud.settle()
+        #expect(agents.thread("cursor-cloud:bc-9")?.status == .done)
+        #expect(cloud.hasScheduledCheck)
+    }
+
+    // MARK: What's kept
+
+    @Test func whatNoRowShowsAnyMoreIsForgotten() async {
+        let tools = CloudAgentsTests.FakeTools()
+        tools.answer("gh agent-task list", #"[{"id": "s1", "name": "Fix it", "state": "completed", "updatedAt": "\#(Date().ISO8601Format())", "pullRequestNumber": 7, "pullRequestUrl": "https://github.com/me/app/pull/7"}]"#)
+        tools.answer("gh pr checks", #"[{"bucket": "pass"}]"#)
+        let agents = AgentsCenter(settings: AgentsSettings(defaults: defaults()))
+        let cloud = cloud(FakeAPI(), tools: tools)
+        cloud.follow(agents: agents)
+        #expect(await cloud.turnOn(.github) == nil)
+        await cloud.settle()
+        #expect(cloud.remembered == 2)
+
+        // The list drops the finished row after a while, and GitHub no longer lists the task.
+        agents.forget("github-cloud:s1")
+        tools.answer("gh agent-task list", "[]")
+        cloud.check()
+        await cloud.settle()
+        #expect(cloud.remembered == 0)
+    }
+
+    // MARK: Where a click goes
+
+    @Test func onlyExpectedSitesOpenFromARow() {
+        func opens(_ text: String, _ sites: [String] = CloudLinks.repositories) -> Bool { CloudLinks.web(text, on: sites) != nil }
+        #expect(opens("https://github.com/me/app/pull/7"))
+        #expect(opens("HTTPS://GitHub.com/me/app/pull/7"))
+        #expect(opens("https://gitlab.com/me/app/-/merge_requests/7"))
+        #expect(opens("https://app.devin.ai/sessions/x", CloudLinks.devin))
+        #expect(!opens("http://github.com/me/app/pull/7"))
+        #expect(!opens("https://evil.example/me/app/pull/7"))
+        #expect(!opens("https://github.com.evil.example/me/app/pull/7"))
+        #expect(!opens("https://evilgithub.com/me/app/pull/7"))
+        #expect(!opens("https://github.com@evil.example/me/app/pull/7"))
+        #expect(!opens("https://evil.example/github.com"))
+        #expect(!opens("file:///etc/passwd"))
+        #expect(!opens("https://github.com/me/app/pull/7", CloudLinks.cursor))
+    }
+
+    // MARK: Redirects, on a real URLSession
+
+    @Test(.serialized, arguments: ["https://api.cursor.com/v1/elsewhere", "https://evil.example/collect", "http://api.cursor.com/v1/agents"])
+    func aRedirectIsNeverFollowed(to target: String) async throws {
+        let configuration = DevinCloudAPI.configuration
+        configuration.protocolClasses = [Redirecting.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel() }
+        var request = URLRequest(url: CloudAccountAPI.cursor.appending(path: "agents"))
+        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+
+        // The way every request is sent: the redirect is the answer, and nothing is asked of its target.
+        Redirecting.redirect(to: URL(string: target)!)
+        let (_, response) = try await DevinCloudAPI.send(request, on: session)
+        #expect((response as? HTTPURLResponse)?.statusCode == 302)
+        #expect(Redirecting.seen == [request.url!])
+
+        // The same session without that guard does follow it, so the check above means something.
+        Redirecting.redirect(to: URL(string: target)!)
+        _ = try await session.data(for: request)
+        #expect(Redirecting.seen == [request.url!, URL(string: target)!])
     }
 }

@@ -798,13 +798,14 @@ private struct CloudServiceRow: View {
 
     private func cancel() {
         draft = nil
-        cloud.clearProblem(service)
+        cloud.cancelConnect(service)
     }
 
     private func save() {
         guard let key = draft, cloud.state(service) != .checking else { return }
         Task {
-            if await cloud.connect(service, key: key) == nil { draft = nil }
+            // Nil is also a connect that was cancelled: only one that connected closes the form.
+            if await cloud.connect(service, key: key) == nil, cloud.keyed.contains(service) { draft = nil }
         }
     }
 

@@ -34,6 +34,12 @@ public final class CloudAgents {
     /// The keys in use, in memory only; the Keychain holds them between launches.
     @ObservationIgnored private var keys: [CloudService: String] = [:]
     @ObservationIgnored private var cursorRuns: [String: CursorRun] = [:]
+    @ObservationIgnored private var cursorTurn = 0
+    /// Goes up whenever a service's account changes (connected, turned off, a connect cancelled):
+    /// an answer asked for before that is about the old account and is dropped.
+    @ObservationIgnored private var epochs: [CloudService: Int] = [:]
+    /// A service that said "slow down" isn't asked again before this, whatever the others need.
+    @ObservationIgnored private var retryAt: [CloudService: Date] = [:]
     @ObservationIgnored private weak var agents: AgentsCenter?
     @ObservationIgnored private var shownIDs: [CloudService: Set<String>] = [:]
     @ObservationIgnored private var hasCheckedOnce: Set<CloudService> = []
@@ -53,6 +59,9 @@ public final class CloudAgents {
     /// Passed or failed checks don't change by themselves: looked at again after this.
     nonisolated static let settledChecksGap: TimeInterval = 600
     private static let enabledKey = "cloudAgents.services"
+    /// Which services are followed with a key (not the key): a key that can't be read later never
+    /// turns into the command-line tool's sign-in.
+    private static let keyedKey = "cloudAgents.keyed"
 
     public convenience init() {
         self.init(defaults: .standard, run: CloudCommand.live, send: DevinCloudAPI.ephemeralSend) { service in
@@ -67,14 +76,12 @@ public final class CloudAgents {
         self.run = run
         self.send = send
         self.store = store
-        let enabled = Set((defaults.stringArray(forKey: Self.enabledKey) ?? []).compactMap(CloudService.init))
-        for service in CloudService.allCases {
-            states[service] = enabled.contains(service) ? .on : .off
-            if enabled.contains(service), service.takesKey, let key = store(service).read() {
-                keys[service] = key
-                keyed.insert(service)
-            }
-        }
+        keyed = Set((defaults.stringArray(forKey: Self.keyedKey) ?? []).compactMap(CloudService.init)).filter(\.takesKey)
+        for service in CloudService.allCases { states[service] = isSaved(service) ? .on : .off }
+    }
+
+    private func isSaved(_ service: CloudService) -> Bool {
+        (defaults.stringArray(forKey: Self.enabledKey) ?? []).contains(service.rawValue)
     }
 
     public static func preview() -> CloudAgents {
@@ -93,9 +100,12 @@ public final class CloudAgents {
     @discardableResult
     public func turnOn(_ service: CloudService) async -> String? {
         let before = state(service)
+        let epoch = newEpoch(service)
         states[service] = .checking
         problems[service] = nil
-        switch await read(service, key: keys[service]) {
+        let found = await read(service)
+        guard epochs[service] == epoch else { return nil }
+        switch found {
         case .found:
             states[service] = .on
             save()
@@ -120,9 +130,12 @@ public final class CloudAgents {
             return problem(service, String(localized: "That doesn't look like a key. Copy it again and paste all of it.", comment: "A cloud account's key in Settings"))
         }
         let before = state(service)
+        let epoch = newEpoch(service)
         states[service] = .checking
         problems[service] = nil
         let found = await read(service, key: key)
+        // Cancelled, or the account changed meanwhile: this answer saves nothing.
+        guard epochs[service] == epoch else { return nil }
         states[service] = before
         switch found {
         case .lost(let text): return problem(service, text)
@@ -133,6 +146,7 @@ public final class CloudAgents {
             return problem(service, String(localized: "Couldn't save the key in your Keychain", comment: "A cloud account's key in Settings"))
         }
         forget(service)
+        if service == .github { forgetChecks() }
         keys[service] = key
         keyed.insert(service)
         states[service] = .on
@@ -142,25 +156,44 @@ public final class CloudAgents {
         return nil
     }
 
-    /// Forgets what went wrong when the user backs out of connecting.
-    public func clearProblem(_ service: CloudService) {
+    /// The user backed out of connecting: an answer still on its way saves nothing, and what went
+    /// wrong is forgotten.
+    public func cancelConnect(_ service: CloudService) {
+        if state(service) == .checking {
+            newEpoch(service)
+            states[service] = isSaved(service) ? .on : .off
+        }
         if state(service) == .off { problems[service] = nil }
     }
 
-    public func turnOff(_ service: CloudService) {
+    /// Stops following the service and removes its key. Returns what went wrong: the service is off
+    /// either way, but a key that couldn't be removed is still in the Keychain.
+    @discardableResult
+    public func turnOff(_ service: CloudService) -> String? {
+        newEpoch(service)
         states[service] = .off
         problems[service] = nil
-        if keys.removeValue(forKey: service) != nil || service.program == nil { store(service).delete() }
+        let removed = !keyed.contains(service) || store(service).delete()
+        keys[service] = nil
         keyed.remove(service)
         if service == .cursor { cursorRuns = [:] }
         save()
         forget(service)
         if service == .github { forgetChecks() }
         if enabled.isEmpty { pause() }
+        return removed ? nil : problem(service, DevinCloud.keyRemains(service.name))
+    }
+
+    @discardableResult
+    private func newEpoch(_ service: CloudService) -> Int {
+        epochs[service, default: 0] += 1
+        retryAt[service] = nil
+        return epochs[service] ?? 0
     }
 
     private func save() {
         defaults.set(CloudService.allCases.filter { states[$0] != .off }.map(\.rawValue), forKey: Self.enabledKey)
+        defaults.set(keyed.map(\.rawValue).sorted(), forKey: Self.keyedKey)
     }
 
     @discardableResult
@@ -189,7 +222,7 @@ public final class CloudAgents {
         String(localized: "Couldn't reach \(service.tool.name). Check your connection and try again.", comment: "A cloud account in Settings: offline, or the service is down or busy")
     }
 
-    static func turnedDown(_ service: CloudService, _ failure: DevinCloudAPI.Failure) -> String {
+    static func turnedDown(_ service: CloudService, _ failure: CloudAccountAPI.Failure) -> String {
         switch (service, failure) {
         case (.github, .forbidden):
             String(localized: "That token can't read agent tasks. Give it the \"Agent tasks\" read permission.", comment: "GitHub Copilot in Settings: 403")
@@ -204,19 +237,34 @@ public final class CloudAgents {
         case found(CloudAccountAPI.Found)
         /// The tool is gone or signed out, or the key was turned down: what's shown can't be trusted.
         case lost(String)
-        /// Offline, busy or an answer that doesn't read: says nothing about the tasks, so try later.
-        case later
+        /// Offline, busy or an answer that doesn't read: says nothing about the tasks, so try later,
+        /// and not before `until` when the service said to slow down.
+        case later(until: Date?)
     }
 
-    /// One read of the service: with `key` when there is one, else with its command-line tool.
-    private func read(_ service: CloudService, key: String?) async -> Read {
+    static let keyUnreadable = String(localized: "Couldn't read the key from your Keychain. Unlock it and try again, or disconnect and connect again.", comment: "A cloud account in Settings: the saved key can't be read")
+
+    /// One read of the service: with `key` (one being tried) or the key it's followed with, else with
+    /// its command-line tool.
+    private func read(_ service: CloudService, key: String? = nil) async -> Read {
+        var key = key
+        if key == nil, keyed.contains(service) {
+            if keys[service] == nil { keys[service] = try? store(service).read() }
+            // Followed with a key that can't be read: never the command-line tool's sign-in instead.
+            guard let kept = keys[service] else { return .lost(Self.keyUnreadable) }
+            key = kept
+        }
         if let key {
             let open = Set((shownIDs[service] ?? []).filter { agents?.thread($0)?.status.isFinished == false }
                 .map { String($0.dropFirst(service.idPrefix.count)) })
             do {
-                return .found(try await CloudAccountAPI(service: service, token: key, send: send).tasks(runs: cursorRuns, open: open))
+                return .found(try await CloudAccountAPI(service: service, token: key, send: send).tasks(runs: cursorRuns, open: open, turn: cursorTurn))
             } catch {
-                return error == .rejected || error == .forbidden ? .lost(Self.turnedDown(service, error)) : .later
+                switch error {
+                case .rejected, .forbidden: return .lost(Self.turnedDown(service, error))
+                case .slowDown(let until): return .later(until: until ?? Date(timeIntervalSinceNow: Self.unavailableGap))
+                case .unavailable: return .later(until: nil)
+                }
             }
         }
         guard let program = service.program, let output = await run(program, service.listArguments) else { return .lost(Self.missing(service)) }
@@ -294,33 +342,57 @@ public final class CloudAgents {
         while let task = checking { await task.value }
     }
 
+    /// How many task ids and pull request checks are kept between checks (tests).
+    var remembered: Int { shownIDs.values.reduce(checks.count) { $0 + $1.count } }
+
     /// A check is planned (something works or waits).
     var hasScheduledCheck: Bool { next != nil }
 
     private func look() async {
         lastCheck = .now
         var gap: TimeInterval?
-        for service in enabled {
-            let key = keys[service]
-            let read = await read(service, key: key)
-            guard !Task.isCancelled, isOn(service), keys[service] == key else { return }
+        // A service being connected is read by that connect, not here.
+        for service in enabled where state(service) != .checking {
+            if let wait = retryAt[service]?.timeIntervalSinceNow, wait > 0 {
+                gap = Self.sooner(gap, wait)
+                continue
+            }
+            let epoch = epochs[service]
+            let read = await read(service)
+            guard !Task.isCancelled else { return }
+            // Its account changed while the answer was on the way: skip it, and carry on with the others.
+            guard isOn(service), epochs[service] == epoch else { continue }
+            retryAt[service] = nil
             switch read {
             case .found(let found):
                 states[service] = .on
                 problems[service] = nil
-                if service == .cursor { cursorRuns = found.runs }
-                if let wanted = show(found.tasks, from: service, now: .now, complete: found.complete) { gap = min(gap ?? wanted, wanted) }
+                if service == .cursor {
+                    cursorRuns = found.runs
+                    cursorTurn += 1
+                }
+                gap = Self.sooner(gap, show(found.tasks, from: service, now: .now, complete: found.complete))
+                if found.deferred { gap = Self.sooner(gap, Self.unavailableGap) }
             case .lost(let text):
                 lost(service, because: text)
-                gap = min(gap ?? Self.unavailableGap, Self.unavailableGap)
-            case .later:
+                gap = Self.sooner(gap, Self.unavailableGap)
+            case .later(let until):
                 // The rows stay as they were: a read that failed doesn't say a task ended.
                 problem(service, Self.unreachable(service))
-                gap = min(gap ?? Self.unavailableGap, Self.unavailableGap)
+                retryAt[service] = until
+                gap = Self.sooner(gap, until?.timeIntervalSinceNow ?? Self.unavailableGap)
             }
         }
-        if state(.github) == .on, let wanted = await lookAtChecks(now: .now) { gap = min(gap ?? wanted, wanted) }
-        if let gap { schedule(after: gap) }
+        if usesGitHubCLI { gap = Self.sooner(gap, await lookAtChecks(now: .now)) }
+        if let gap { schedule(after: max(gap, 1)) }
+    }
+
+    /// Pull request checks are read with the GitHub CLI's sign-in, so only when the user chose it.
+    private var usesGitHubCLI: Bool { state(.github) == .on && !keyed.contains(.github) }
+
+    private static func sooner(_ gap: TimeInterval?, _ wanted: TimeInterval?) -> TimeInterval? {
+        guard let wanted else { return gap }
+        return min(gap ?? wanted, wanted)
     }
 
     /// The tool went missing or signed out: its rows can't be trusted any more, so they go (they come
@@ -360,7 +432,8 @@ public final class CloudAgents {
         for id in (shownIDs[service] ?? []).subtracting(seen) where agents.thread(id)?.status.isFinished == false {
             if complete { agents.ended(id, at: now) } else { going = true }
         }
-        shownIDs[service, default: []].formUnion(seen)
+        // Only rows still in the list are remembered, so this doesn't grow with every task ever seen.
+        shownIDs[service] = (shownIDs[service] ?? []).union(seen).filter { agents.thread($0) != nil }
         hasCheckedOnce.insert(service)
         return working ? Self.workingGap : going ? Self.waitingGap : nil
     }
@@ -370,14 +443,18 @@ public final class CloudAgents {
     func lookAtChecks(now: Date) async -> TimeInterval? {
         guard let agents else { return nil }
         var running = false
-        for thread in agents.cloudPullRequests() {
+        let threads = agents.cloudPullRequests()
+        // A pull request no row shows any more is forgotten.
+        let shown = Set(threads.compactMap(\.pullRequest))
+        checks = checks.filter { shown.contains($0.key) }
+        for thread in threads {
             guard let pr = thread.pullRequest, pr.host()?.lowercased() == "github.com" else { continue }
             if let known = checks[pr], known.checks != .running, now.timeIntervalSince(known.at) < Self.settledChecksGap {
                 agents.setChecks(known.checks, for: thread.id)
                 continue
             }
             guard let output = await run(.gh, ["pr", "checks", pr.absoluteString, "--json", "bucket"]) else { return nil }
-            guard !Task.isCancelled, isOn(.github) else { return nil }
+            guard !Task.isCancelled, usesGitHubCLI else { return nil }
             // `gh pr checks` exits with 8 while checks run and 1 when one failed; the JSON tells.
             let found = PullRequestChecks.from(output.data)
             checks[pr] = (found, now)
