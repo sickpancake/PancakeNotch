@@ -257,6 +257,21 @@ struct NotchModulesTests {
         #expect(model.selectedModule === timer)
     }
 
+    /// The tab tips show the same key the keyboard uses, and none past the ninth (#161).
+    @Test func tabTipsShowTheKeyThatWorks() throws {
+        let (model, _, _) = makeModel()
+        let timer = RankedModule("timer")
+        model.modules.append(timer)
+        #expect(model.numberKey(for: "shelf") == 2)
+        #expect(model.numberKey(for: "timer") == 5)
+        // A tenth place has no key, and its key press finds nothing.
+        model.arrangement.order = (1...9).map { "gone\($0)" } + ["timer", "nowPlaying", "shelf"]
+        #expect(model.numberKey(for: "timer") == nil)
+        model.open()
+        #expect(!model.handleKey(try #require(Self.key("1", keyCode: 18))))
+        #expect(model.selectedModule !== timer)
+    }
+
     @Test func clickingOpenTakesTheKeys() {
         let (model, _, _) = makeModel()
         var requests = 0
