@@ -37,6 +37,8 @@ public final class NotesModule: NotchModule {
     /// Told each time a search finds notes (the Learn lesson).
     @ObservationIgnored public var onFound: (() -> Void)?
     @ObservationIgnored public var isSnapshot = false
+    /// The note clicked in the large Home widget while Notes opens on it (`openFromHome(_:)`).
+    @ObservationIgnored var clickedNoteID: Note.ID?
     /// Claims ⌘F system-wide while Notes is open with notes to search, so a hover-opened Notes gets it
     /// rather than the app that still has the keyboard. Off for the Learn practice, which takes its
     /// window's keyboard when the page shows instead.
@@ -126,7 +128,8 @@ public final class NotesModule: NotchModule {
 
     public func notchDidOpen() {
         guard notch?.selectedModule === self, notch?.showsModule == true else { return }
-        if settings.opensNewNote, !isSnapshot { newNote() }
+        // A note clicked in the Home widget opens instead of a new one.
+        if settings.opensNewNote, !isSnapshot, clickedNote == nil { newNote() }
     }
 
     public func notchDidClose() {
@@ -274,7 +277,7 @@ public final class NotesModule: NotchModule {
     }
 
     /// Forgets the search and hides a field that shows only while searching.
-    private func endSearch() {
+    func endSearch() {
         if !query.isEmpty { query = "" }
         keptID = nil
         searchRevealed = false
