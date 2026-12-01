@@ -31,9 +31,9 @@ struct NotesView: View {
     var body: some View {
         let shown = module.shownNotes
         let selected = module.selectedNote(in: shown)
-        let countText = countText(shownCount: shown.count)
+        let countLabel = countText(shownCount: shown.count)
         VStack(spacing: 0) {
-            band(countText: countText)
+            band(countText: countLabel)
                 .frame(height: layout.bandHeight)
                 .padding(.horizontal, NotesLayout.sidePadding)
             Group {
