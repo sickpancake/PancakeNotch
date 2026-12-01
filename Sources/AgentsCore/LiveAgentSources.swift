@@ -843,8 +843,6 @@ final class CodexReader: @unchecked Sendable {
     private var titles: [String: String] = [:]
     /// When a title was last looked up (new titles and renames arrive after the first rollout line).
     private var titleCheckedAt: [String: Date] = [:]
-    /// The newest rate limits seen, by account folder path.
-    private(set) var rateLimits: [String: CodexRateLimits] = [:]
 
     /// Threads active in the last two hours, from their files' heads and tails.
     func catchUp(folders: [URL]) -> [ThreadUpdate] {
@@ -880,9 +878,6 @@ final class CodexReader: @unchecked Sendable {
     }
 
     private func threadUpdate(_ rollout: CodexRollout, folder: URL, url: URL, catchUp: Bool) -> ThreadUpdate? {
-        if let limits = rollout.rateLimits, limits.seenAt > (rateLimits[folder.path]?.seenAt ?? .distantPast) {
-            rateLimits[folder.path] = limits
-        }
         // Automatic reviews aren't shown at all; spawned subagents show under their thread.
         guard let threadID = rollout.threadID, !rollout.isHelper || rollout.parentThreadID != nil else { return nil }
         if rollout.parentThreadID != nil {
