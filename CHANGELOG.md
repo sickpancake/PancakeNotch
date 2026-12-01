@@ -9,6 +9,7 @@ so write them for people using the app: short, plain, no code talk.
 - **Devin cloud sessions are working or done.** A session that finished and waits for your next message now shows as done, with Continue and Stop still there, instead of "Waiting for your reply".
 - **The GitHub CLI is found in more places.** PancakeNotch now finds `gh` from MacPorts, Nix, mise and asdf, and otherwise wherever your shell finds it, and says when `gh` is too old or signed in with a token instead of "sign in first".
 - **Key links go to the right page.** Make a token in Devin, Cursor or GitHub now opens the page where the key is made.
+- **Copied API keys stay out of the Shelf's clipboard history.** A Devin, Cursor or GitHub key you copy to paste into Cloud accounts isn't kept.
 - **Install from the ZIP.** Unzip PancakeNotch.zip and move PancakeNotch to Applications.
 - **Long notes feel faster.** Notes with lots of text now show titles and title-only search results without reading the whole note first, and unchanged search highlights aren't found again.
 - **Searching long notes is quicker.** Notes with lots of text now answer each keystroke faster.

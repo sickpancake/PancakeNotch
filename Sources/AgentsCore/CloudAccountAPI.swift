@@ -62,9 +62,9 @@ struct CloudAccountAPI: Sendable {
             if let cursor { query.append(URLQueryItem(name: "cursor", value: cursor)) }
             url.append(queryItems: query)
             let page = try await get(url, as: CursorAgent.Page.self)
-            agents += page.items.compactMap(\.value)
-            // A row that didn't read may be an agent that still runs.
-            if page.items.contains(where: { $0.value == nil }) { unread = true }
+            agents += page.items.prefix(100).compactMap(\.value)
+            // A row that didn't read, or one past the 100 asked for, may be an agent that still runs.
+            if page.items.count > 100 || page.items.contains(where: { $0.value == nil }) { unread = true }
             guard let next = page.nextCursor, !next.isEmpty else { found.complete = !unread; break }
             // More pages, but no new way to reach them: what was read isn't everything.
             guard next != cursor else { break }
@@ -114,7 +114,7 @@ struct CloudAccountAPI: Sendable {
         url.append(queryItems: [URLQueryItem(name: "per_page", value: "100")])
         let page = try await get(url, as: GitHubAPITask.Page.self)
         found.complete = page.tasks.count < 100 && !page.tasks.contains { $0.value == nil }
-        for task in page.tasks.compactMap(\.value) {
+        for task in page.tasks.prefix(100).compactMap(\.value) {
             if let task = task.cloudTask { found.tasks.append(task) } else { found.complete = false }
         }
         return found
@@ -139,6 +139,8 @@ struct CloudAccountAPI: Sendable {
         case 429: throw http.flatMap { Self.throttled($0, now: .now) } ?? .slowDown(until: nil)
         default: throw .unavailable
         }
+        // A page of 100 rows is well under this; anything bigger isn't read.
+        guard data.count <= 4_000_000 else { throw .unavailable }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .custom(CloudDates.decode)
         do { return try decoder.decode(T.self, from: data) } catch { throw .unavailable }

@@ -200,6 +200,17 @@ struct CloudAccountsTests {
         #expect(api.requests.first?.value(forHTTPHeaderField: "X-GitHub-Api-Version") == "2026-03-10")
     }
 
+    @Test func anOversizedAnswerIsNotReadAndExtraRowsAreLeftOut() async throws {
+        let api = FakeAPI()
+        api.answer("/agents/tasks", #"{"tasks": [], "pad": ""# + String(repeating: "a", count: 4_000_000) + #""}"#)
+        await #expect(throws: CloudAccountAPI.Failure.unavailable) { try await CloudAccountAPI(service: .github, token: key, send: api.send).tasks() }
+        let rows = (0..<150).map { #"{"id": "t\#($0)", "state": "in_progress"}"# }.joined(separator: ",")
+        api.answer("/agents/tasks", #"{"tasks": [\#(rows)]}"#)
+        let found = try await CloudAccountAPI(service: .github, token: key, send: api.send).tasks()
+        #expect(found.tasks.count == 100)
+        #expect(!found.complete)
+    }
+
     @Test func gitHubTasksMapLikeTheCLIsAndOnlyOpenGitHub() async throws {
         let api = FakeAPI()
         api.answer("/agents/tasks", """
