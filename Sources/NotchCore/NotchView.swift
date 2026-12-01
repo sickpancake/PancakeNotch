@@ -398,17 +398,17 @@ private struct CompactEarsView: View {
         .frame(width: width, height: height, alignment: outerEdge == .leading ? .trailing : .leading)
     }
 
-    /// "+2": the same quiet style as the Timer's count of other timers, so every "+n" in the ears reads alike.
-    /// It sits in the middle of its slot: clear of the module's content and of the outline's rounded edge.
+    /// The quiet "+n" sits in the middle of its slot, clear of the module content and the rounded edge.
     @ViewBuilder
     private func countView(_ count: Int?, height: CGFloat) -> some View {
         if let count {
             Text(verbatim: "+\(count)")
-                .font(.system(size: 7.5, weight: .semibold).monospacedDigit())
+                .font(.system(size: 9, weight: .semibold).monospacedDigit())
                 .foregroundStyle(.white.opacity(0.6))
                 .fixedSize()
                 .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(count)))
                 .frame(width: NotchLayout.earCountWidth, height: height)
+                .offset(y: 1)
                 .transition(.opacity)
         }
     }

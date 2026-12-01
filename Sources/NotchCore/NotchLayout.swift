@@ -64,11 +64,11 @@ public struct NotchLayout: Equatable, Sendable {
         }
     }
 
-    /// Width of each side "ear" added to the notch in the compact state.
-    public var compactEarWidth: CGFloat { geometry.notchRect.height + 6 }
+    /// Leave room for a module's icon and count even when they share an ear with "+n".
+    public var compactEarWidth: CGFloat { max(56, geometry.notchRect.height + 6) }
 
     /// Width kept at the outer edge of an ear for the "+n" overflow count (see `NotchViewModel.earOverflow`).
-    public static let earCountWidth: CGFloat = 14
+    public static let earCountWidth: CGFloat = 18
 
     /// Room taken from a module's ear by the "+n" count beside it: `earCountWidth` in the ear that shows
     /// it, 0 otherwise. Set only on the layout handed to that ear's module; never changes the outline.

@@ -39,6 +39,16 @@ struct NotchLayoutTests {
         #expect(expanded.height > compact.height)
     }
 
+    @Test(arguments: [24.0, 32.0] as [CGFloat])
+    func overflowLeavesSpaceForAnIconAndTwoCharacterCount(notchHeight: CGFloat) {
+        let shortNotch = NotchGeometry.simulated(in: geometry.screenFrame,
+            size: CGSize(width: geometry.notchRect.width, height: notchHeight))
+        var layout = NotchLayout(geometry: shortNotch)
+        layout.compactEarReserve = NotchLayout.earCountWidth
+        // The 15 pt status mark, 4 pt gap, and room for "9+" with clearance on both sides.
+        #expect(layout.compactEarContentWidth >= 38)
+    }
+
     @MainActor @Test func nativeDropTargetIncludesTopEdgeWithoutMovingContent() throws {
         let screen = CGRect(x: -30_000, y: -30_000, width: 1600, height: 1200)
         let edge = CGPoint(x: screen.midX, y: screen.maxY)
