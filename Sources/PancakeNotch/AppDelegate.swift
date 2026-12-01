@@ -584,9 +584,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// The bar's tips, as if hovered: a tab's number key, Home's 0, the Library's swipe, no key past the ninth.
     private static func barTipSnapshots(layout: NotchLayout) -> [NotchViewModel] {
-        func tip(_ id: String, order: [String]? = nil) -> NotchViewModel {
+        func tip(_ id: String, order: [String]? = nil, navigation: NotchNavigation = .tabsAndMenu) -> NotchViewModel {
             let arrangement = ModuleArrangement()
             if let order { arrangement.order = order }
+            arrangement.navigation = navigation
             let model = NotchViewModel(layout: layout, state: .expanded, arrangement: arrangement)
             model.modules = [NowPlayingSnapshot.module(), ShelfPreviewModule(), TimerSnapshot.module()]
             model.select("shelf")
@@ -594,7 +595,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return model
         }
         let pastNine = (1...9).map { "removed\($0)" } + ["timer"] + ModuleArrangement.knownModules.filter { $0 != "timer" }
-        return [tip("shelf"), tip(NotchViewModel.homeTip), tip(NotchViewModel.libraryTip), tip("timer", order: pastNine)]
+        return [tip("shelf"), tip(NotchViewModel.homeTip), tip(NotchViewModel.libraryTip), tip("timer", order: pastNine),
+                tip(NotchViewModel.homeTip, navigation: .menu)]
     }
 
     /// Now Playing and the Shelf together: both ears, the tabs, Home, the Shelf picked, "Home only".

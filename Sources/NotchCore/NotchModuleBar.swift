@@ -159,6 +159,7 @@ struct NotchModuleBar: View {
             .allowsHitTesting(false)
         }
         .onChange(of: model.currentPlace) { hideTip() }
+        .onChange(of: model.isShowingMenu) { if model.isShowingMenu { hideTip() } }
         .onDisappear { tipTask?.cancel() }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Modules"))
@@ -202,7 +203,10 @@ struct NotchModuleBar: View {
         if id == Self.libraryTip {
             return Text(model.homeIsAvailable ? librarySwipeHelp : String(localized: "Library"))
         }
-        if id == Self.homeTip { return Self.keyTip(String(localized: "Home"), key: 0) }
+        if id == Self.homeTip {
+            // The "Home" choice's name button closes Home while it shows, and 0 does nothing there.
+            return model.arrangement.navigation == .menu && model.showsHome ? nil : Self.keyTip(String(localized: "Home"), key: 0)
+        }
         guard let module = model.modules.first(where: { $0.moduleID == id }) else { return nil }
         return Self.keyTip(module.title, key: model.numberKey(for: id))
     }
@@ -233,7 +237,7 @@ struct NotchModuleBar: View {
                 let isSelected = model.showsModule && id == model.selectedModule?.moduleID
                 NotchBarButton(symbol: module.symbol, isSelected: isSelected, highlight: highlight,
                                width: fit.buttonWidth) {
-                    model.select(id)
+                    hideTip(); model.select(id)
                 }
                 .moduleMenu(model: model, moduleID: id)
                 .barTip(id, onHover: tipHover)
@@ -250,7 +254,7 @@ struct NotchModuleBar: View {
     private func homeButton(_ fit: Fit) -> some View {
         NotchBarButton(symbol: HomeSymbol.name, isSelected: model.showsHome, highlight: highlight,
                        width: fit.buttonWidth) {
-            model.toggleHome()
+            hideTip(); model.toggleHome()
         }
         .barTip(Self.homeTip, onHover: tipHover)
         .accessibilityLabel(Text("Home"))
@@ -267,7 +271,7 @@ struct NotchModuleBar: View {
     private func libraryButton(_ fit: Fit) -> some View {
         NotchBarButton(symbol: LibrarySymbol.name, isSelected: model.showsLibrary, highlight: highlight,
                               width: fit.buttonWidth) {
-            model.toggleLibrary()
+            hideTip(); model.toggleLibrary()
         }
         .barTip(Self.libraryTip, onHover: tipHover)
         .accessibilityLabel(Text("Library"))
@@ -278,7 +282,7 @@ struct NotchModuleBar: View {
     /// "Home" navigation: the current module's (or the Library's) icon and name; click for Home.
     private var menuNameButton: some View {
         Button {
-            model.toggleHome()
+            hideTip(); model.toggleHome()
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: Self.menuSymbol(for: model))
@@ -304,7 +308,8 @@ struct NotchModuleBar: View {
         // On Home with no module to go back to, there is nowhere else to go.
         .disabled(model.showsHome && model.selectedModule == nil)
         .accessibilityLabel(Text(model.showsHome ? String(localized: "Close Home") : String(localized: "\(Self.menuTitle(for: model)), opens Home")))
-        .accessibilityHint(Text("Shows your widgets."))
+        .barTip(Self.homeTip, onHover: tipHover)
+        .accessibilityHint(Self.keyHint(String(localized: "Shows your widgets."), key: model.showsHome ? nil : 0))
     }
 }
 

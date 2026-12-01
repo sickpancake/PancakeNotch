@@ -162,11 +162,11 @@ the Library button. Tabs never shrink below 22 pt: favorites past the room stay 
 adding one is refused with "The bar is full. Remove a favorite first." (`favoriteCapacity`).
 
 The bar's buttons don't use `.help`: resting the pointer on one for half a second shows a tip in the notch
-(`NotchBarTip`, `.barTip(_:onHover:)`), a 22 pt capsule filled white 0.13 with a white 0.12 hairline, 11
+(`NotchBarTip`, `.barTip(_:onHover:)`), a 22 pt capsule filled opaque grey (`Color(white: 0.13)`, so the page never shows through) with a white 0.12 hairline, 11
 medium text at white 0.75. It's centred 6 pt under the button and never closer than 8 pt to the notch's left
 edge. Tabs and Home show their number key in bold white ("Shelf — press **2**", "Home — press **0**", from
 `NotchViewModel.numberKey(for:)`, the same rule the keys use; nothing past the ninth). The tip fades in 3 pt
-from the button, glides from button to button, and hides when the place changes (a click, a key, a swipe). VoiceOver
+from the button, glides from button to button, and hides on a click, a menu, or when the place changes (a key, a swipe). With the "Home" choice the name button shows "Home — press 0", but no tip while Home shows. VoiceOver
 hears the key at the end of the button's hint.
 
 A module shown without a tab gets a `NotchBarButton` just right of the camera (`NotchVisitingTab`), lit like
