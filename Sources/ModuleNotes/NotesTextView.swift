@@ -57,7 +57,7 @@ struct NotesTextView: NSViewRepresentable {
         guard let textView = scrollView.documentView as? NSTextView else { return }
         if textView.accessibilityLabel() != accessibilityLabel { textView.setAccessibilityLabel(accessibilityLabel) }
         let coordinator = context.coordinator
-        let matches = search?.nsRanges(in: textView.string) ?? []
+        let matches = coordinator.highlightMatches(in: textView.string, search: search)
         let terms = search?.terms ?? []
         if matches != coordinator.highlighted || terms != coordinator.highlightedTerms {
             Self.highlight(matches, in: textView)
@@ -69,11 +69,11 @@ struct NotesTextView: NSViewRepresentable {
         if isFocused, !hasFocus {
             // The notch window takes key focus a moment after the editor appears: focus once it is in.
             DispatchQueue.main.async { [weak textView, weak coordinator = context.coordinator] in
-                guard let textView, coordinator?.parent.shouldFocus() == true,
+                guard let textView, let coordinator, coordinator.parent.shouldFocus(),
                       let window = textView.window, window.firstResponder !== textView else { return }
                 window.makeFirstResponder(textView)
                 // Opened from a search: the caret goes just after the first match, ready to write there.
-                if let first = coordinator?.parent.search?.nsRanges(in: textView.string).first {
+                if let first = coordinator.highlightMatches(in: textView.string, search: coordinator.parent.search).first {
                     textView.setSelectedRange(NSRange(location: NSMaxRange(first), length: 0))
                     textView.scrollRangeToVisible(first)
                 }
@@ -114,11 +114,24 @@ struct NotesTextView: NSViewRepresentable {
         var highlightedTerms: [String] = []
         /// The search last scrolled to, so it scrolls once per search rather than on every keystroke.
         var scrolledTerms: [String] = []
+        var textRevision: UInt = 0
+        private var cachedHighlight: (revision: UInt, search: NotesSearch?, ranges: [NSRange])?
 
         init(_ parent: NotesTextView) { self.parent = parent }
 
+        func highlightMatches(in text: String, search: NotesSearch?,
+                              scan: (String, NotesSearch?) -> [NSRange] = { $1?.nsRanges(in: $0) ?? [] }) -> [NSRange] {
+            if let cached = cachedHighlight, cached.revision == textRevision, cached.search == search {
+                return cached.ranges
+            }
+            let ranges = scan(text, search)
+            cachedHighlight = (textRevision, search, ranges)
+            return ranges
+        }
+
         func textDidChange(_ notification: Notification) {
             guard let textView = notification.object as? NSTextView else { return }
+            textRevision &+= 1
             parent.onEdit(textView.string)
             updateSelection(textView)
         }
