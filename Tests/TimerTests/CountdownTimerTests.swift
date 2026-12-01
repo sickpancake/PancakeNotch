@@ -215,6 +215,26 @@ struct StopwatchPolishTests {
         #expect(!TimerText.spoken(0).isEmpty)
         #expect(!TimerText.spoken(0.3).isEmpty)
     }
+
+    /// The 30 Hz stopwatch speaks the same whole second on every frame, so it formats once per second.
+    @Test func spokenTextIsFormattedOncePerWholeSecond() {
+        let cache = SpokenDurationCache()
+        var formatted: [TimeInterval] = []
+        let format: (TimeInterval) -> String = { seconds in
+            formatted.append(seconds)
+            return "\(Int(seconds))"
+        }
+
+        for _ in 0..<30 {
+            #expect(cache.string(for: 12, format: format) == "12")
+        }
+        #expect(cache.string(for: 13, format: format) == "13")
+        for _ in 0..<30 {
+            #expect(cache.string(for: 12, format: format) == "12")
+            #expect(cache.string(for: 13, format: format) == "13")
+        }
+        #expect(formatted == [12, 13])
+    }
 }
 
 /// A clock change doesn't move a running stopwatch: TimerCenter measures the jump on the uptime clock.
