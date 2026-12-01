@@ -77,4 +77,21 @@ struct NotesTextViewTests {
         #expect(coordinator.highlightMatches(in: text, search: nil, scan: scan).isEmpty)
         #expect(scans.value == 3)
     }
+
+    @Test func titleHighlightEndsAtTheCaretAfterACompleteCharacter() throws {
+        let textView = NSTextView(usingTextLayoutManager: false)
+        textView.string = "\n 👩‍💻 👍🏽\n👍🏽"
+        let search = NotesSearch("👍🏽", scope: .titlesOnly)
+        let matches = makeView().makeCoordinator().highlightMatches(in: textView.string, search: search)
+        try #require(matches == [NSRange(location: 8, length: 4)])
+
+        let first = try #require(matches.first)
+        let caret = NSRange(location: NSMaxRange(first), length: 0)
+        textView.setSelectedRange(caret)
+        NotesTextView.highlight(matches, in: textView)
+        let layout = try #require(textView.layoutManager)
+        #expect(layout.temporaryAttributes(atCharacterIndex: NSMaxRange(first) - 1, effectiveRange: nil)[.backgroundColor] != nil)
+        #expect(layout.temporaryAttributes(atCharacterIndex: NSMaxRange(first) + 1, effectiveRange: nil)[.backgroundColor] == nil)
+        #expect(textView.selectedRange() == NSRange(location: 12, length: 0))
+    }
 }
