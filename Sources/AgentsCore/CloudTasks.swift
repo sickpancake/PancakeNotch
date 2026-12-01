@@ -61,13 +61,22 @@ public enum CloudService: String, CaseIterable, Sendable {
     /// Where the user makes that key.
     public var keyPage: URL? {
         switch self {
-        case .cursor: URL(string: "https://cursor.com/dashboard")
+        case .cursor: URL(string: "https://cursor.com/dashboard/api-keys")
         case .codex: nil
-        case .github: URL(string: "https://github.com/settings/personal-access-tokens/new")
+        // Fine-grained tokens, with the form's name filled in.
+        case .github: URL(string: "https://github.com/settings/personal-access-tokens/new?name=PancakeNotch")
         }
     }
 
     var idPrefix: String { "\(rawValue)-cloud:" }
+
+    var keyMaker: CloudKeyMaker? {
+        switch self {
+        case .cursor: .cursor
+        case .codex: nil
+        case .github: .github
+        }
+    }
 
     var listArguments: [String] {
         switch self {
@@ -232,6 +241,33 @@ enum CloudDates {
         throw DecodingError.dataCorruptedError(in: container, debugDescription: "Not a date: \(text)")
     }
 
+}
+
+/// The services whose keys say whose they are by how they start, so one pasted into the wrong
+/// account is caught before it's sent to a service that has no business seeing it.
+enum CloudKeyMaker: CaseIterable, Sendable {
+    case devin, cursor, github
+
+    var prefixes: [String] {
+        switch self {
+        case .devin: ["cog_", "apk_"]
+        case .cursor: ["key_", "crsr_"]
+        case .github: ["ghp_", "github_pat_", "gho_", "ghu_", "ghs_", "ghr_"]
+        }
+    }
+
+    var name: String {
+        switch self {
+        case .devin: AgentTool.devin.name
+        case .cursor: AgentTool.cursor.name
+        case .github: String(localized: "GitHub", comment: "The service, as in 'a GitHub token'")
+        }
+    }
+
+    /// Nil for a key whose start doesn't say: it's left to the service to judge.
+    static func of(_ key: String) -> CloudKeyMaker? {
+        allCases.first { $0.prefixes.contains(where: key.hasPrefix) }
+    }
 }
 
 /// Where a click on a cloud agent's row may go. The addresses come from a service's answer, so only

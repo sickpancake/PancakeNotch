@@ -154,7 +154,8 @@ struct CloudAccountAPI: Sendable {
             wait = response.value(forHTTPHeaderField: "x-ratelimit-reset").flatMap(TimeInterval.init)
                 .map { $0 - now.timeIntervalSince1970 } ?? 60
         }
-        return wait.map { .slowDown(until: now.addingTimeInterval(min(max($0, 60), 3600))) }
+        // "nan" and "inf" read as numbers too: they'd pass through min and max and stop the app at the wait.
+        return wait.map { .slowDown(until: now.addingTimeInterval($0.isFinite ? min(max($0, 60), 3600) : 60)) }
     }
 }
 

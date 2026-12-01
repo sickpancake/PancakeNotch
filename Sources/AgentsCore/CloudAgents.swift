@@ -25,7 +25,13 @@ public final class CloudAgents {
     /// Why the last turn-on or check failed, in a few words.
     public private(set) var problems: [CloudService: String] = [:]
     /// The services followed with a key of the user's instead of a command-line tool.
-    public private(set) var keyed: Set<CloudService> = []
+    public var keyed: Set<CloudService> { Set(modes.filter { $0.value == .key }.keys) }
+
+    /// How a followed service is signed in to.
+    enum Mode: Equatable, Sendable { case key, tool }
+    /// The sign-in each followed service settled on: set when a turn-on or connect succeeds and
+    /// cleared when it's turned off, never while one is still being checked. This is what's saved.
+    private var modes: [CloudService: Mode] = [:]
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let run: CloudCommand.Run
@@ -40,6 +46,8 @@ public final class CloudAgents {
     @ObservationIgnored private var epochs: [CloudService: Int] = [:]
     /// A service that said "slow down" isn't asked again before this, whatever the others need.
     @ObservationIgnored private var retryAt: [CloudService: Date] = [:]
+    /// The read in progress for a service, so turning it off stops it.
+    @ObservationIgnored private var reading: [CloudService: Task<Read, Never>] = [:]
     @ObservationIgnored private weak var agents: AgentsCenter?
     @ObservationIgnored private var shownIDs: [CloudService: Set<String>] = [:]
     @ObservationIgnored private var hasCheckedOnce: Set<CloudService> = []
@@ -76,12 +84,11 @@ public final class CloudAgents {
         self.run = run
         self.send = send
         self.store = store
-        keyed = Set((defaults.stringArray(forKey: Self.keyedKey) ?? []).compactMap(CloudService.init)).filter(\.takesKey)
-        for service in CloudService.allCases { states[service] = isSaved(service) ? .on : .off }
-    }
-
-    private func isSaved(_ service: CloudService) -> Bool {
-        (defaults.stringArray(forKey: Self.enabledKey) ?? []).contains(service.rawValue)
+        let enabled = defaults.stringArray(forKey: Self.enabledKey) ?? [], keyed = defaults.stringArray(forKey: Self.keyedKey) ?? []
+        for service in CloudService.allCases {
+            if enabled.contains(service.rawValue) { modes[service] = service.takesKey && keyed.contains(service.rawValue) ? .key : .tool }
+            states[service] = modes[service] != nil ? .on : .off
+        }
     }
 
     public static func preview() -> CloudAgents {
@@ -108,6 +115,7 @@ public final class CloudAgents {
         switch found {
         case .found:
             states[service] = .on
+            if modes[service] == nil { modes[service] = .tool }
             save()
             lastCheck = nil
             resume()
@@ -129,6 +137,10 @@ public final class CloudAgents {
         guard service.takesKey, DevinCloudAPI.isPlausibleKey(key) else {
             return problem(service, String(localized: "That doesn't look like a key. Copy it again and paste all of it.", comment: "A cloud account's key in Settings"))
         }
+        // A key that's plainly another service's is never sent to this one.
+        if let maker = CloudKeyMaker.of(key), maker != service.keyMaker {
+            return problem(service, Self.belongsElsewhere(maker, not: service.tool.name))
+        }
         let before = state(service)
         let epoch = newEpoch(service)
         states[service] = .checking
@@ -148,7 +160,7 @@ public final class CloudAgents {
         forget(service)
         if service == .github { forgetChecks() }
         keys[service] = key
-        keyed.insert(service)
+        modes[service] = .key
         states[service] = .on
         save()
         lastCheck = nil
@@ -161,7 +173,7 @@ public final class CloudAgents {
     public func cancelConnect(_ service: CloudService) {
         if state(service) == .checking {
             newEpoch(service)
-            states[service] = isSaved(service) ? .on : .off
+            states[service] = modes[service] != nil ? .on : .off
         }
         if state(service) == .off { problems[service] = nil }
     }
@@ -173,9 +185,9 @@ public final class CloudAgents {
         newEpoch(service)
         states[service] = .off
         problems[service] = nil
-        let removed = !keyed.contains(service) || store(service).delete()
+        let removed = modes[service] != .key || store(service).delete()
         keys[service] = nil
-        keyed.remove(service)
+        modes[service] = nil
         if service == .cursor { cursorRuns = [:] }
         save()
         forget(service)
@@ -188,12 +200,14 @@ public final class CloudAgents {
     private func newEpoch(_ service: CloudService) -> Int {
         epochs[service, default: 0] += 1
         retryAt[service] = nil
+        reading.removeValue(forKey: service)?.cancel()
         return epochs[service] ?? 0
     }
 
+    /// Saves the settled sign-ins only: a service whose key is still being checked isn't one yet.
     private func save() {
-        defaults.set(CloudService.allCases.filter { states[$0] != .off }.map(\.rawValue), forKey: Self.enabledKey)
-        defaults.set(keyed.map(\.rawValue).sorted(), forKey: Self.keyedKey)
+        defaults.set(CloudService.allCases.filter { modes[$0] != nil }.map(\.rawValue), forKey: Self.enabledKey)
+        defaults.set(CloudService.allCases.filter { modes[$0] == .key }.map(\.rawValue), forKey: Self.keyedKey)
     }
 
     @discardableResult
@@ -206,7 +220,7 @@ public final class CloudAgents {
         switch service {
         case .cursor: String(localized: "Connect with a Cursor API key", comment: "Cursor cloud agents in Settings: no key is stored")
         case .codex: String(localized: "Install Codex, then sign in with ChatGPT", comment: "Codex cloud in Settings: the Codex CLI or app isn't on this Mac")
-        case .github: String(localized: "Install the GitHub CLI (gh) first", comment: "GitHub coding agent in Settings: gh isn't on this Mac")
+        case .github: String(localized: "Couldn't find the GitHub CLI (gh). Install it, or connect with a token instead.", comment: "GitHub Copilot in Settings: gh isn't on this Mac, or not where PancakeNotch or the user's shell looks")
         }
     }
 
@@ -216,6 +230,22 @@ public final class CloudAgents {
         case .codex: String(localized: "Sign in to Codex with ChatGPT first", comment: "Codex cloud in Settings: codex cloud list failed")
         case .github: String(localized: "Sign in with gh auth login first", comment: "GitHub coding agent in Settings: gh agent-task list failed")
         }
+    }
+
+    /// Why the tool's list didn't work, going by what it printed: not always "signed out".
+    static func failed(_ service: CloudService, saying message: String) -> String {
+        guard service == .github else { return signedOut(service) }
+        if message.localizedCaseInsensitiveContains("unknown command") {
+            return String(localized: "This GitHub CLI is too old to list Copilot's tasks. Update it (brew upgrade gh), then try again.", comment: "GitHub Copilot in Settings: gh has no agent-task command")
+        }
+        if message.localizedCaseInsensitiveContains("OAuth token") {
+            return String(localized: "Sign in to the GitHub CLI with gh auth login, in the browser (Copilot's tasks can't be listed with a token sign-in). Or connect with a token here.", comment: "GitHub Copilot in Settings: gh is signed out or signed in with a token, which gh agent-task refuses")
+        }
+        return signedOut(service)
+    }
+
+    static func belongsElsewhere(_ maker: CloudKeyMaker, not name: String) -> String {
+        String(localized: "That looks like a \(maker.name) key, not one for \(name). It wasn't sent anywhere.", comment: "A cloud account's key in Settings: a key of another service was pasted; the first name is that service, the second the one being connected")
     }
 
     static func unreachable(_ service: CloudService) -> String {
@@ -233,7 +263,7 @@ public final class CloudAgents {
         }
     }
 
-    private enum Read {
+    private enum Read: Sendable {
         case found(CloudAccountAPI.Found)
         /// The tool is gone or signed out, or the key was turned down: what's shown can't be trusted.
         case lost(String)
@@ -244,11 +274,25 @@ public final class CloudAgents {
 
     static let keyUnreadable = String(localized: "Couldn't read the key from your Keychain. Unlock it and try again, or disconnect and connect again.", comment: "A cloud account in Settings: the saved key can't be read")
 
-    /// One read of the service: with `key` (one being tried) or the key it's followed with, else with
-    /// its command-line tool.
+    /// One read of the service, as a task of its own that a change of account stops (`newEpoch`).
+    /// With `key` (one being tried) or the key it's followed with, else with its command-line tool.
     private func read(_ service: CloudService, key: String? = nil) async -> Read {
+        let epoch = epochs[service]
+        let task = Task { await self.ask(service, key: key, epoch: epoch) }
+        reading[service] = task
+        let read = await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
+        if reading[service] == task { reading[service] = nil }
+        return read
+    }
+
+    /// The account is still the one a read began with, so the read may ask the next thing.
+    private func isCurrent(_ service: CloudService, _ epoch: Int?) -> Bool {
+        !Task.isCancelled && epochs[service] == epoch
+    }
+
+    private func ask(_ service: CloudService, key: String?, epoch: Int?) async -> Read {
         var key = key
-        if key == nil, keyed.contains(service) {
+        if key == nil, modes[service] == .key {
             if keys[service] == nil { keys[service] = try? store(service).read() }
             // Followed with a key that can't be read: never the command-line tool's sign-in instead.
             guard let kept = keys[service] else { return .lost(Self.keyUnreadable) }
@@ -257,6 +301,12 @@ public final class CloudAgents {
         if let key {
             let open = Set((shownIDs[service] ?? []).filter { agents?.thread($0)?.status.isFinished == false }
                 .map { String($0.dropFirst(service.idPrefix.count)) })
+            // Checked before every request, not only the first: a read is several (pages, runs), and
+            // none goes out with the key of an account that was disconnected meanwhile.
+            let send: DevinCloudAPI.Send = { [weak self, send] request in
+                guard await self?.isCurrent(service, epoch) == true else { throw CancellationError() }
+                return try await send(request)
+            }
             do {
                 return .found(try await CloudAccountAPI(service: service, token: key, send: send).tasks(runs: cursorRuns, open: open, turn: cursorTurn))
             } catch {
@@ -267,8 +317,10 @@ public final class CloudAgents {
                 }
             }
         }
+        // The command-line tool's sign-in is only used for a service that's on with it, or being turned on with it.
+        guard isCurrent(service, epoch), modes[service] != .key, isOn(service) else { return .later(until: nil) }
         guard let program = service.program, let output = await run(program, service.listArguments) else { return .lost(Self.missing(service)) }
-        guard output.status == 0, let tasks = service.tasks(from: output.data) else { return .lost(Self.signedOut(service)) }
+        guard output.status == 0, let tasks = service.tasks(from: output.data) else { return .lost(Self.failed(service, saying: output.message)) }
         return .found(.init(tasks: tasks))
     }
 
@@ -352,7 +404,7 @@ public final class CloudAgents {
         lastCheck = .now
         var gap: TimeInterval?
         // A service being connected is read by that connect, not here.
-        for service in enabled where state(service) != .checking {
+        for service in enabled where isOn(service) && state(service) != .checking {
             if let wait = retryAt[service]?.timeIntervalSinceNow, wait > 0 {
                 gap = Self.sooner(gap, wait)
                 continue
@@ -388,7 +440,7 @@ public final class CloudAgents {
     }
 
     /// Pull request checks are read with the GitHub CLI's sign-in, so only when the user chose it.
-    private var usesGitHubCLI: Bool { state(.github) == .on && !keyed.contains(.github) }
+    private var usesGitHubCLI: Bool { state(.github) == .on && modes[.github] == .tool }
 
     private static func sooner(_ gap: TimeInterval?, _ wanted: TimeInterval?) -> TimeInterval? {
         guard let wanted else { return gap }
@@ -453,6 +505,7 @@ public final class CloudAgents {
                 agents.setChecks(known.checks, for: thread.id)
                 continue
             }
+            guard !Task.isCancelled, usesGitHubCLI else { return nil }
             guard let output = await run(.gh, ["pr", "checks", pr.absoluteString, "--json", "bucket"]) else { return nil }
             guard !Task.isCancelled, usesGitHubCLI else { return nil }
             // `gh pr checks` exits with 8 while checks run and 1 when one failed; the JSON tells.

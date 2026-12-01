@@ -179,7 +179,7 @@ struct AgentsSettingsRows: View {
             }
             SettingsRowLabel(
                 title: String(localized: "Cloud accounts"),
-                subtitle: String(localized: "Sign in to follow the agents that run on a service's own servers. PancakeNotch only reads them. A key you paste is kept in your Keychain and only ever sent to the service it's for.")
+                subtitle: String(localized: "Sign in to follow the agents that run on a service's own servers. PancakeNotch only asks how they're doing; the one thing it can change is a Devin session, when you click Continue or Stop on it. A key you paste is kept in your Keychain and only ever sent to the service it's for.")
             )
             .settingsRowPadding()
             if let cloud = connector.devinCloud {
@@ -380,7 +380,7 @@ private struct DevinCloudRow: View {
                         Label(String(localized: "Make a token in Devin"), systemImage: "arrow.up.right")
                             .labelStyle(TrailingIconLabelStyle())
                     }
-                    .help(Text("Opens Devin's settings in your browser. Make one under Devin API, Personal access tokens."))
+                    .help(Text("Opens Devin's personal access tokens page in your browser (Settings, Devin API, PATs)."))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -429,6 +429,7 @@ private struct DevinCloudRow: View {
     private func cancel() {
         draft = nil
         failure = nil
+        cloud.cancelConnect()
     }
 
     private func save() {
@@ -436,7 +437,8 @@ private struct DevinCloudRow: View {
         Task {
             if let reason = await cloud.connect(token: token) {
                 failure = reason
-            } else {
+            } else if cloud.phase == .connected {
+                // Nil is also a connect that was cancelled: only one that connected closes the form.
                 draft = nil
                 failure = nil
             }
@@ -748,8 +750,8 @@ private struct CloudServiceRow: View {
                             .labelStyle(TrailingIconLabelStyle())
                     }
                     .help(service == .cursor
-                        ? Text("Opens Cursor's dashboard in your browser. Make one under API Keys.")
-                        : Text("Opens GitHub in your browser. Give the token read access to \"Agent tasks\" on the repositories to follow."))
+                        ? Text("Opens the API Keys page of Cursor's dashboard in your browser.")
+                        : Text("Opens GitHub's new fine-grained token page in your browser. Give the token read access to \"Agent tasks\" on the repositories to follow."))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -764,22 +766,23 @@ private struct CloudServiceRow: View {
                     switch state {
                     case .on:
                         ConnectedBadge()
-                        Button(usesKey ? String(localized: "Disconnect") : String(localized: "Turn Off")) { cloud.turnOff(service) }
-                            .accessibilityLabel(Text("Disconnect \(service.name)"))
-                            .accessibilityHint(usesKey ? Text("Removes the key from the Keychain. Your agents stay on the service.") : Text(""))
+                        offButton(usesKey: usesKey)
                     case .unavailable:
                         Button(String(localized: "Try Again")) { Task { await cloud.turnOn(service) } }
                             .accessibilityLabel(Text("Try \(service.name) again"))
-                        Button(usesKey ? String(localized: "Disconnect") : String(localized: "Turn Off")) { cloud.turnOff(service) }
-                            .accessibilityLabel(Text("Disconnect \(service.name)"))
+                        offButton(usesKey: usesKey)
                     case .off, .checking:
                         if !needsKey {
-                            Button(cloud.problems[service] != nil ? String(localized: "Try Again") : service == .github ? String(localized: "Use gh") : String(localized: "Turn On")) {
+                            let turnOn = Button(cloud.problems[service] != nil ? String(localized: "Try Again") : service == .github ? String(localized: "Use gh") : String(localized: "Turn On")) {
                                 Task { await cloud.turnOn(service) }
                             }
                             .disabled(state == .checking)
-                            .help(service == .github ? Text("Follows Copilot through the GitHub CLI and its sign-in, without a token") : Text(""))
                             .accessibilityLabel(Text("Turn on \(service.name) with its command-line tool"))
+                            if service == .github {
+                                turnOn.help(Text("Follows Copilot through the GitHub CLI and its sign-in, without a token"))
+                            } else {
+                                turnOn
+                            }
                         }
                         if service.takesKey {
                             Button(String(localized: "Connect…")) { draft = "" }
@@ -794,6 +797,19 @@ private struct CloudServiceRow: View {
         .animation(.easeInOut(duration: 0.2), value: state)
         .animation(.easeInOut(duration: 0.2), value: draft != nil)
         .settingsRowPadding()
+    }
+
+    /// "Disconnect" removes a key; "Turn Off" only stops using the command-line tool.
+    @ViewBuilder
+    private func offButton(usesKey: Bool) -> some View {
+        if usesKey {
+            Button(String(localized: "Disconnect")) { cloud.turnOff(service) }
+                .accessibilityLabel(Text("Disconnect \(service.name)"))
+                .accessibilityHint(Text("Removes the key from the Keychain. Your agents stay on the service."))
+        } else {
+            Button(String(localized: "Turn Off")) { cloud.turnOff(service) }
+                .accessibilityLabel(Text("Turn off \(service.name)"))
+        }
     }
 
     private func cancel() {

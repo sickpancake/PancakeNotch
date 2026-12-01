@@ -31,6 +31,46 @@ struct CloudAgentsTests {
     private func defaults() -> UserDefaults { UserDefaults(suiteName: "CloudAgentsTests.\(UUID().uuidString)")! }
     private func settings() -> AgentsSettings { AgentsSettings(defaults: defaults()) }
 
+    // MARK: Finding and running the tools
+
+    @Test func theUsersShellFindsAToolOffTheUsualPaths() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "CloudAgentsTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        func program(_ name: String, _ script: String) throws -> URL {
+            let url = folder.appending(path: name)
+            try "#!/bin/sh\n\(script)\n".write(to: url, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+            return url
+        }
+        let gh = try program("gh", "exit 0")
+        // A shell whose profile prints things of its own before the answer.
+        let shell = try program("shell", "echo 'Welcome back!'; echo '\(gh.path)'; echo")
+        #expect(CloudCommand.askShell(for: "gh", home: folder, shell: shell.path)?.path == gh.path)
+        // Not found, something that isn't a program, or another tool: nothing.
+        #expect(CloudCommand.askShell(for: "gh", home: folder, shell: try program("none", "echo 'gh not found'; exit 1").path) == nil)
+        #expect(CloudCommand.askShell(for: "gh", home: folder, shell: try program("wrong", "echo '\(folder.path)/missing/gh'; echo '\(shell.path)'").path) == nil)
+        #expect(CloudCommand.askShell(for: "gh", home: folder, shell: folder.appending(path: "no-such-shell").path) == nil)
+        // The real shell is asked the way Terminal would find it.
+        let found = CloudCommand.askShell(for: "sh", home: FileManager.default.homeDirectoryForCurrentUser, shell: "/bin/zsh")
+        #expect(found?.lastPathComponent == "sh")
+        // Where gh is usually installed, MacPorts and Nix included.
+        #expect(CloudCommand.ghFolders(home: folder).contains("/opt/local/bin"))
+        #expect(CloudCommand.ghFolders(home: folder).contains(folder.appending(path: ".nix-profile/bin").path))
+    }
+
+    @Test func aToolsErrorsAreKeptApartFromItsAnswer() throws {
+        let output = try #require(CloudCommand.launch(URL(fileURLWithPath: "/bin/sh"), ["-c", "echo answer; echo 'unknown command \"agent-task\" for \"gh\"' >&2; exit 1"], environment: [:]))
+        #expect(output.status == 1)
+        #expect(String(decoding: output.data, as: UTF8.self) == "answer\n")
+        #expect(output.message.contains("unknown command"))
+        // Why gh's list failed is said as it is: too old, a token sign-in, or signed out.
+        #expect(CloudAgents.failed(.github, saying: output.message).contains("too old"))
+        #expect(CloudAgents.failed(.github, saying: "this command requires an OAuth token. Re-authenticate with: gh auth login").contains("browser"))
+        #expect(CloudAgents.failed(.github, saying: "") == CloudAgents.signedOut(.github))
+        #expect(CloudAgents.failed(.codex, saying: "unknown command") == CloudAgents.signedOut(.codex))
+    }
+
     // MARK: Reading the tools
 
     @Test func codexTasksMapToAgentStatuses() throws {

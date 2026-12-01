@@ -174,12 +174,22 @@ struct DevinKeychain: DevinTokenStore {
         return String(data: data, encoding: .utf8)
     }
 
-    /// Changes the item in place, so a save that fails leaves the key that was there.
+    /// Always a new item, never a change in place: an item some other program made beforehand
+    /// would keep that program's access list, and so let it read the key without macOS asking.
+    /// An item that can't be removed fails the save. A save that fails puts the old key back.
     func save(_ token: String) -> Bool {
-        let value: [String: Any] = [kSecValueData as String: Data(token.utf8), kSecAttrLabel as String: label]
-        let status = SecItemUpdate(query as CFDictionary, value as CFDictionary)
-        guard status == errSecItemNotFound else { return status == errSecSuccess }
-        return SecItemAdd(query.merging(value) { $1 } as CFDictionary, nil) == errSecSuccess
+        let old = try? read()
+        guard delete() else { return false }
+        if add(token) { return true }
+        if let old { _ = add(old) }
+        return false
+    }
+
+    private func add(_ token: String) -> Bool {
+        var item = query
+        item[kSecValueData as String] = Data(token.utf8)
+        item[kSecAttrLabel as String] = label
+        return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
     }
 
     func delete() -> Bool {

@@ -101,6 +101,7 @@ struct CloudAccountsTests {
     }
 
     private let key = "key_0123456789abcdef"
+    private let token = "github_pat_0123456789abcdef"
     private func stamp(_ ago: TimeInterval = 0) -> String { Date(timeIntervalSinceNow: -ago).ISO8601Format() }
     private func defaults() -> UserDefaults { UserDefaults(suiteName: "CloudAccountsTests.\(UUID().uuidString)")! }
 
@@ -273,7 +274,7 @@ struct CloudAccountsTests {
         #expect(await cloud.connect(.cursor, key: key) == CloudAgents.unreachable(.cursor))
         api.isOffline = false
         api.answer("/agents/tasks", "{}", status: 403)
-        #expect(await cloud.connect(.github, key: key) == CloudAgents.turnedDown(.github, .forbidden))
+        #expect(await cloud.connect(.github, key: token) == CloudAgents.turnedDown(.github, .forbidden))
 
         #expect(store.read() == nil)
         #expect(cloud.keyed.isEmpty)
@@ -348,7 +349,7 @@ struct CloudAccountsTests {
         let tools = CloudAgentsTests.FakeTools()
         let cloud = cloud(api, store: store, tools: tools)
         cloud.follow(agents: agents)
-        #expect(await cloud.connect(.github, key: key) == nil)
+        #expect(await cloud.connect(.github, key: token) == nil)
         await cloud.settle()
         #expect(agents.thread("github-cloud:t1")?.status == .working)
         // With a token the GitHub CLI isn't asked for the list.
@@ -362,7 +363,7 @@ struct CloudAccountsTests {
         #expect(agents.thread("github-cloud:t1") == nil)
         #expect(cloud.hasScheduledCheck)
         // The key stays in the Keychain until Disconnect.
-        #expect(store.read() == key)
+        #expect(store.read() == token)
     }
 
     // MARK: Slow down
@@ -380,6 +381,11 @@ struct CloudAccountsTests {
         #expect(throttled(["Retry-After": "0"]) == .slowDown(until: now.addingTimeInterval(60)))
         #expect(throttled(["x-ratelimit-remaining": "0", "x-ratelimit-reset": "1900000000"]) == .slowDown(until: now.addingTimeInterval(3600)))
         #expect(throttled(["x-ratelimit-remaining": "0"]) == .slowDown(until: now.addingTimeInterval(60)))
+        // "nan" and "inf" read as numbers: never a wait that isn't one (it would stop the app).
+        for odd in ["nan", "inf", "-inf", "1e999"] {
+            #expect(throttled(["Retry-After": odd]) == .slowDown(until: now.addingTimeInterval(60)))
+            #expect(throttled(["x-ratelimit-remaining": "0", "x-ratelimit-reset": odd]) == .slowDown(until: now.addingTimeInterval(60)))
+        }
     }
 
     @Test func aThrottledServiceKeepsItsRowsAndIsLeftAloneWhileTheOthersAreAsked() async {
@@ -390,7 +396,7 @@ struct CloudAccountsTests {
         let cloud = cloud(api)
         cloud.follow(agents: agents)
         #expect(await cloud.connect(.cursor, key: key) == nil)
-        #expect(await cloud.connect(.github, key: key) == nil)
+        #expect(await cloud.connect(.github, key: token) == nil)
         await cloud.settle()
 
         // GitHub throttles with a 403: not "that token can't read agent tasks", and the row stays.
@@ -413,7 +419,7 @@ struct CloudAccountsTests {
 
         // Connecting again asks at once.
         api.answer("/agents/tasks", #"{"tasks": []}"#)
-        #expect(await cloud.connect(.github, key: key) == nil)
+        #expect(await cloud.connect(.github, key: token) == nil)
     }
 
     // MARK: Accounts that change meanwhile
@@ -426,7 +432,7 @@ struct CloudAccountsTests {
         let cloud = cloud(api)
         cloud.follow(agents: agents)
         #expect(await cloud.connect(.cursor, key: key) == nil)
-        #expect(await cloud.connect(.github, key: key) == nil)
+        #expect(await cloud.connect(.github, key: token) == nil)
         await cloud.settle()
         #expect(agents.thread("cursor-cloud:bc-1") != nil)
 
@@ -484,7 +490,7 @@ struct CloudAccountsTests {
         let agents = AgentsCenter(settings: AgentsSettings(defaults: defaults()))
         let first = cloud(api, defaults: saved, tools: tools)
         first.follow(agents: agents)
-        #expect(await first.connect(.github, key: key) == nil)
+        #expect(await first.connect(.github, key: token) == nil)
         #expect(await first.connect(.cursor, key: key) == nil)
         await first.settle()
         // With a token, nothing runs under the GitHub CLI's sign-in: not the list, not a pull request's checks.
@@ -512,6 +518,109 @@ struct CloudAccountsTests {
         #expect(await next.turnOn(.github) == nil)
         await next.settle()
         #expect(agents.thread("github-cloud:other") != nil)
+    }
+
+    @Test func aSignInStillBeingCheckedIsNeverSaved() async {
+        let api = FakeAPI(), store = DevinCloudTests.MemoryStore(), saved = defaults(), tools = CloudAgentsTests.FakeTools()
+        api.answer("/v1/agents", #"{"items": []}"#)
+        api.answer("/agents/tasks", #"{"tasks": []}"#)
+        // Someone else's sign-in is in the GitHub CLI.
+        tools.answer("gh agent-task list", #"[{"id": "other", "name": "Not mine", "state": "in_progress"}]"#)
+        let agents = AgentsCenter(settings: AgentsSettings(defaults: defaults()))
+        let cloud = cloud(api, defaults: saved, store: store, tools: tools)
+        cloud.follow(agents: agents)
+
+        // While GitHub checks a token, another account is connected, which saves the accounts.
+        api.hold("/agents/tasks")
+        let connecting = Task { await cloud.connect(.github, key: token) }
+        await api.arrived()
+        #expect(await cloud.connect(.cursor, key: key) == nil)
+        await cloud.settle()
+        #expect(!self.cloud(api, defaults: saved, store: store, tools: tools).isOn(.github))
+
+        // Cancelled: Copilot is off, now and after a relaunch, and the GitHub CLI was never run.
+        cloud.cancelConnect(.github)
+        api.release()
+        #expect(await connecting.value == nil)
+        #expect(cloud.state(.github) == .off)
+
+        // The same when the token is turned down instead.
+        api.answer("/agents/tasks", "{}", status: 401)
+        api.hold("/agents/tasks")
+        let failing = Task { await cloud.connect(.github, key: token) }
+        await api.arrived()
+        cloud.turnOff(.cursor)
+        #expect(await cloud.connect(.cursor, key: key) == nil)
+        api.release()
+        #expect(await failing.value == CloudAgents.turnedDown(.github, .rejected))
+        #expect(cloud.state(.github) == .off)
+
+        cloud.check()
+        await cloud.settle()
+        let next = self.cloud(api, defaults: saved, store: store, tools: tools)
+        #expect(!next.isOn(.github))
+        #expect(next.keyed == [.cursor])
+        next.follow(agents: agents)
+        await next.settle()
+        #expect(tools.runs.isEmpty)
+        #expect(agents.thread("github-cloud:other") == nil)
+    }
+
+    @Test func nothingMoreIsAskedForAnAccountDisconnectedMidCheck() async {
+        let api = FakeAPI(), tools = CloudAgentsTests.FakeTools()
+        // Cursor has a second page and a run to read after the first answer.
+        api.answer("/v1/agents", """
+        {"items": [{"id": "bc-1", "status": "IDLE", "updatedAt": "\(stamp())", "latestRunId": "run-1"}], "nextCursor": "page-2"}
+        """)
+        api.answer("/v1/agents/bc-1/runs/run-1", #"{"status": "FINISHED"}"#)
+        tools.answer("codex cloud list", #"{"tasks": [{"id": "t1", "title": "Add CSV export", "status": "pending"}]}"#)
+        tools.answer("gh agent-task list", #"[{"id": "s1", "name": "Fix it", "state": "in_progress"}]"#)
+        let agents = AgentsCenter(settings: AgentsSettings(defaults: defaults()))
+        let cloud = cloud(api, tools: tools)
+        cloud.follow(agents: agents)
+        #expect(await cloud.connect(.cursor, key: key) == nil)
+        #expect(await cloud.turnOn(.codex) == nil)
+        #expect(await cloud.turnOn(.github) == nil)
+        await cloud.settle()
+
+        // Cursor's first answer is slow; meanwhile Cursor and Copilot are both turned off.
+        api.hold("/v1/agents")
+        cloud.check()
+        await api.arrived()
+        let asked = api.paths.count, ran = tools.runs.filter { $0.first == "gh" }.count, codex = tools.runs.filter { $0.first == "codex" }.count
+        cloud.turnOff(.cursor)
+        cloud.turnOff(.github)
+        api.release()
+        await cloud.settle()
+
+        // No second page and no run with the old key, and the GitHub CLI isn't started; Codex carries on.
+        #expect(api.paths.count == asked)
+        #expect(tools.runs.filter { $0.first == "gh" }.count == ran)
+        #expect(tools.runs.filter { $0.first == "codex" }.count == codex + 1)
+        #expect(agents.thread("github-cloud:s1") == nil)
+        #expect(agents.thread("codex-cloud:t1") != nil)
+        #expect(cloud.hasScheduledCheck)
+    }
+
+    // MARK: A key pasted into the wrong account
+
+    @Test func aKeyThatIsPlainlyAnotherServicesIsNeverSent() async {
+        let api = FakeAPI(), store = DevinCloudTests.MemoryStore()
+        let cloud = cloud(api, store: store)
+        for other in ["ghp_0123456789abcdef0123", "github_pat_0123456789abcdef", "gho_0123456789abcdef0123"] {
+            #expect(await cloud.connect(.cursor, key: other) == CloudAgents.belongsElsewhere(.github, not: "Cursor"))
+        }
+        #expect(await cloud.connect(.cursor, key: "cog_0123456789abcdef") == CloudAgents.belongsElsewhere(.devin, not: "Cursor"))
+        #expect(await cloud.connect(.github, key: key) == CloudAgents.belongsElsewhere(.cursor, not: "GitHub Copilot"))
+        #expect(await cloud.connect(.github, key: "crsr_0123456789abcdef") == CloudAgents.belongsElsewhere(.cursor, not: "GitHub Copilot"))
+        #expect(await cloud.connect(.github, key: "apk_user_0123456789") == CloudAgents.belongsElsewhere(.devin, not: "GitHub Copilot"))
+        #expect(api.requests.isEmpty)
+        #expect(store.read() == nil)
+        #expect(cloud.problems.values.allSatisfy { !$0.contains("0123456789") })
+        // A key whose start says nothing is left to the service to judge.
+        #expect(CloudKeyMaker.of("0123456789abcdef") == nil)
+        #expect(CloudKeyMaker.of(key) == .cursor)
+        #expect(CloudKeyMaker.of(token) == .github)
     }
 
     // MARK: Runs left for later

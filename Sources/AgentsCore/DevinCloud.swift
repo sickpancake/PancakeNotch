@@ -27,6 +27,8 @@ public final class DevinCloud {
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let store: any DevinTokenStore
+    /// Goes up with every connect, cancel and disconnect: a connect that's no longer the latest stops.
+    @ObservationIgnored private var connecting = 0
     @ObservationIgnored private let send: DevinCloudAPI.Send
     @ObservationIgnored private weak var agents: AgentsCenter?
     @ObservationIgnored private weak var usage: UsageCenter?
@@ -93,14 +95,21 @@ public final class DevinCloud {
     @discardableResult
     public func connect(token raw: String) async -> String? {
         let key = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let maker = CloudKeyMaker.of(key), maker != .devin {
+            return CloudAgents.belongsElsewhere(maker, not: AgentTool.devin.name)
+        }
         guard key.hasPrefix("cog_"), key.count > 8, !key.contains(where: \.isWhitespace) else {
             return String(localized: "That isn't a personal access token. It starts with cog_.", comment: "Devin cloud: the pasted key has the wrong form")
         }
         phase = .connecting
         problem = nil
+        connecting += 1
+        let attempt = connecting
         do throws(DevinCloudAPI.Failure) {
             let api = DevinCloudAPI(token: key, send: send)
             let found = try await api.identity()
+            // Cancelled meanwhile: nothing more is asked, saved or shown.
+            guard connecting == attempt else { return nil }
             guard let org = found.sessionsOrg else {
                 phase = .notConnected
                 return String(localized: "Devin didn't say which organization this token belongs to.", comment: "Devin cloud: connect failed")
@@ -108,6 +117,7 @@ public final class DevinCloud {
             // Reading the sessions once proves the token may do what's needed, before anything is saved.
             let now = Date()
             let (items, complete) = try await api.sessions(org: org, user: found.userId, since: now.addingTimeInterval(-Self.history))
+            guard connecting == attempt else { return nil }
             guard store.save(key) else {
                 phase = .notConnected
                 return String(localized: "The token couldn't be saved in the Keychain.", comment: "Devin cloud: connect failed")
@@ -123,6 +133,7 @@ public final class DevinCloud {
             resume()
             return nil
         } catch {
+            guard connecting == attempt else { return nil }
             phase = .notConnected
             return switch error {
             case .rejected: String(localized: "Devin didn't accept this token. Check it hasn't expired.", comment: "Devin cloud: connect failed")
@@ -132,8 +143,16 @@ public final class DevinCloud {
         }
     }
 
+    /// The user backed out of connecting: an answer still on its way saves nothing.
+    public func cancelConnect() {
+        guard phase == .connecting else { return }
+        connecting += 1
+        phase = .notConnected
+    }
+
     /// Forgets the key and every cloud session it showed.
     public func disconnect() {
+        connecting += 1
         let removed = store.delete()
         defaults.removeObject(forKey: Self.connectedKey)
         defaults.removeObject(forKey: Self.userNameKey)
@@ -150,6 +169,8 @@ public final class DevinCloud {
         // Not followed any more, but the key is still on this Mac: say so instead of "disconnected".
         if !removed { problem = Self.keyRemains(String(localized: "Devin cloud", comment: "Devin's hosted agent service")) }
     }
+
+    static let keyUnreadable = String(localized: "Couldn't read the Devin token from your Keychain. Unlock it, then open Agents to try again.", comment: "Devin cloud: the saved token can't be read right now")
 
     /// `name` is the Keychain item's name after "PancakeNotch: ".
     static func keyRemains(_ name: String) -> String {
@@ -243,7 +264,16 @@ public final class DevinCloud {
     }
 
     private func run() async {
-        if token == nil { token = try? store.read() }
+        if token == nil {
+            do {
+                token = try store.read()
+            } catch {
+                // Not the same as no token: it stays where it is and connected, and is tried again.
+                problem = Self.keyUnreadable
+                schedule(after: Self.slowGap)
+                return
+            }
+        }
         guard let token else {
             problem = String(localized: "The Devin token is missing from the Keychain. Connect again.", comment: "Devin cloud")
             disconnectKeepingProblem()
@@ -315,22 +345,28 @@ public final class DevinCloud {
                 let id = Self.idPrefix + session.sessionId
                 let previous = agents.thread(id)
                 let changed = min(now, session.updatedAt ?? now)
-                // Fell asleep while it waited for you: it still waits for you (Devin wakes it when
-                // you answer). After a relaunch nothing is `previous`, so the remembered ones count too.
+                // Fell asleep while it waited for an approval: it still waits for you. Fell asleep after
+                // it finished its turn: still done, not "asleep". After a relaunch nothing is
+                // `previous`, so the remembered ones count as done too.
                 if session.isAsleep {
-                    var need: AgentNeed?
-                    if case .needsYou(let waiting)? = previous?.status { need = waiting }
-                    if need != nil || waitingIDs.contains(session.sessionId) {
-                        status = .needsYou(need ?? .input)
+                    if case .needsYou(let waiting)? = previous?.status {
+                        status = .needsYou(waiting)
                         reason = String(localized: "Asleep, waiting for you", comment: "Devin cloud session: paused while it waited for the user")
+                    } else if previous?.status == .done || waitingIDs.contains(session.sessionId) {
+                        (status, reason) = (.done, nil)
                     }
                 }
                 // A session that finished a while before it was first seen isn't news.
                 if previous == nil, status.isFinished, now.timeIntervalSince(changed) > AgentsCenter.keepAfterSeen { continue }
                 seen.insert(id)
-                if status.needsYou { waitingIDs.insert(session.sessionId) } else { waitingIDs.remove(session.sessionId) }
+                if status.needsYou || session.awaitsReply || (session.isAsleep && status == .done) {
+                    waitingIDs.insert(session.sessionId)
+                } else {
+                    waitingIDs.remove(session.sessionId)
+                }
                 // An asleep session won't change by itself: no checks for it.
-                if !status.isFinished, !session.isAsleep { stillGoing = true }
+                // Nor for one that's over; one that takes a next message may start working again.
+                if !status.isFinished || session.awaitsReply, !session.isAsleep { stillGoing = true }
                 if status == .working { working = true }
                 // Working rows count from the start; the others from when they began waiting or stopped.
                 let at = previous == nil && status == .working ? (session.createdAt ?? changed) : changed
@@ -342,7 +378,7 @@ public final class DevinCloud {
                     link: .some(session.link),
                 pullRequest: .some(status.isFinished ? session.pullRequest : nil),
                 // Devin's messages can't approve a request, so only a session waiting for its next message gets them.
-                quickReplies: status == .needsYou(.input) ? [.proceed, .stop] : [],
+                quickReplies: session.awaitsReply ? [.proceed, .stop] : [],
                     // The first look shows what's going on without popping up, except for what needs you.
                     quietly: !hasCheckedOnce && !status.needsYou
                 ))
@@ -418,7 +454,7 @@ public final class DevinCloud {
     // MARK: Pages
 
     /// Where to make a personal access token: Devin's Settings › Devin API.
-    public static let tokenPage = URL(string: "https://app.devin.ai/settings")!
+    public static let tokenPage = URL(string: "https://app.devin.ai/settings/devin-api?tab=pats")!
     /// Devin's own usage page (plan limits and credits live there, not in its API).
     public static let usagePage = URL(string: "https://app.devin.ai/settings/usage")!
 }

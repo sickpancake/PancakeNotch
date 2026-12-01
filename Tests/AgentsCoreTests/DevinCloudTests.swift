@@ -21,6 +21,20 @@ struct DevinCloudTests {
         }
     }
 
+    /// A Keychain that can be locked: reading it then fails, which isn't "no token".
+    final class LockableStore: DevinTokenStore, @unchecked Sendable {
+        struct Locked: Error {}
+        let inner: MemoryStore
+        var isLocked = false
+        init(_ inner: MemoryStore) { self.inner = inner }
+        func read() throws -> String? {
+            if isLocked { throw Locked() }
+            return inner.read()
+        }
+        func save(_ token: String) -> Bool { inner.save(token) }
+        func delete() -> Bool { inner.delete() }
+    }
+
     /// Answers like Devin's API: `/self`, then the sessions JSON it's given; counts the requests.
     final class FakeDevin: @unchecked Sendable {
         private let lock = NSLock()
@@ -33,9 +47,33 @@ struct DevinCloudTests {
         /// The sessions list's own answer, when it differs from `/self`'s (a 403 for a token without the right).
         var sessionsStatus: Int? { get { lock.withLock { _sessionsStatus } } set { lock.withLock { _sessionsStatus = newValue } } }
         var requests: [URLRequest] { lock.withLock { _requests } }
+        private var isHeld = false
+        private var waiting: [CheckedContinuation<Void, Never>] = []
+
+        /// Answers wait for `release()`, as a slow service's would.
+        func hold() { lock.withLock { isHeld = true } }
+        func arrived() async {
+            while lock.withLock({ waiting.isEmpty }) { try? await Task.sleep(for: .milliseconds(2)) }
+        }
+        func release() {
+            let waiting = lock.withLock {
+                isHeld = false
+                defer { self.waiting = [] }
+                return self.waiting
+            }
+            for continuation in waiting { continuation.resume() }
+        }
 
         var send: DevinCloudAPI.Send {
             { [self] request in
+                await withCheckedContinuation { continuation in
+                    let waits = lock.withLock {
+                        guard isHeld else { return false }
+                        waiting.append(continuation)
+                        return true
+                    }
+                    if !waits { continuation.resume() }
+                }
                 let (status, body) = lock.withLock { () -> (Int, String) in
                     _requests.append(request)
                     let isSelf = request.url?.path().hasSuffix("/v3/self") == true
@@ -101,7 +139,8 @@ struct DevinCloudTests {
         #expect(status("resuming") == .working)
         #expect(status("running", "working") == .working)
         #expect(status("running") == .working)
-        #expect(status("running", "waiting_for_user") == .needsYou(.input))
+        // Finished its turn and waits for the next message: done, not "needs you".
+        #expect(status("running", "waiting_for_user") == .done)
         #expect(status("running", "waiting_for_approval") == .needsYou(.permission))
         #expect(status("running", "finished") == .done)
         #expect(status("exit") == .done)
@@ -143,6 +182,71 @@ struct DevinCloudTests {
         #expect(await cloud.connect(token: "apk_user_123") != nil)
         #expect(fake.requests.isEmpty)
         #expect(cloud.phase == .notConnected)
+    }
+
+    @Test func aKeyOfAnotherServiceIsNeverSentToDevin() async {
+        let fake = FakeDevin()
+        let cloud = cloud(fake)
+        #expect(await cloud.connect(token: "ghp_0123456789abcdef0123") == CloudAgents.belongsElsewhere(.github, not: "Devin"))
+        #expect(await cloud.connect(token: "key_0123456789abcdef") == CloudAgents.belongsElsewhere(.cursor, not: "Devin"))
+        #expect(fake.requests.isEmpty)
+        #expect(cloud.phase == .notConnected)
+    }
+
+    @Test func cancellingAConnectSavesNothingEvenWhenTheTokenIsGood() async {
+        let fake = FakeDevin(), store = MemoryStore()
+        fake.sessions = page(session("devin-w", status: "running", created: Date()))
+        let agents = AgentsCenter(settings: settings())
+        let cloud = cloud(fake, store: store)
+        cloud.follow(agents: agents, usage: nil)
+
+        fake.hold()
+        let connecting = Task { await cloud.connect(token: "cog_secret123") }
+        await fake.arrived()
+        #expect(cloud.phase == .connecting)
+        cloud.cancelConnect()
+        #expect(cloud.phase == .notConnected)
+        fake.release()
+
+        // Devin's late answer is dropped: the sessions aren't asked for, and nothing is kept or shown.
+        #expect(await connecting.value == nil)
+        await cloud.settle()
+        #expect(fake.requests.count == 1)
+        #expect(store.read() == nil)
+        #expect(cloud.phase == .notConnected)
+        #expect(agents.threads.isEmpty)
+        #expect(!cloud.hasScheduledCheck)
+
+        // Connecting again afterwards works as ever.
+        #expect(await cloud.connect(token: "cog_secret123") == nil)
+        #expect(store.read() == "cog_secret123")
+    }
+
+    @Test func aKeychainThatCannotBeReadKeepsTheTokenAndTheConnection() async {
+        let fake = FakeDevin(), inner = MemoryStore(), defaults = UserDefaults(suiteName: "DevinCloudTests.\(UUID().uuidString)")!
+        fake.sessions = page(session("devin-w", status: "running", created: Date()))
+        _ = await DevinCloud(defaults: defaults, store: inner, send: fake.send).connect(token: "cog_secret123")
+        let asked = fake.requests.count
+
+        // The next launch finds the Keychain locked.
+        let store = LockableStore(inner)
+        store.isLocked = true
+        let agents = AgentsCenter(settings: settings())
+        let cloud = DevinCloud(defaults: defaults, store: store, send: fake.send)
+        cloud.follow(agents: agents, usage: nil)
+        await cloud.settle()
+        // Still connected, the token untouched, nothing asked of Devin, and it's tried again.
+        #expect(cloud.phase == .connected)
+        #expect(cloud.problem == DevinCloud.keyUnreadable)
+        #expect(inner.read() == "cog_secret123")
+        #expect(fake.requests.count == asked)
+        #expect(cloud.hasScheduledCheck)
+
+        store.isLocked = false
+        cloud.check()
+        await cloud.settle()
+        #expect(cloud.problem == nil)
+        #expect(agents.threads.count == 1)
     }
 
     @Test func connectingSavesTheKeyAndOnlyTalksToDevin() async throws {
@@ -254,28 +358,31 @@ struct DevinCloudTests {
         #expect(!agents.isBusy)
         #expect(cloud.hasScheduledCheck)
 
-        // It asks something: that pops up.
+        // It finishes its turn and waits for the next message: done, which pops up, and it's
+        // still looked at since a reply sets it working again.
         fake.sessions = page(session("devin-w", status: "running", detail: "waiting_for_user", title: "Add dark mode",
                                      created: now.addingTimeInterval(-300), updated: now))
         cloud.check()
         await cloud.settle()
-        #expect(agents.threads.first?.status == .needsYou(.input))
-        #expect(agents.threads.first?.request == "Waiting for your reply")
-        #expect(alerts == [.needsYou])
+        #expect(agents.threads.first?.status == .done)
+        #expect(agents.threads.first?.request == nil)
+        #expect(agents.threads.first?.quickReplies == [.proceed, .stop])
+        #expect(agents.attention == .finished(count: 1))
+        #expect(alerts == [.finished])
         #expect(cloud.hasScheduledCheck)
 
-        // Archived (gone from the list) while it waited: over.
+        // Archived (gone from the list) after that: still done.
         fake.sessions = page()
         cloud.check()
         await cloud.settle()
-        #expect(agents.threads.first { $0.id == "devin-cloud:devin-w" }?.status == .stopped)
+        #expect(agents.threads.first { $0.id == "devin-cloud:devin-w" }?.status == .done)
         #expect(!cloud.hasScheduledCheck)
     }
 
     @Test func aNeedsYouRowCountsFromWhenItBeganWaiting() async throws {
         let now = Date()
         let fake = FakeDevin()
-        fake.sessions = page(session("devin-w", status: "running", detail: "waiting_for_user", created: now.addingTimeInterval(-3_600),
+        fake.sessions = page(session("devin-w", status: "running", detail: "waiting_for_approval", created: now.addingTimeInterval(-3_600),
                                      updated: now.addingTimeInterval(-60)))
         let agents = AgentsCenter(settings: settings())
         let cloud = cloud(fake)
@@ -283,7 +390,7 @@ struct DevinCloudTests {
         _ = await cloud.connect(token: "cog_secret123")
         await cloud.settle()
         let row = try #require(agents.threads.first)
-        #expect(row.status == .needsYou(.input))
+        #expect(row.status == .needsYou(.permission))
         // "Needs you · 1m", not the hour since the session began.
         #expect(abs(row.statusSince.timeIntervalSince(now.addingTimeInterval(-60))) < 2)
     }
@@ -291,7 +398,7 @@ struct DevinCloudTests {
     @Test func fallingAsleepWhileWaitingStillNeedsYouWithoutChecking() async throws {
         let now = Date()
         let fake = FakeDevin()
-        fake.sessions = page(session("devin-w", status: "running", detail: "waiting_for_user", created: now.addingTimeInterval(-600)))
+        fake.sessions = page(session("devin-w", status: "running", detail: "waiting_for_approval", created: now.addingTimeInterval(-600)))
         let agents = AgentsCenter(settings: settings())
         let cloud = cloud(fake)
         cloud.follow(agents: agents, usage: nil)
@@ -303,7 +410,7 @@ struct DevinCloudTests {
         cloud.check()
         await cloud.settle()
         let row = try #require(agents.threads.first)
-        #expect(row.status == .needsYou(.input))
+        #expect(row.status == .needsYou(.permission))
         #expect(row.request == "Asleep, waiting for you")
         #expect(agents.attention == .needsYou(count: 1))
         // It won't change until you answer, so nothing is planned (switching apps still looks again).
@@ -319,7 +426,7 @@ struct DevinCloudTests {
         #expect(agents.threads.first { $0.id == "devin-cloud:devin-x" }?.status == .stopped)
     }
 
-    @Test func fallingAsleepWhileWaitingIsRememberedAfterARelaunch() async throws {
+    @Test func aSessionThatFinishedItsTurnStaysDoneAsleepAndAfterARelaunch() async throws {
         let now = Date()
         let defaults = UserDefaults(suiteName: "DevinCloudTests.\(UUID().uuidString)")!
         let store = MemoryStore()
@@ -330,24 +437,28 @@ struct DevinCloudTests {
         first.follow(agents: agents, usage: nil)
         _ = await first.connect(token: "cog_secret123")
         await first.settle()
-        #expect(agents.threads.first?.status == .needsYou(.input))
+        #expect(agents.threads.first?.status == .done)
+        #expect(agents.attention == nil)
 
+        // It falls asleep: still done (no "Asleep"), without Continue and Stop, and nothing is planned.
         fake.sessions = page(session("devin-w", status: "suspended", detail: "inactivity", created: now.addingTimeInterval(-600), updated: now))
         first.check()
         await first.settle()
-        #expect(agents.threads.first?.status == .needsYou(.input))
+        #expect(agents.threads.first?.status == .done)
+        #expect(agents.threads.first?.quickReplies == [])
+        #expect(!first.hasScheduledCheck)
 
-        // Relaunched: no `previous` thread, yet the remembered session still needs you.
+        // Relaunched: no `previous` thread, yet the remembered session is still done.
         let relaunchedAgents = AgentsCenter(settings: settings())
         let relaunched = DevinCloud(defaults: defaults, store: store, send: fake.send)
         relaunched.follow(agents: relaunchedAgents, usage: nil)
         await relaunched.settle()
         let row = try #require(relaunchedAgents.threads.first)
-        #expect(row.status == .needsYou(.input))
-        #expect(row.request == "Asleep, waiting for you")
-        #expect(relaunchedAgents.attention == .needsYou(count: 1))
+        #expect(row.status == .done)
+        #expect(row.request == nil)
+        #expect(relaunchedAgents.attention == nil)
 
-        // Answered at last (working again, then done): it's forgotten.
+        // Given more to do: working again, and it's forgotten.
         fake.sessions = page(session("devin-w", status: "running", detail: "working", created: now.addingTimeInterval(-600), updated: now))
         relaunched.check()
         await relaunched.settle()
