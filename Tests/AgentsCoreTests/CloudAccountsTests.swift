@@ -178,6 +178,28 @@ struct CloudAccountsTests {
         #expect(api.paths.filter { $0 == "/v1/agents" }.count == 3)
     }
 
+    /// The example answer in GitHub's docs for `GET /agents/tasks` (API version 2026-03-10), as is.
+    @Test func gitHubsDocumentedListAnswerReadsAsATask() async throws {
+        let api = FakeAPI()
+        api.answer("/agents/tasks", """
+        {"tasks": [{
+          "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890", "name": "Fix the login button on the homepage",
+          "creator": {"id": 1}, "creator_type": "user", "owner": {"id": 1}, "repository": {"id": 1296269},
+          "state": "completed", "session_count": 1,
+          "artifacts": [{"provider": "github", "type": "pull", "data": {"id": 42}}],
+          "archived_at": null, "created_at": "2025-01-01T00:00:00Z", "updated_at": "2025-01-01T01:00:00Z"
+        }]}
+        """)
+        let found = try await CloudAccountAPI(service: .github, token: key, send: api.send).tasks()
+        #expect(found.complete)
+        #expect(found.tasks.map(\.id) == ["a1b2c3d4-e5f6-7890-abcd-ef1234567890"])
+        #expect(found.tasks.first?.title == "Fix the login button on the homepage")
+        #expect(found.tasks.first?.status == .done)
+        #expect(found.tasks.first?.changed == Date(timeIntervalSince1970: 1_735_693_200))
+        #expect(api.requests.first?.url?.absoluteString == "https://api.github.com/agents/tasks?per_page=100")
+        #expect(api.requests.first?.value(forHTTPHeaderField: "X-GitHub-Api-Version") == "2026-03-10")
+    }
+
     @Test func gitHubTasksMapLikeTheCLIsAndOnlyOpenGitHub() async throws {
         let api = FakeAPI()
         api.answer("/agents/tasks", """
