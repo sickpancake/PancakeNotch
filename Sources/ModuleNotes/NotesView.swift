@@ -29,8 +29,11 @@ struct NotesView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let shown = module.shownNotes
+        let selected = module.selectedNote(in: shown)
+        let countLabel = countText(shownCount: shown.count)
         VStack(spacing: 0) {
-            band
+            band(countText: countLabel)
                 .frame(height: layout.bandHeight)
                 .padding(.horizontal, NotesLayout.sidePadding)
             Group {
@@ -38,8 +41,6 @@ struct NotesView: View {
                     NotesEmpty(module: module)
                         .transition(.opacity)
                 } else {
-                    let shown = module.shownNotes
-                    let selected = module.selectedNote(in: shown)
                     HStack(alignment: .top, spacing: 12) {
                         VStack(spacing: 6) {
                             if module.showsSearchField {
@@ -76,13 +77,13 @@ struct NotesView: View {
         .foregroundStyle(.white)
         .animation(.easeInOut(duration: 0.2), value: module.store.notes.isEmpty)
         .animation(.easeInOut(duration: 0.15), value: module.isDropTargeted)
-        .animation(.easeInOut(duration: 0.15), value: module.selectedNote?.id)
+        .animation(.easeInOut(duration: 0.15), value: selected?.id)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Notes"))
     }
 
     /// Beside the notch: nothing on the left (the module tabs live there), the count and New Note on the right.
-    private var band: some View {
+    private func band(countText: String) -> some View {
         HStack(spacing: 0) {
             Spacer(minLength: 0)
             Color.clear.frame(width: layout.notchWidth)
@@ -117,10 +118,10 @@ struct NotesView: View {
     }
 
     /// "8 notes", or "2 of 8 notes" while a search narrows the list.
-    private var countText: String {
+    private func countText(shownCount: Int) -> String {
         let total = module.store.notes.count
         guard module.isFiltering else { return NotesText.count(total) }
-        return NotesText.matches(module.shownNotes.count, of: total)
+        return NotesText.matches(shownCount, of: total)
     }
 }
 

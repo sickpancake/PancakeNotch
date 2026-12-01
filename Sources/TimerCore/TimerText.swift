@@ -40,19 +40,23 @@ public enum TimerText {
 
     /// Said by VoiceOver: "4 minutes, 59 seconds".
     public static func spoken(_ seconds: TimeInterval) -> String {
-        let formatter = DateComponentsFormatter()
-        formatter.unitsStyle = .full
-        formatter.allowedUnits = [.hour, .minute, .second]
-        formatter.zeroFormattingBehavior = .dropAll
-        let text = formatter.string(from: max(0, seconds.rounded())) ?? ""
-        // Under half a second the formatter drops every unit and says nothing.
-        if text.isEmpty {
-            formatter.allowedUnits = [.second]
-            formatter.zeroFormattingBehavior = .default
-            return formatter.string(from: 0) ?? ""
+        spokenCache.string(for: seconds) { rounded in
+            let formatter = DateComponentsFormatter()
+            formatter.unitsStyle = .full
+            formatter.allowedUnits = [.hour, .minute, .second]
+            formatter.zeroFormattingBehavior = .dropAll
+            let text = formatter.string(from: rounded) ?? ""
+            // Under half a second the formatter drops every unit and says nothing.
+            if text.isEmpty {
+                formatter.allowedUnits = [.second]
+                formatter.zeroFormattingBehavior = .default
+                return formatter.string(from: 0) ?? ""
+            }
+            return text
         }
-        return text
     }
+
+    private static let spokenCache = SpokenDurationCache()
 
     /// An end time in the Mac's own 12/24-hour style: "3:42 PM" or "15:42".
     public static func time(_ date: Date) -> String {
@@ -75,5 +79,24 @@ public enum TimerText {
     /// What to call a timer: its name, or "Timer" when it has none.
     public static func label(_ timer: CountdownTimer) -> String {
         timer.name.isEmpty ? String(localized: "Timer", comment: "An unnamed timer") : timer.name
+    }
+}
+
+/// Whole-second VoiceOver text, reused while a 30 Hz stopwatch stays inside that second. The cap covers
+/// the elapsed time and live lap side by side without letting a long stopwatch grow the cache forever.
+final class SpokenDurationCache: @unchecked Sendable {
+    private let values = NSCache<NSString, NSString>()
+
+    init() {
+        values.countLimit = 64
+    }
+
+    func string(for seconds: TimeInterval, format: (TimeInterval) -> String) -> String {
+        let rounded = max(0, seconds.rounded())
+        let key = "\(Locale.autoupdatingCurrent.identifier):\(rounded)" as NSString
+        if let cached = values.object(forKey: key) { return cached as String }
+        let value = format(rounded)
+        values.setObject(value as NSString, forKey: key)
+        return value
     }
 }

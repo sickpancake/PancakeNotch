@@ -58,7 +58,6 @@ struct CodexRollout: Sendable {
     var step: String?
     /// The last message the user sent (one line).
     var lastMessage: String?
-    var rateLimits: CodexRateLimits?
 
     /// Reads the lines from `offset` on. Returns whether anything about the thread changed.
     mutating func read(_ url: URL) -> Bool {
@@ -84,7 +83,7 @@ struct CodexRollout: Sendable {
         if head.contains("\"type\":\"session_meta\"") {
             kind = .meta
         } else if head.contains("\"type\":\"event_msg\"") {
-            guard let event = ["task_started", "task_complete", "turn_aborted", "token_count", "user_message", "\"error\""]
+            guard let event = ["task_started", "task_complete", "turn_aborted", "user_message", "\"error\""]
                 .first(where: { head.contains($0) }) else { return false }
             kind = .event(event)
         } else if head.contains("\"type\":\"response_item\""), head.contains("\"role\":\"user\"") {
@@ -121,11 +120,6 @@ struct CodexRollout: Sendable {
             case "user_message":
                 guard let message = AgentNames.oneLine(payload["message"] as? String) else { return false }
                 lastMessage = message
-            case "token_count":
-                if let limits = (payload["rate_limits"] as? [String: Any]).flatMap({ CodexRateLimits($0, at: date) }) {
-                    rateLimits = limits
-                }
-                return false
             default: return false
             }
             return true
