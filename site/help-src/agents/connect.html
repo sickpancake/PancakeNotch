@@ -1,0 +1,39 @@
+<p>Agents works without any setup. If you <strong>Connect</strong> a tool, it tells PancakeNotch what it's doing straight away, so <strong>alerts are instant</strong>. For Claude Code, Codex and Devin, you also get <strong>Allow</strong> and <strong>Deny</strong> buttons right in the notch. Connecting is optional, and you choose it for each tool on its own.</p>
+
+<h2>Connecting a tool</h2>
+<ol class="how">
+  <li><span>Open the PancakeNotch window and choose <strong>Modules › Agents settings</strong>.</span></li>
+  <li><span>Click <strong>Connect</strong> next to the tool.</span></li>
+  <li><span><strong>Codex only:</strong> Codex asks you to trust new hooks once. Open Codex and type <span class="path">/hooks</span>, then trust the PancakeNotch one.</span></li>
+</ol>
+
+<h2>What Connect changes</h2>
+<p>It adds a small PancakeNotch helper to the tool's <strong>hook settings</strong>. Hooks are the tool's own way of telling other programs what it's doing. The helper goes in one file for each tool:</p>
+<ul>
+  <li><strong>Claude Code:</strong> <span class="path">~/.claude/settings.json</span></li>
+  <li><strong>Codex:</strong> <span class="path">~/.codex/hooks.json</span></li>
+  <li><strong>Cursor:</strong> <span class="path">~/.cursor/hooks.json</span> (status only: no Allow or Deny)</li>
+  <li><strong>Devin</strong> (Devin CLI and the Devin app): <span class="path">~/.config/devin/config.json</span></li>
+</ul>
+<p><strong>Disconnect</strong> removes only that helper and leaves everything else in the file as it was.</p>
+
+<h2 id="agents-devin-reminder">The Devin reminder</h2>
+<ul>
+  <li><strong>Why:</strong> Devin only shows up once it's connected, so PancakeNotch reminds you when it finds Devin on your Mac (the Devin app, or the Devin CLI's folders), even if you install it later.</li>
+  <li><strong>Where:</strong> a short strip under the notch once, a <strong>Connect</strong> row at the top of Agents, and a card on Overview and Modules. <strong>Connect</strong> there does the same as in Agents settings.</li>
+  <li><strong>Not Now</strong> stops the reminder for Devin only. A Devin you've connected once is never reminded about again, even after Disconnect.</li>
+</ul>
+
+<h2 id="agents-allow-deny">Allow, Deny and Open</h2>
+<p>When a Claude Code, Codex or Devin agent asks permission to do something, its row shows three buttons:</p>
+<ul>
+  <li><strong>Allow</strong> lets it do that one thing, once.</li>
+  <li><strong>Deny</strong> tells it no.</li>
+  <li><strong>Open</strong> switches to the tool's app and hands the question back there, so you answer it in the tool itself.</li>
+</ul>
+<ul>
+  <li><strong>Codex:</strong> requests that can be handled automatically carry on without asking you. PancakeNotch shows approval buttons only when Codex confirms that a person should answer. If that information isn't available, the request stays in Codex.</li>
+  <li><strong>Devin:</strong> Allow and Deny appear for commands it wants to run. When it wants to change or read a file, Open takes you to Devin to answer there.</li>
+  <li><strong>No "always allow":</strong> every request asks you again.</li>
+  <li><strong>Nothing gets stuck:</strong> if PancakeNotch isn't running, the tool simply asks as usual.</li>
+</ul>

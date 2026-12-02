@@ -1,7 +1,7 @@
 /* A small, quiet note before the download: PancakeNotch is still in beta, so there may be bugs, and
    where to tell us about one. One line, no animation. */
 
-const REPORT = `${import.meta.env.BASE_URL}help/#report` // the Help page's "Report a problem" steps
+const REPORT = `${import.meta.env.BASE_URL}help/privacy-and-support/report/` // Help's "Report a problem" steps
 
 export function BetaNote() {
   return (

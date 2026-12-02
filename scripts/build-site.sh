@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Puts the website together in <folder>: the home page (the React app in web/, built here), the Help page
-# and its assets (site/), plus the update feed. The feed isn't kept in the repo (each release adds to
-# it), so unless one is given it's fetched with get-update-feed.sh (from the latest GitHub Release).
-# Needs Node (22 or newer) for the home page; the app's links point at help/ and its anchors, so those
-# stay where they were (ADR-0027, ADR-0036).
+# Puts the website together in <folder>: the home page (the React app in web/, built here), the Help pages
+# (built from site/help-src by build-help.mjs) and their assets (site/), plus the update feed. The feed
+# isn't kept in the repo (each release adds to it), so unless one is given it's fetched with
+# get-update-feed.sh (from the latest GitHub Release).
+# Needs Node (22 or newer). The app's links point at help/#<id>; Help's home sends each one on to the page
+# that holds that id now (ADR-0027, ADR-0036).
 # <folder> has to be new, empty, or an earlier site from this script: it's emptied first, and a typo
 # must never empty some other folder.
 # Usage: scripts/build-site.sh <folder> [appcast.xml]
@@ -28,8 +29,10 @@ fi
 rm -rf "$OUT"
 mkdir -p "$OUT"
 touch "$OUT/$MARKER"
-cp -R "$ROOT/site/." "$OUT/"   # Help and the files it uses
+cp -R "$ROOT/site/." "$OUT/"   # the files Help uses
+rm -rf "$OUT/help-src"           # Help's words, turned into pages next
 cp -R "$ROOT/web/dist/." "$OUT/"   # the home page and its files, added on top
+node "$ROOT/scripts/build-help.mjs" "$OUT"   # Help: a page per topic, its search data, and the sitemap entries
 
 if [[ -n "$APPCAST" ]]; then
   cp "$APPCAST" "$OUT/appcast.xml"
