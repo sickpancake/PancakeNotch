@@ -53,7 +53,7 @@
       "pages": [
         { "slug": "overview", "id": "agents", "title": "Agents: see your AI agents", "description": "Turn it on, read a row, and what the statuses mean." },
         { "slug": "connect", "id": "agents-connect", "title": "Connect: instant alerts and Allow/Deny", "description": "Connect Claude Code, Codex, Cursor or Devin." },
-        { "slug": "cloud", "id": "agents-cloud-agents", "title": "Cloud agents", "description": "Devin cloud, Cursor cloud agents, Codex cloud and GitHub Copilot." },
+        { "slug": "cloud", "id": "agents-cloud-agents", "title": "Cloud agents", "description": "Devin cloud, Grok Build cloud agents, Codex cloud and GitHub Copilot." },
         { "slug": "ai-usage", "id": "ai-usage", "title": "AI Usage: limits, tokens and accounts", "description": "How much of your Claude and Codex limits is left." },
         { "slug": "troubleshooting", "id": "agents-missing", "title": "An agent is missing", "description": "Checks for empty lists, missing tools and missing buttons." }
       ]

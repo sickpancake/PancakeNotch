@@ -22,7 +22,8 @@ struct CloudTask: Equatable, Sendable {
 /// A cloud service PancakeNotch follows after the user turns it on: through its command-line tool,
 /// or through its API with a key of the user's that's kept in the Keychain.
 public enum CloudService: String, CaseIterable, Sendable {
-    /// Cursor's cloud agents, through its Cloud Agents API and the user's API key.
+    /// Grok Build's cloud agents (Cursor's, before the rename), through the Cloud Agents API, still on
+    /// `api.cursor.com`, and the user's API key.
     case cursor
     /// Codex cloud tasks, through `codex cloud list` and Codex's own ChatGPT sign-in.
     case codex
@@ -32,7 +33,7 @@ public enum CloudService: String, CaseIterable, Sendable {
 
     public var name: String {
         switch self {
-        case .cursor: String(localized: "Cursor cloud agents", comment: "Cursor's cloud coding agents")
+        case .cursor: String(localized: "Grok Build cloud agents", comment: "Grok Build's cloud coding agents, formerly Cursor's")
         case .codex: String(localized: "Codex cloud", comment: "OpenAI's cloud coding agent")
         case .github: String(localized: "GitHub Copilot", comment: "GitHub Copilot's cloud coding agent")
         }
@@ -61,12 +62,15 @@ public enum CloudService: String, CaseIterable, Sendable {
     /// Where the user makes that key.
     public var keyPage: URL? {
         switch self {
-        case .cursor: URL(string: "https://cursor.com/dashboard/api-keys")
+        case .cursor: URL(string: "https://grok.com/dashboard/api-keys")
         case .codex: nil
         // Fine-grained tokens, with the form's name filled in.
         case .github: URL(string: "https://github.com/settings/personal-access-tokens/new?name=PancakeNotch")
         }
     }
+
+    /// Who a key is for and who is asked: "Grok Build", not the editor's "Cursor".
+    var maker: String { self == .cursor ? "Grok Build" : tool.name }
 
     var idPrefix: String { "\(rawValue)-cloud:" }
 
@@ -259,7 +263,7 @@ enum CloudKeyMaker: CaseIterable, Sendable {
     var name: String {
         switch self {
         case .devin: AgentTool.devin.name
-        case .cursor: AgentTool.cursor.name
+        case .cursor: CloudService.cursor.maker
         case .github: String(localized: "GitHub", comment: "The service, as in 'a GitHub token'")
         }
     }
@@ -273,7 +277,8 @@ enum CloudKeyMaker: CaseIterable, Sendable {
 /// Where a click on a cloud agent's row may go. The addresses come from a service's answer, so only
 /// an https page on a site that's expected opens: the service's own, or one known to host pull requests.
 enum CloudLinks {
-    static let cursor = ["cursor.com"]
+    /// Grok Build's dashboard is on grok.com; agents' own pages are still on cursor.com.
+    static let cursor = ["cursor.com", "grok.com"]
     static let codex = ["chatgpt.com", "openai.com"]
     static let github = ["github.com"]
     static let devin = ["devin.ai"]

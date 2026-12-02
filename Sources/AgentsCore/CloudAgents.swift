@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 import Observation
 
-/// Cursor's cloud agents, Codex cloud tasks and GitHub's coding agent in the Agents list (issue #55),
+/// Grok Build's (once Cursor's) cloud agents, Codex cloud tasks and GitHub's coding agent in the Agents list (issue #55),
 /// after the user turns each on in Settings: read through the service's own command-line tool, or
 /// through its API with a key of the user's (`CloudAccountAPI`). Also the CI checks of the pull
 /// requests finished cloud agents made (Devin's too), read with the GitHub CLI.
@@ -141,7 +141,7 @@ public final class CloudAgents {
         }
         // A key that's plainly another service's is never sent to this one.
         if let maker = CloudKeyMaker.of(key), maker != service.keyMaker {
-            return problem(service, Self.belongsElsewhere(maker, not: service.tool.name))
+            return problem(service, Self.belongsElsewhere(maker, not: service.maker))
         }
         let before = state(service)
         let epoch = newEpoch(service)
@@ -221,7 +221,7 @@ public final class CloudAgents {
 
     static func missing(_ service: CloudService) -> String {
         switch service {
-        case .cursor: String(localized: "Connect with a Cursor API key", comment: "Cursor cloud agents in Settings: no key is stored")
+        case .cursor: String(localized: "Connect with a Grok Build API key", comment: "Grok Build cloud agents in Settings: no key is stored")
         case .codex: String(localized: "Install Codex, then sign in with ChatGPT", comment: "Codex cloud in Settings: the Codex CLI or app isn't on this Mac")
         case .github: String(localized: "Couldn't find the GitHub CLI (gh). Install it, or connect with a token instead.", comment: "GitHub Copilot in Settings: gh isn't on this Mac, or not where PancakeNotch or the user's shell looks")
         }
@@ -229,7 +229,7 @@ public final class CloudAgents {
 
     static func signedOut(_ service: CloudService) -> String {
         switch service {
-        case .cursor: String(localized: "Connect with a Cursor API key", comment: "Cursor cloud agents in Settings: no key is stored")
+        case .cursor: String(localized: "Connect with a Grok Build API key", comment: "Grok Build cloud agents in Settings: no key is stored")
         case .codex: String(localized: "Sign in to Codex with ChatGPT first", comment: "Codex cloud in Settings: codex cloud list failed")
         case .github: String(localized: "Sign in with gh auth login first", comment: "GitHub coding agent in Settings: gh agent-task list failed")
         }
@@ -265,7 +265,7 @@ public final class CloudAgents {
     }
 
     static func unreachable(_ service: CloudService) -> String {
-        String(localized: "Couldn't reach \(service.tool.name). Check your connection and try again.", comment: "A cloud account in Settings: offline, or the service is down or busy")
+        String(localized: "Couldn't reach \(service.maker). Check your connection and try again.", comment: "A cloud account in Settings: offline, or the service is down or busy")
     }
 
     static func turnedDown(_ service: CloudService, _ failure: CloudAccountAPI.Failure) -> String {
@@ -275,7 +275,7 @@ public final class CloudAgents {
         case (_, .forbidden):
             String(localized: "That key isn't allowed to read your cloud agents", comment: "A cloud account in Settings: 403")
         default:
-            String(localized: "\(service.tool.name) turned that key down. Make a new one and connect again.", comment: "A cloud account in Settings: 401")
+            String(localized: "\(service.maker) turned that key down: it expired, was revoked or is wrong. Make a new one, then disconnect and connect again.", comment: "A cloud account in Settings: 401")
         }
     }
 
@@ -433,6 +433,7 @@ public final class CloudAgents {
             retryAt[service] = nil
             switch read {
             case .found(let found):
+                if states[service] == .unavailable { forget(service) }
                 states[service] = .on
                 problems[service] = nil
                 listed[service] = found.tasks.count
@@ -467,9 +468,18 @@ public final class CloudAgents {
     /// The tool went missing or signed out: its rows can't be trusted any more, so they go (they come
     /// back with the next good read), and it's tried again now and then until it works.
     private func lost(_ service: CloudService, because text: String) {
+        let news = states[service] != .unavailable
         states[service] = .unavailable
         problem(service, text)
+        // Only the first time: the next failed tries leave the row below where it is.
+        guard news else { return }
         forget(service)
+        // A key that stopped working (expired, revoked) is said in the list too, once: Settings may never be opened.
+        if modes[service] == .key, let agents {
+            let id = service.idPrefix + "account"
+            agents.apply(.init(id: id, tool: service.tool, at: .now, title: text, status: .failed, project: service.name))
+            shownIDs[service] = [id]
+        }
         if service == .github { forgetChecks() }
     }
 

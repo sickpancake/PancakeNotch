@@ -29,7 +29,7 @@ struct AgentsView: View {
             } else if threads.isEmpty {
                 VStack(spacing: 10) {
                     PanelNote(symbol: "sparkles", title: "No agents running",
-                              detail: "Start Claude Code or Codex and they'll show up here. Sign in to Devin, Cursor and GitHub Copilot to follow their cloud agents.")
+                              detail: "Start Claude Code or Codex and they'll show up here. Sign in to Devin, Grok Build and GitHub Copilot to follow their cloud agents.")
                     if let open = module.openAccounts { CloudAccountsButton(title: "Cloud accounts", action: open) }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -100,7 +100,7 @@ struct AgentsView: View {
     }
 }
 
-/// Opens Agents' settings, where you sign in to Devin, Cursor and GitHub Copilot.
+/// Opens Agents' settings, where you sign in to Devin, Grok Build and GitHub Copilot.
 private struct CloudAccountsButton: View {
     let title: LocalizedStringKey
     let action: () -> Void
@@ -120,9 +120,9 @@ private struct CloudAccountsButton: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
-        .help(Text("Sign in to Devin, Cursor and GitHub Copilot to follow their cloud agents"))
+        .help(Text("Sign in to Devin, Grok Build and GitHub Copilot to follow their cloud agents"))
         .accessibilityLabel(Text("Cloud accounts"))
-        .accessibilityHint(Text("Opens Agents' settings, where you sign in to Devin, Cursor and GitHub Copilot."))
+        .accessibilityHint(Text("Opens Agents' settings, where you sign in to Devin, Grok Build and GitHub Copilot."))
     }
 }
 

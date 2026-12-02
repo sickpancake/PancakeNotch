@@ -5,14 +5,15 @@ so write them for people using the app: short, plain, no code talk.
 
 ## Unreleased
 
-- **Cursor cloud agents and Copilot sign-in in Agents.** Agents settings now has a Cloud accounts section: connect Devin, Cursor and GitHub Copilot there, and their cloud agents show up next to your other agents. Cursor and Copilot take a key you paste, kept in your Keychain; Copilot still works with the GitHub CLI too. The open Agents list has a Cloud accounts button that takes you there.
+- **Grok Build cloud agents and Copilot sign-in in Agents.** Agents settings now has a Cloud accounts section: connect Devin, Grok Build (Cursor's cloud agents, renamed) and GitHub Copilot there, and their cloud agents show up next to your other agents. Grok Build and Copilot take a key you paste, kept in your Keychain; Copilot still works with the GitHub CLI too. The open Agents list has a Cloud accounts button that takes you there.
 - **Devin cloud sessions are working or done.** A session that finished and waits for your next message now shows as done instead of "Waiting for your reply". Its Continue button is gone.
 - **Stop a running Devin cloud session, archive a finished one.** A running session's row has Stop, which puts it to sleep. Once it's done or stopped the button is Archive, which archives it in Devin and takes it off the list.
 - **The GitHub CLI is found in more places.** PancakeNotch now finds `gh` from MacPorts, Nix, mise and asdf, and otherwise wherever your shell finds it, and says when `gh` is too old or signed in with a token instead of "sign in first".
 - **Copilot with a token says what GitHub answered.** Its row in Cloud accounts now shows how many tasks GitHub lists for the token, so an empty list is plain to see.
-- **Key links go to the right page.** Make a token in Devin, Cursor or GitHub now opens the page where the key is made.
-- **Copied API keys stay out of the Shelf's clipboard history.** A Devin, Cursor or GitHub key you copy to paste into Cloud accounts isn't kept.
-||||||| parent of ee55371 (Find Codex in per-user Applications folders)
+- **An expired key shows up in Agents.** When Grok Build or GitHub turns your key down (a token past its expiry date, say), a failed row in the Agents list says so, and Cloud accounts says to make a new one.
+- **The GitHub token steps are spelled out.** Cloud accounts and Help now say which permission to tick: Agent tasks, under Repository permissions, Read-only.
+- **Key links go to the right page.** Make a token in Devin, Grok Build or GitHub now opens the page where the key is made.
+- **Copied API keys stay out of the Shelf's clipboard history.** A Devin, Grok Build or GitHub key you copy to paste into Cloud accounts isn't kept.
 - **Codex cloud finds per-user installs.** Agents can use Codex or ChatGPT from your own Applications folder.
 - **Cloud accounts say more and link out.** Each row shows how many tasks the service lists, with a link to the service's own page (its keys, or your GitHub token's permissions) and one to Help.
 - **Codex cloud says why it couldn't list your tasks.** An expired sign-in, an API-key sign-in or an old Codex each get their own message instead of always "Sign in to Codex with ChatGPT first".

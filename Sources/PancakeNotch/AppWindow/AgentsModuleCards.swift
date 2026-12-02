@@ -715,7 +715,7 @@ private struct CloudServiceRow: View {
     var body: some View {
         let state = cloud.state(service)
         let usesKey = cloud.keyed.contains(service)
-        // Cursor has no command-line tool that lists its cloud agents: a key is the only way.
+        // Grok Build has no command-line tool that lists its cloud agents: a key is the only way.
         let needsKey = service == .cursor
         HStack(spacing: 12) {
             Image(systemName: service.symbol)
@@ -726,7 +726,7 @@ private struct CloudServiceRow: View {
             VStack(alignment: .leading, spacing: 6) {
                 SettingsRowLabel(title: service.name, subtitle: subtitle(state, usesKey: usesKey))
                 if draft != nil, service.keyPage != nil {
-                    SecureField(service == .cursor ? String(localized: "Cursor API key") : String(localized: "Fine-grained token (github_pat_…)"),
+                    SecureField(service == .cursor ? String(localized: "Grok Build API key (crsr_…)") : String(localized: "Fine-grained token (github_pat_…)"),
                                 text: Binding(get: { draft ?? "" }, set: { draft = $0 }))
                         .textFieldStyle(.plain)
                         .font(.app(size: 13.5, weight: .medium))
@@ -822,12 +822,12 @@ private struct CloudServiceRow: View {
         if let problem = cloud.problems[service] { return problem }
         if draft != nil {
             return service == .cursor
-                ? String(localized: "Paste an API key from Cursor's dashboard. It's kept in your Keychain, and PancakeNotch only ever sends it to Cursor.")
-                : String(localized: "Paste a fine-grained token that can read \"Agent tasks\". It's kept in your Keychain, and PancakeNotch only ever sends it to GitHub.")
+                ? String(localized: "Paste an API key from Grok's dashboard (API Keys). It's kept in your Keychain, and PancakeNotch only ever sends it to Grok Build's API, which is still at api.cursor.com.")
+                : String(localized: "Paste a fine-grained token. On GitHub, pick the repositories, then under Repository permissions (not Account) add \"Agent tasks\" and leave it Read-only. It's kept in your Keychain, and PancakeNotch only ever sends it to GitHub.")
         }
         switch (service, state == .off) {
         case (.cursor, true):
-            return String(localized: "Agents you start on cursor.com, in Cursor or from Slack that run on Cursor's servers. Needs an API key, since nothing on this Mac hears about them.")
+            return String(localized: "Agents you start in Grok Build (it was Cursor), on the web or from Slack that run on its servers. Needs an API key, since nothing on this Mac hears about them.")
         case (.github, false) where usesKey && cloud.listed[.github] == 0:
             return String(localized: "Connected, but GitHub lists no Copilot tasks for this token. Check that it can read \"Agent tasks\" on the repository Copilot works in, or use the GitHub CLI (gh) instead.")
         case (_, false) where cloud.listed[service] == 0:
@@ -835,7 +835,7 @@ private struct CloudServiceRow: View {
         case (_, false) where cloud.listed[service] != nil:
             return String(localized: "Connected. Tasks \(service.toolName) lists: \(cloud.listed[service] ?? 0). Running ones show in Agents, finished ones for half an hour after. PancakeNotch asks again while one runs, and when you're back at your Mac.", comment: "A cloud account in Settings: the service's name, then how many tasks its last answer held")
         case (.cursor, false):
-            return String(localized: "Your Cursor cloud agents show up in Agents. PancakeNotch asks Cursor while one runs, and when you're back at your Mac.")
+            return String(localized: "Your Grok Build cloud agents show up in Agents. PancakeNotch asks Grok Build while one runs, and when you're back at your Mac.")
         case (.github, false) where usesKey:
             return String(localized: "Copilot's tasks show up in Agents. PancakeNotch asks GitHub while one runs, and when you're back at your Mac.")
         case (.codex, true):
@@ -853,20 +853,20 @@ private struct CloudServiceRow: View {
     private func link(_ state: CloudAgents.State, usesKey: Bool) -> (title: String, page: URL, hint: String) {
         switch service {
         case .cursor:
-            (draft != nil ? String(localized: "Make a key in Cursor") : String(localized: "API keys in Cursor"), service.keyPage!,
-             String(localized: "Opens the API Keys page of Cursor's dashboard in your browser."))
+            (draft != nil ? String(localized: "Make a key in Grok Build") : String(localized: "API keys in Grok Build"), service.keyPage!,
+             String(localized: "Opens the API Keys page of Grok's dashboard in your browser."))
         case .codex:
             (String(localized: "Codex on the web"), URL(string: "https://chatgpt.com/codex")!,
              String(localized: "Opens Codex in your browser, where its cloud tasks are listed."))
         case .github where usesKey:
             (String(localized: "Token permissions on GitHub"), URL(string: "https://github.com/settings/personal-access-tokens")!,
-             String(localized: "Opens your fine-grained tokens on GitHub. Open the token, then give it read access to \"Agent tasks\" on the repositories Copilot works in."))
+             String(localized: "Opens your fine-grained tokens on GitHub. Open the token, include the repositories Copilot works in, then under Repository permissions (not Account) add \"Agent tasks\", Read-only."))
         case .github where state != .off && draft == nil:
             (String(localized: "Copilot's tasks on GitHub"), URL(string: "https://github.com/copilot/agents")!,
              String(localized: "Opens the list of Copilot's tasks on GitHub in your browser."))
         case .github:
             (String(localized: "Make a token on GitHub"), service.keyPage!,
-             String(localized: "Opens GitHub's new fine-grained token page in your browser. Give the token read access to \"Agent tasks\" on the repositories to follow."))
+             String(localized: "Opens GitHub's new fine-grained token page in your browser. Pick the repositories to follow, then under Repository permissions (not Account) add \"Agent tasks\", Read-only."))
         }
     }
 }
@@ -901,10 +901,10 @@ private extension CloudService {
         }
     }
 
-    /// Who is asked: "Cursor", "Codex", "GitHub".
+    /// Who is asked: "Grok Build", "Codex", "GitHub".
     var toolName: String {
         switch self {
-        case .cursor: "Cursor"
+        case .cursor: "Grok Build"
         case .codex: "Codex"
         case .github: "GitHub"
         }

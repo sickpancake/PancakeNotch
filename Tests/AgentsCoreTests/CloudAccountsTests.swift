@@ -133,7 +133,7 @@ struct CloudAccountsTests {
         // Only an https page on cursor.com opens, and only an https pull request.
         #expect(found.tasks[1].page == nil)
         #expect(found.tasks[1].pullRequest?.absoluteString == "https://github.com/me/app/pull/2")
-        #expect(found.tasks[2].title == "Cursor cloud agents")
+        #expect(found.tasks[2].title == "Grok Build cloud agents")
         // A working agent's run isn't asked for, nor one that finished long ago; ended runs are kept.
         #expect(api.paths == ["/v1/agents", "/v1/agents/bc-2/runs/run-2", "/v1/agents/bc-3/runs/run-3"])
         #expect(Set(found.runs.keys) == ["run-2", "run-3"])
@@ -395,9 +395,17 @@ struct CloudAccountsTests {
         #expect(cloud.state(.github) == .unavailable)
         #expect(cloud.problems[.github] == CloudAgents.turnedDown(.github, .rejected))
         #expect(agents.thread("github-cloud:t1") == nil)
+        // An expired token is said in the Agents list, and the row goes once a key works again.
+        #expect(agents.thread("github-cloud:account")?.status == .failed)
+        #expect(agents.thread("github-cloud:account")?.title == CloudAgents.turnedDown(.github, .rejected))
         #expect(cloud.hasScheduledCheck)
         // The key stays in the Keychain until Disconnect.
         #expect(store.read() == token)
+        api.answer("/agents/tasks", #"{"tasks": []}"#)
+        cloud.check()
+        await cloud.settle()
+        #expect(cloud.state(.github) == .on)
+        #expect(agents.thread("github-cloud:account") == nil)
     }
 
     // MARK: Slow down
@@ -642,9 +650,9 @@ struct CloudAccountsTests {
         let api = FakeAPI(), store = DevinCloudTests.MemoryStore()
         let cloud = cloud(api, store: store)
         for other in ["ghp_0123456789abcdef0123", "github_pat_0123456789abcdef", "gho_0123456789abcdef0123"] {
-            #expect(await cloud.connect(.cursor, key: other) == CloudAgents.belongsElsewhere(.github, not: "Cursor"))
+            #expect(await cloud.connect(.cursor, key: other) == CloudAgents.belongsElsewhere(.github, not: "Grok Build"))
         }
-        #expect(await cloud.connect(.cursor, key: "cog_0123456789abcdef") == CloudAgents.belongsElsewhere(.devin, not: "Cursor"))
+        #expect(await cloud.connect(.cursor, key: "cog_0123456789abcdef") == CloudAgents.belongsElsewhere(.devin, not: "Grok Build"))
         #expect(await cloud.connect(.github, key: key) == CloudAgents.belongsElsewhere(.cursor, not: "GitHub Copilot"))
         #expect(await cloud.connect(.github, key: "crsr_0123456789abcdef") == CloudAgents.belongsElsewhere(.cursor, not: "GitHub Copilot"))
         #expect(await cloud.connect(.github, key: "apk_user_0123456789") == CloudAgents.belongsElsewhere(.devin, not: "GitHub Copilot"))
@@ -718,6 +726,11 @@ struct CloudAccountsTests {
         #expect(!opens("https://evil.example/github.com"))
         #expect(!opens("file:///etc/passwd"))
         #expect(!opens("https://github.com/me/app/pull/7", CloudLinks.cursor))
+        // Grok Build (once Cursor): both of its sites open, and the keys are made on the new one.
+        #expect(opens("https://grok.com/dashboard/cloud-agents", CloudLinks.cursor))
+        #expect(opens("https://cursor.com/agents/bc-1", CloudLinks.cursor))
+        #expect(!opens("https://grok.com.evil.example/agents", CloudLinks.cursor))
+        #expect(CloudService.cursor.keyPage?.absoluteString == "https://grok.com/dashboard/api-keys")
     }
 
     // MARK: Redirects, on a real URLSession
