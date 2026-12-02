@@ -1,0 +1,49 @@
+<p>The <strong>AI Usage</strong> module shows <strong>how much of your Claude and Codex limits are left</strong>, and what you've used, for each of your accounts. Turn it on under <strong>Modules</strong>, the same way as <a class="text-link" href="#agents">Agents</a>. It's offered once PancakeNotch finds Claude Code or Codex on your Mac.</p>
+
+<h2 id="ai-usage-limits">Limits</h2>
+<ul>
+  <li><strong>A bar per limit</strong> shows how much is left, with the time until it resets, for example <strong>Session 63% left · resets in 2h 14m</strong> or <strong>Weekly 77% left</strong>.</li>
+  <li><strong>The pace mark</strong> on the bar shows where it would be if you used your limit evenly until it resets.</li>
+  <li><strong>Colors:</strong> green with half or more left, yellow from 20 to 49%, orange from 10 to 19%, and red under 10%.</li>
+  <li><strong>Running low:</strong> when an account drops under 10% left, its gauge shows beside the closed notch, so you notice before you run out (see <a class="text-link" href="#beside-the-notch-spots">which spot it gets</a>).</li>
+  <li><strong>How fresh:</strong> Codex limits refresh when you open AI Usage (PancakeNotch asks Codex, which checks with OpenAI). Claude limits update when Claude Code next sends a request; older readings show an "as of" time.</li>
+</ul>
+
+<h2>The gauge and pop-ups</h2>
+<ul>
+  <li><strong>When the gauge shows:</strong> <strong>Never</strong>, <strong>When close</strong> or <strong>Always</strong>, in AI Usage's <strong>Settings</strong>. You also pick which account it follows (or whichever is closest to its limit), and which limit: <strong>Session</strong>, <strong>Weekly</strong> or the <strong>Closest</strong> of the two.</li>
+  <li><strong>Close-to-limit pop-up:</strong> follows the same account and limit, and can be switched off.</li>
+  <li><strong>Pop up when a limit resets</strong> is on by default. For any account and limit you used, a small ring fills up under the notch with the account, plan and limit that reset.
+    <ul>
+      <li>Resets within a minute share one pop-up; several accounts show a short count.</li>
+      <li>It waits for agent alerts and the open notch, catches up on resets up to 30 minutes old, and can briefly appear over full-screen apps. If Mission Control is open, it waits until you leave and then move the pointer or switch apps.</li>
+      <li>Switch it off in AI Usage's settings, or click <strong>Show example</strong> to try it in the practice notch.</li>
+    </ul>
+  </li>
+</ul>
+
+<h2>Tokens, "API value" and "Cost"</h2>
+<p>Switch between <strong>Today</strong>, <strong>7 days</strong> and <strong>30 days</strong> to see how many tokens you used and which models you used most.</p>
+<ul>
+  <li><strong>API value</strong> is for accounts on a plan: what those tokens would cost if you paid for each use. You don't pay it. It shows how much your plan gives you.</li>
+  <li><strong>Cost</strong> is for accounts that use an API key: what the tokens really cost.</li>
+</ul>
+
+<h2 id="ai-usage-devin">Devin</h2>
+<p>With <a class="text-link" href="#agents-devin-cloud">Devin cloud</a> connected, AI Usage gets a <strong>Devin</strong> account. It shows the <strong>ACUs</strong> your sessions used today, in 7 days and in 30 days, and the sessions that used the most.</p>
+
+<h2 id="ai-usage-accounts">More than one account</h2>
+<ul>
+  <li><strong>Found by itself:</strong> PancakeNotch looks in <span class="path">~/.claude</span>, <span class="path">~/.codex</span> and folders named like <span class="path">~/.claude-work</span>.</li>
+  <li><strong>One missing?</strong> Click <strong>Add account folder…</strong> in the AI Usage settings and choose its folder.</li>
+  <li><strong>Names</strong> start with the provider and tier, such as <strong>Claude Pro</strong> or <strong>Codex Plus</strong>. Several accounts for the same provider get a number at the end. You can rename an account in settings.</li>
+  <li><strong>Switching:</strong> the pill at the top right shows the account you're looking at. Click it for a list of your accounts, grouped by tool, each with a tiny bar for how much is left. Pick one, or pick <strong>All accounts</strong> for the totals.</li>
+  <li><strong>Emails are partly hidden</strong>, with the part before the @ blurred except its first letter, until you click one to show it (click again to hide it; closing the account list hides it too).</li>
+</ul>
+
+<h2>If something's missing</h2>
+<ul class="checks">
+  <li><strong>No Claude limits yet</strong>They appear after you've used Claude Code once.</li>
+  <li><strong>Codex tokens look low</strong>Older Codex sessions that Codex has compressed (shrunk to save space) aren't counted.</li>
+</ul>
+<div class="note"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><p>Token history and Claude limits come from files the tools keep on your Mac. For fresh Codex limits, PancakeNotch asks your installed Codex, which checks with OpenAI using its own sign-in. PancakeNotch never reads sign-in tokens or the Keychain. It saves token counts and model names for 90 days, never conversation text.</p></div>

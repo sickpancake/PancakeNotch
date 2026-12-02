@@ -74,20 +74,7 @@ private struct RefillRing: View, Animatable {
     }
 
     var body: some View {
-        let stops: [(Double, (Double, Double, Double))] = [
-            (0, (1, 69.0 / 255, 58.0 / 255)),
-            (0.1, (1, 159.0 / 255, 10.0 / 255)),
-            (0.2, (1, 214.0 / 255, 10.0 / 255)),
-            (0.5, (48.0 / 255, 209.0 / 255, 88.0 / 255)),
-            (1, (48.0 / 255, 209.0 / 255, 88.0 / 255))
-        ]
-        let upper = stops.firstIndex { $0.0 > left } ?? stops.count - 1
-        let lower = max(0, upper - 1)
-        let a = stops[lower], b = stops[upper]
-        let t = min(1, max(0, (left - a.0) / max(0.001, b.0 - a.0)))
-        let color = Color(red: a.1.0 + (b.1.0 - a.1.0) * t,
-                          green: a.1.1 + (b.1.1 - a.1.1) * t,
-                          blue: a.1.2 + (b.1.2 - a.1.2) * t)
+        let color = StatusColors.color(left: left * 100)
         ZStack {
             Circle().stroke(.white.opacity(0.25), lineWidth: 2)
             Circle().trim(from: 0, to: min(1, max(0.02, left)))

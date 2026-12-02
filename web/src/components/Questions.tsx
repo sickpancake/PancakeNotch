@@ -46,7 +46,7 @@ const QUESTIONS: { question: string; answer: ReactNode }[] = [
         to connect Devin when it finds it on your Mac). Connect
         Claude Code, Codex or Devin, and you can Allow or Deny their requests from the notch. Cloud agents show up
         too: Devin cloud sessions, Codex cloud and GitHub’s coding agent. AI Usage shows how much of your Claude
-        and Codex limits is left, and the ACUs Devin used. <More href={`${HELP}#agents`}>How Agents works</More>
+        and Codex limits is left, and the ACUs Devin used. <More href={`${HELP}agents/overview/`}>How Agents works</More>
       </>
     ),
   },
@@ -55,7 +55,7 @@ const QUESTIONS: { question: string; answer: ReactNode }[] = [
     answer: (
       <>
         PancakeNotch isn’t notarized by Apple, because that needs a paid developer account. You confirm it once in
-        System Settings, and updates don’t need it again. <More href={`${HELP}#first-launch`}>The steps</More>
+        System Settings, and updates don’t need it again. <More href={`${HELP}getting-started/install/`}>The steps</More>
       </>
     ),
   },
@@ -64,7 +64,7 @@ const QUESTIONS: { question: string; answer: ReactNode }[] = [
     answer: (
       <>
         No analytics, no tracking and no account. Your history stays on your Mac, and the once-a-day update check
-        can be switched off. <More href={`${HELP}#privacy`}>Privacy, in full</More>
+        can be switched off. <More href={`${HELP}privacy-and-support/privacy/`}>Privacy, in full</More>
       </>
     ),
   },
