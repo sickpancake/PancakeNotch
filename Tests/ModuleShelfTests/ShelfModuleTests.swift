@@ -207,7 +207,7 @@ struct ShelfModuleTests {
             .file(second, owned: false),
         ])
         var opened: [String] = []
-        module.openDefaultURL = { opened.append($0.path) }
+        module.openDefaultURL = { opened.append($0.resolvingSymlinksInPath().path) }
         notch.open(focusing: module.moduleID)
         let open = try ShelfKey.openEvent()
 
@@ -224,6 +224,7 @@ struct ShelfModuleTests {
         #expect(notch.handleKey(open))
         #expect(notch.handleKey(try ShelfKey.openEvent(isRepeat: true)))
         #expect(opened == [first, second].map { $0.resolvingSymlinksInPath().path })
+        #expect(module.copiedID == nil)
     }
 
     @Test func commandOLeavesTextAndLinkSelectionsAndEditorsUnhandled() throws {

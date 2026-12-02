@@ -59,7 +59,7 @@ struct ShelfDetailTests {
         module.openDetail(preview)
         module.selection = Set(module.store.items.map(\.id))
         var opened: [String] = []
-        module.openDefaultURL = { opened.append($0.path) }
+        module.openDefaultURL = { opened.append($0.resolvingSymlinksInPath().path) }
 
         #expect(notch.handleKey(try ShelfKey.openEvent()))
         #expect(opened == [file.resolvingSymlinksInPath().path])
