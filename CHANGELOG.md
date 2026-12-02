@@ -11,6 +11,9 @@ so write them for people using the app: short, plain, no code talk.
 - **Copilot with a token says what GitHub answered.** Its row in Cloud accounts now shows how many tasks GitHub lists for the token, so an empty list is plain to see.
 - **Key links go to the right page.** Make a token in Devin, Cursor or GitHub now opens the page where the key is made.
 - **Copied API keys stay out of the Shelf's clipboard history.** A Devin, Cursor or GitHub key you copy to paste into Cloud accounts isn't kept.
+||||||| parent of ee55371 (Find Codex in per-user Applications folders)
+- **Codex cloud finds per-user installs.** Agents can use Codex or ChatGPT from your own Applications folder.
+- **Codex cloud says why it couldn't list your tasks.** An expired sign-in, an API-key sign-in or an old Codex each get their own message instead of always "Sign in to Codex with ChatGPT first".
 - **Install from the ZIP.** Unzip PancakeNotch.zip and move PancakeNotch to Applications.
 - **Long notes feel faster.** Notes with lots of text now show titles and title-only search results without reading the whole note first, and unchanged search highlights aren't found again.
 - **Searching long notes is quicker.** Notes with lots of text now answer each keystroke faster.
