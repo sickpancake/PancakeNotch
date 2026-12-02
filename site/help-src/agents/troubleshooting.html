@@ -1,0 +1,17 @@
+<p>Go through the one that matches what you see.</p>
+
+<h2>On your Mac</h2>
+<ul class="checks">
+  <li><strong>The list is empty</strong>The tool has to be running. Start a thread in Claude Code, Codex, Cursor or Devin, and give it a moment to show up.</li>
+  <li><strong>Several rows look the same</strong>Each row is its own conversation. Ones without a title are named after their folder, so in Settings choose <strong>Last message</strong> under <strong>Under the name</strong> or <strong>Name agents by</strong> to tell them apart.</li>
+  <li><strong>Codex never says "Needs you"</strong>Approval requests from Codex show up only after you've <a class="text-link" href="#agents-connect">connected it</a>. Check that you typed <span class="path">/hooks</span> in Codex and trusted the PancakeNotch hook.</li>
+  <li><strong>Cursor shows nothing</strong>Cursor shows up only after you've connected it, and only for the agent in the Cursor app (the IDE).</li>
+  <li><strong>Devin shows nothing</strong>Devin shows up only after you've connected it, and only for sessions started after that. Devin doesn't run hooks in a workspace opened in Restricted Mode, so trust the workspace first.</li>
+  <li><strong>No Allow and Deny buttons</strong>They appear for Claude Code, Codex and Devin after you've connected them. Cursor and Devin cloud sessions can't have them.</li>
+</ul>
+
+<h2>In the cloud</h2>
+<ul class="checks">
+  <li><strong>No Codex cloud or GitHub tasks</strong>The Codex CLI or the GitHub CLI (<span class="path">gh</span>) has to be installed and signed in. If Agents settings says it couldn't ask, sign in again in Terminal, then click <strong>Try Again</strong>.</li>
+  <li><strong>A Devin cloud session is late to show up</strong>PancakeNotch asks Devin when you open Agents or switch apps, at most every two minutes, so a new session appears then. If Settings says Devin stopped accepting the token, make a new one and connect again. If it says the token can't read your sessions, give the token permission to view sessions in Devin first.</li>
+</ul>

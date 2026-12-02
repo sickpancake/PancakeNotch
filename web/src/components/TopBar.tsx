@@ -21,7 +21,7 @@ const REPO = 'https://github.com/sickpancake/PancakeNotch'
 const RELEASES = `${REPO}/releases/latest`
 const ALL_RELEASES = `${REPO}/releases`
 const HELP = `${import.meta.env.BASE_URL}help/`
-const REPORT = `${HELP}#report`
+const REPORT = `${HELP}privacy-and-support/report/`
 
 const H = 40 // the closed notch's height
 const BARE = 196 // the bare notch's width, before it wakes up

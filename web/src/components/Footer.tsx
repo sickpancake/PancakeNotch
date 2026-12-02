@@ -60,7 +60,7 @@ export function Footer() {
         </a>
         <p className="mt-4 text-[.9375rem] text-balance text-soft">Free and open source. macOS 15 or later, Apple Silicon.</p>
         <a
-          href={`${HELP}#first-launch`}
+          href={`${HELP}getting-started/install/`}
           className="mt-2 text-[.9375rem] text-soft underline decoration-white/30 underline-offset-4 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
         >
           macOS shows a warning the first time? Here&rsquo;s why.
