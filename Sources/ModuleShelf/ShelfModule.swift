@@ -138,6 +138,8 @@ public final class ShelfModule: NotchModule {
     @ObservationIgnored private var pasteFeedbackToken = 0
     /// The clipboard a paste reads: the system's, a private one in tests.
     @ObservationIgnored var pasteboardForPaste: @MainActor () -> NSPasteboard = { .general }
+    /// Opens a URL in its default app. Tests record the URL without launching an app.
+    @ObservationIgnored var openDefaultURL: @MainActor (URL) -> Void = { _ = NSWorkspace.shared.open($0) }
     /// "Pinned" with Undo in the header for a moment after pinning or unpinning (ShelfPinning.swift).
     var pinNote: ShelfPinNote?
     /// The item shown in the tall notch (text editor, link editor or file preview). Holds the notch open.
@@ -460,6 +462,20 @@ public final class ShelfModule: NotchModule {
             return menu.handleKey(event) || !event.modifierFlags.contains(.command)
         }
         if visibleConversion != nil { return handleConvertKey(event) }
+        let shortcutModifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        if shortcutModifiers == .command, event.charactersIgnoringModifiers?.lowercased() == "o" {
+            guard prompt == nil, !confirmingClear, dropZone == nil else { return false }
+            let files: [ShelfItem] = if let item = detailItem {
+                item.isFile ? [item] : []
+            } else if showsClipboard, clipboard != nil {
+                []
+            } else {
+                store.items.filter { $0.isFile && selection.contains($0.id) }
+            }
+            guard !files.isEmpty else { return false }
+            if !event.isARepeat { open(files) }
+            return true
+        }
         // The tall view: Esc goes back to the tiles (Space too, for a file); other keys belong to the editor.
         if let item = detailItem {
             // The app usually isn't active, so the Edit menu may not see ⌘Z/⌘C/…: pass them to the editor.
@@ -953,9 +969,9 @@ public final class ShelfModule: NotchModule {
         for item in items {
             switch item.kind {
             case .file:
-                if let url = store.resolvedURL(for: item) { NSWorkspace.shared.open(url) }
+                if let url = store.resolvedURL(for: item) { openDefaultURL(url) }
             case .link(let url):
-                NSWorkspace.shared.open(url)
+                openDefaultURL(url)
             case .text:
                 copy([item])
             }

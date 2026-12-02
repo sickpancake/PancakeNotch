@@ -50,6 +50,29 @@ struct ShelfDetailTests {
         #expect(notch.state == .expanded)
     }
 
+    @Test func commandOOpensThePreviewedFileAndSpaceStillTogglesItsPreview() throws {
+        let fixture = try ShelfFixture()
+        let (module, notch) = makeModule(fixture)
+        let file = try fixture.file("preview.txt")
+        module.offer([.file(file, owned: false), .file(try fixture.file("other.txt"), owned: false)])
+        let preview = try #require(module.store.items.first?.id)
+        module.openDetail(preview)
+        module.selection = Set(module.store.items.map(\.id))
+        var opened: [String] = []
+        module.openDefaultURL = { opened.append($0.path) }
+
+        #expect(notch.handleKey(try ShelfKey.openEvent()))
+        #expect(opened == [file.resolvingSymlinksInPath().path])
+        #expect(module.detailID == preview)
+
+        let space = try Self.key(" ", code: ShelfKey.space)
+        #expect(notch.handleKey(space))
+        #expect(module.detailID == nil)
+        #expect(notch.handleKey(space))
+        #expect(module.detailID == preview)
+        #expect(opened.count == 1)
+    }
+
     @Test func editingTextSavesAndEmptyTextIsRemovedOnLeaving() throws {
         let fixture = try ShelfFixture()
         let (module, _) = makeModule(fixture)
