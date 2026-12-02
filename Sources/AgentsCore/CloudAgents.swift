@@ -237,6 +237,19 @@ public final class CloudAgents {
 
     /// Why the tool's list didn't work, going by what it printed: not always "signed out".
     static func failed(_ service: CloudService, saying message: String) -> String {
+        if service == .codex {
+            // Codex says "Not signed in" for a sign-in with an API key too: its cloud only takes ChatGPT's.
+            if message.localizedCaseInsensitiveContains("Not signed in") {
+                return String(localized: "Codex isn't signed in with ChatGPT. Run codex login in Terminal and pick ChatGPT (an API key can't list cloud tasks).", comment: "Codex cloud in Settings: codex cloud list said it isn't signed in")
+            }
+            if message.contains("401") || message.contains("403") {
+                return String(localized: "Codex's ChatGPT sign-in was turned down. Run codex login in Terminal again.", comment: "Codex cloud in Settings: the saved sign-in expired or has no access")
+            }
+            if message.localizedCaseInsensitiveContains("unrecognized subcommand") || message.localizedCaseInsensitiveContains("unexpected argument") {
+                return String(localized: "This Codex is too old to list its cloud tasks. Update Codex, then try again.", comment: "Codex cloud in Settings: codex has no cloud list --json")
+            }
+            return String(localized: "Codex couldn't list its cloud tasks. Run codex cloud list in Terminal to see why.", comment: "Codex cloud in Settings: codex cloud list failed for another reason")
+        }
         guard service == .github else { return signedOut(service) }
         if message.localizedCaseInsensitiveContains("unknown command") {
             return String(localized: "This GitHub CLI is too old to list Copilot's tasks. Update it (brew upgrade gh), then try again.", comment: "GitHub Copilot in Settings: gh has no agent-task command")

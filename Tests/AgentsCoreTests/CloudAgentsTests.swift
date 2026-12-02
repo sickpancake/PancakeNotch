@@ -68,7 +68,11 @@ struct CloudAgentsTests {
         #expect(CloudAgents.failed(.github, saying: output.message).contains("too old"))
         #expect(CloudAgents.failed(.github, saying: "this command requires an OAuth token. Re-authenticate with: gh auth login").contains("browser"))
         #expect(CloudAgents.failed(.github, saying: "") == CloudAgents.signedOut(.github))
-        #expect(CloudAgents.failed(.codex, saying: "unknown command") == CloudAgents.signedOut(.codex))
+        // What the real Codex CLI (0.173) prints, signed out or with an API key, and with a sign-in ChatGPT turns down.
+        #expect(CloudAgents.failed(.codex, saying: "Not signed in. Please run 'codex login' to sign in with ChatGPT, then re-run 'codex cloud'.").contains("codex login"))
+        #expect(CloudAgents.failed(.codex, saying: "Error: http error: list_tasks failed: GET https://chatgpt.com/backend-api/wham/tasks/list?limit=20&task_filter=current failed: 401 Unauthorized").contains("turned down"))
+        #expect(CloudAgents.failed(.codex, saying: "error: unrecognized subcommand 'cloud'").contains("too old"))
+        #expect(CloudAgents.failed(.codex, saying: "").contains("codex cloud list"))
     }
 
     // MARK: Reading the tools
@@ -142,7 +146,7 @@ struct CloudAgentsTests {
         #expect(await cloud.turnOn(.github) == CloudAgents.missing(.github))
         #expect(cloud.state(.github) == .off)
         tools.installed = true
-        #expect(await cloud.turnOn(.codex) == CloudAgents.signedOut(.codex))
+        #expect(await cloud.turnOn(.codex) == CloudAgents.failed(.codex, saying: ""))
         #expect(cloud.state(.codex) == .off)
         #expect(CloudAgents(defaults: store, run: tools.run).state(.codex) == .off)
     }
