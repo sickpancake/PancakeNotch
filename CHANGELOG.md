@@ -6,7 +6,8 @@ so write them for people using the app: short, plain, no code talk.
 ## Unreleased
 
 - **Cursor cloud agents and Copilot sign-in in Agents.** Agents settings now has a Cloud accounts section: connect Devin, Cursor and GitHub Copilot there, and their cloud agents show up next to your other agents. Cursor and Copilot take a key you paste, kept in your Keychain; Copilot still works with the GitHub CLI too. The open Agents list has a Cloud accounts button that takes you there.
-- **Devin cloud sessions are working or done.** A session that finished and waits for your next message now shows as done instead of "Waiting for your reply". Its Continue button is gone; Stop stays.
+- **Devin cloud sessions are working or done.** A session that finished and waits for your next message now shows as done instead of "Waiting for your reply". Its Continue button is gone.
+- **Stop a running Devin cloud session, archive a finished one.** A running session's row has Stop, which puts it to sleep. Once it's done or stopped the button is Archive, which archives it in Devin and takes it off the list.
 - **The GitHub CLI is found in more places.** PancakeNotch now finds `gh` from MacPorts, Nix, mise and asdf, and otherwise wherever your shell finds it, and says when `gh` is too old or signed in with a token instead of "sign in first".
 - **Copilot with a token says what GitHub answered.** Its row in Cloud accounts now shows how many tasks GitHub lists for the token, so an empty list is plain to see.
 - **Key links go to the right page.** Make a token in Devin, Cursor or GitHub now opens the page where the key is made.

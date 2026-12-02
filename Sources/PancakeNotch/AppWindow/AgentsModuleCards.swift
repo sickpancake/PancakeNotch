@@ -179,7 +179,7 @@ struct AgentsSettingsRows: View {
             }
             SettingsRowLabel(
                 title: String(localized: "Cloud accounts"),
-                subtitle: String(localized: "Sign in to follow the agents that run on a service's own servers. PancakeNotch only asks how they're doing; the one thing it can change is a Devin session, when you click Stop on it. A key you paste is kept in your Keychain and only ever sent to the service it's for.")
+                subtitle: String(localized: "Sign in to follow the agents that run on a service's own servers. PancakeNotch only asks how they're doing; the one thing it can change is a Devin session, when you click Stop or Archive on it. A key you paste is kept in your Keychain and only ever sent to the service it's for.")
             )
             .settingsRowPadding()
             if let cloud = connector.devinCloud {

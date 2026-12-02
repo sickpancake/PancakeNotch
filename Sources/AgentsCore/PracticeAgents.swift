@@ -159,6 +159,8 @@ final class PracticeAgents {
         switch reply {
         case .stop:
             center.apply(.init(id: id, tool: thread.tool, at: .now, status: .stopped, quickReplies: [], quietly: true))
+        case .archive:
+            center.forget(id)
         }
         schedule(after: 12) { center in center.reset() }
     }

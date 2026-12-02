@@ -195,12 +195,15 @@ public struct AgentAlert: Equatable, Sendable {
 
 /// A reply a cloud agent's row sends straight to the service, where it allows one.
 public enum AgentQuickReply: String, Equatable, Sendable, CaseIterable {
-    /// Puts the session to sleep.
+    /// Puts a running session to sleep.
     case stop
+    /// Archives a finished session, which takes it off the list.
+    case archive
 
     public var title: String {
         switch self {
         case .stop: String(localized: "Stop", comment: "Quick reply to a cloud agent: stop for now")
+        case .archive: String(localized: "Archive", comment: "Quick reply to a cloud agent that's done: archive its session")
         }
     }
 }

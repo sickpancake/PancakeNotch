@@ -85,7 +85,12 @@ struct DevinCloudAPI: Sendable {
         return (items, false)
     }
 
-    /// Archives the session (Stop), which puts it to sleep; a message from Devin still wakes it.
+    /// Asks a running session to go to sleep (Stop); a message in Devin wakes it.
+    func sleep(org: String, session: String) async throws(Failure) {
+        try await post(sessionURL(org: org, session: session).appending(path: "sleep"), body: Data("{}".utf8))
+    }
+
+    /// Archives the session (Archive), which takes it off Devin's list; it can be unarchived in Devin.
     func archive(org: String, session: String) async throws(Failure) {
         try await post(sessionURL(org: org, session: session).appending(path: "archive"), body: Data("{}".utf8))
     }

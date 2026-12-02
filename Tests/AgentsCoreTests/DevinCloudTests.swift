@@ -366,7 +366,7 @@ struct DevinCloudTests {
         await cloud.settle()
         #expect(agents.threads.first?.status == .done)
         #expect(agents.threads.first?.request == nil)
-        #expect(agents.threads.first?.quickReplies == [.stop])
+        #expect(agents.threads.first?.quickReplies == [.archive])
         #expect(agents.attention == .finished(count: 1))
         #expect(alerts == [.finished])
         #expect(cloud.hasScheduledCheck)
@@ -440,12 +440,12 @@ struct DevinCloudTests {
         #expect(agents.threads.first?.status == .done)
         #expect(agents.attention == nil)
 
-        // It falls asleep: still done (no "Asleep"), without Stop, and nothing is planned.
+        // It falls asleep: still done (no "Asleep"), with Archive, and nothing is planned.
         fake.sessions = page(session("devin-w", status: "suspended", detail: "inactivity", created: now.addingTimeInterval(-600), updated: now))
         first.check()
         await first.settle()
         #expect(agents.threads.first?.status == .done)
-        #expect(agents.threads.first?.quickReplies == [])
+        #expect(agents.threads.first?.quickReplies == [.archive])
         #expect(!first.hasScheduledCheck)
 
         // Relaunched: no `previous` thread, yet the remembered session is still done.

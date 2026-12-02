@@ -248,23 +248,45 @@ struct CloudAgentsTests {
 
     // MARK: Devin quick replies
 
-    @Test func devinStopArchivesTheSession() async throws {
+    @Test func devinStopSleepsARunningSessionAndArchiveTakesAFinishedOneAway() async throws {
         let fake = DevinCloudTests.FakeDevin()
         let now = Int(Date().timeIntervalSince1970)
-        fake.sessions = #"{"items": [{"session_id": "devin-s", "status": "running", "status_detail": "waiting_for_user", "url": "https://app.devin.ai/sessions/s", "created_at": \#(now), "updated_at": \#(now), "user_id": "me"}], "has_next_page": false}"#
+        func session(_ id: String, _ detail: String) -> String {
+            #"{"session_id": "\#(id)", "status": "running", "status_detail": "\#(detail)", "url": "https://app.devin.ai/sessions/\#(id)", "created_at": \#(now), "updated_at": \#(now), "user_id": "me"}"#
+        }
+        fake.sessions = #"{"items": [\#(session("devin-r", "working")), \#(session("devin-d", "waiting_for_user"))], "has_next_page": false}"#
         let cloud = DevinCloud(defaults: defaults(), store: DevinCloudTests.MemoryStore(), send: fake.send)
         let agents = AgentsCenter(settings: settings())
         cloud.follow(agents: agents, usage: nil)
         #expect(await cloud.connect(token: "cog_secret123") == nil)
         await cloud.settle()
-        let thread = try #require(agents.thread("devin-cloud:devin-s"))
-        #expect(thread.quickReplies == [.stop])
+        let running = try #require(agents.thread("devin-cloud:devin-r"))
+        let done = try #require(agents.thread("devin-cloud:devin-d"))
+        #expect(running.quickReplies == [.stop])
+        #expect(done.quickReplies == [.archive])
 
-        agents.quickReply(.stop, to: thread)
-        #expect(agents.thread("devin-cloud:devin-s")?.status == .stopped)
-        for _ in 0..<50 where !fake.requests.contains(where: { $0.httpMethod == "POST" }) { try await Task.sleep(for: .milliseconds(20)) }
-        let post = try #require(fake.requests.first { $0.httpMethod == "POST" })
-        #expect(post.url?.path() == "/v3/organizations/org-1/sessions/devin-s/archive")
+        func posted(_ path: String) async throws -> Bool {
+            for _ in 0..<50 where !fake.requests.contains(where: { $0.httpMethod == "POST" && $0.url?.path() == path }) {
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            return fake.requests.contains { $0.httpMethod == "POST" && $0.url?.path() == path }
+        }
+        // Archive isn't offered on a running session, so it sends nothing.
+        agents.quickReply(.archive, to: running)
+        agents.quickReply(.stop, to: running)
+        #expect(agents.thread("devin-cloud:devin-r")?.status == .stopped)
+        #expect(agents.thread("devin-cloud:devin-r")?.quickReplies == [.archive])
+        #expect(try await posted("/v3/organizations/org-1/sessions/devin-r/sleep"))
+        #expect(!fake.requests.contains { $0.url?.path() == "/v3/organizations/org-1/sessions/devin-r/archive" })
+
+        agents.quickReply(.archive, to: done)
+        #expect(agents.thread("devin-cloud:devin-d") == nil)
+        #expect(try await posted("/v3/organizations/org-1/sessions/devin-d/archive"))
+        // Devin's list still names it for a moment: it stays gone.
+        await cloud.settle()
+        cloud.check()
+        await cloud.settle()
+        #expect(agents.thread("devin-cloud:devin-d") == nil)
     }
 
     @Test func practiceCloudListShowsEveryService() {

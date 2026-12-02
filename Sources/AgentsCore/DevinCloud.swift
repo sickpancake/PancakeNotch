@@ -39,6 +39,8 @@ public final class DevinCloud {
     /// The cloud sessions that were waiting on the user, kept over relaunches so a session that
     /// fell asleep while waiting still shows "!".
     @ObservationIgnored private var waitingIDs: Set<String>
+    /// Sessions archived from here, until Devin's list stops naming them.
+    @ObservationIgnored private var archived: Set<String> = []
     @ObservationIgnored private var hasCheckedOnce = false
     @ObservationIgnored private var lastCheck: Date?
     @ObservationIgnored private var checking: Task<Void, Never>?
@@ -158,6 +160,7 @@ public final class DevinCloud {
         defaults.removeObject(forKey: Self.userNameKey)
         defaults.removeObject(forKey: Self.waitingKey)
         waitingIDs = []
+        archived = []
         phase = .notConnected
         problem = nil
         userName = nil
@@ -340,7 +343,7 @@ public final class DevinCloud {
         if let agents {
             var seen: Set<String> = []
             for session in sessions {
-                guard let mapped = session.agentStatus else { continue }
+                guard let mapped = session.agentStatus, !archived.contains(session.sessionId) else { continue }
                 var (status, reason) = mapped
                 let id = Self.idPrefix + session.sessionId
                 let previous = agents.thread(id)
@@ -377,8 +380,8 @@ public final class DevinCloud {
                     hostName: String(localized: "the cloud", comment: "Where a cloud agent runs, after 'Devin in'"),
                     link: .some(session.link),
                 pullRequest: .some(status.isFinished ? session.pullRequest : nil),
-                // Devin's messages can't approve a request, so only a session waiting for its next message gets them.
-                quickReplies: session.awaitsReply ? [.stop] : [],
+                // Stop while it runs, Archive once it's over.
+                quickReplies: status.isFinished ? [.archive] : [.stop],
                     // The first look shows what's going on without popping up, except for what needs you.
                     quietly: !hasCheckedOnce && !status.needsYou
                 ))
@@ -397,23 +400,32 @@ public final class DevinCloud {
         else if stillGoing { schedule(after: Self.waitingGap) }
     }
 
-    /// Stop archives the session, which puts it to sleep (a message from Devin wakes it). The row moves on right away, and the next check shows
-    /// where Devin really is.
+    /// Stop puts a running session to sleep (a message in Devin wakes it); Archive takes a finished one off the list.
+    /// The row moves on right away, and the next check shows where Devin really is.
     func send(_ reply: AgentQuickReply, to id: String) {
         guard phase == .connected, let token = token ?? (try? store.read()), let org = identity?.sessionsOrg,
               id.hasPrefix(Self.idPrefix), let thread = agents?.thread(id) else { return }
         let session = String(id.dropFirst(Self.idPrefix.count))
         waitingIDs.remove(session)
         defaults.set(waitingIDs.sorted(), forKey: Self.waitingKey)
-        agents?.apply(.init(id: id, tool: thread.tool, at: .now, status: .stopped,
-                            request: .some(nil), quickReplies: []))
+        switch reply {
+        case .stop:
+            agents?.apply(.init(id: id, tool: thread.tool, at: .now, status: .stopped,
+                                request: .some(nil), quickReplies: [.archive]))
+        case .archive:
+            // Left out of a check that's already on its way, too.
+            archived.insert(session)
+            agents?.forget(id)
+        }
         let api = DevinCloudAPI(token: token, send: send)
         Task { [weak self] in
             do throws(DevinCloudAPI.Failure) {
                 switch reply {
-                case .stop: try await api.archive(org: org, session: session)
+                case .stop: try await api.sleep(org: org, session: session)
+                case .archive: try await api.archive(org: org, session: session)
                 }
             } catch {
+                self?.archived.remove(session)
                 self?.problem = String(localized: "Couldn't send that to Devin. Open the session to answer there.", comment: "Devin cloud: a quick reply failed")
             }
             self?.check()
