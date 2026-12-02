@@ -374,14 +374,11 @@ private struct DevinCloudRow: View {
                         .onExitCommand(perform: cancel)
                         .disabled(cloud.phase == .connecting)
                         .accessibilityLabel(Text("Devin personal access token"))
-                    Button {
-                        NSWorkspace.shared.open(DevinCloud.tokenPage)
-                    } label: {
-                        Label(String(localized: "Make a token in Devin"), systemImage: "arrow.up.right")
-                            .labelStyle(TrailingIconLabelStyle())
-                    }
-                    .help(Text("Opens Devin's personal access tokens page in your browser (Settings, Devin API, PATs)."))
                 }
+                CloudRowLinks(title: draft != nil ? String(localized: "Make a token in Devin") : String(localized: "Tokens in Devin"),
+                              page: DevinCloud.tokenPage,
+                              hint: String(localized: "Opens Devin's personal access tokens page in your browser (Settings, Devin API, PATs)."),
+                              topic: .agentsDevinCloud)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 8) {
@@ -728,7 +725,7 @@ private struct CloudServiceRow: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 6) {
                 SettingsRowLabel(title: service.name, subtitle: subtitle(state, usesKey: usesKey))
-                if draft != nil, let page = service.keyPage {
+                if draft != nil, service.keyPage != nil {
                     SecureField(service == .cursor ? String(localized: "Cursor API key") : String(localized: "Fine-grained token (github_pat_…)"),
                                 text: Binding(get: { draft ?? "" }, set: { draft = $0 }))
                         .textFieldStyle(.plain)
@@ -743,16 +740,9 @@ private struct CloudServiceRow: View {
                         .onExitCommand(perform: cancel)
                         .disabled(state == .checking)
                         .accessibilityLabel(Text("\(service.name) key"))
-                    Button {
-                        NSWorkspace.shared.open(page)
-                    } label: {
-                        Label(service == .cursor ? String(localized: "Make a key in Cursor") : String(localized: "Make a token on GitHub"), systemImage: "arrow.up.right")
-                            .labelStyle(TrailingIconLabelStyle())
-                    }
-                    .help(service == .cursor
-                        ? Text("Opens the API Keys page of Cursor's dashboard in your browser.")
-                        : Text("Opens GitHub's new fine-grained token page in your browser. Give the token read access to \"Agent tasks\" on the repositories to follow."))
                 }
+                let link = link(state, usesKey: usesKey)
+                CloudRowLinks(title: link.title, page: link.page, hint: link.hint, topic: service == .codex || (service == .github && state != .off && !usesKey) ? .agentsCloud : .agentsCloudKeys)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 8) {
@@ -838,12 +828,14 @@ private struct CloudServiceRow: View {
         switch (service, state == .off) {
         case (.cursor, true):
             return String(localized: "Agents you start on cursor.com, in Cursor or from Slack that run on Cursor's servers. Needs an API key, since nothing on this Mac hears about them.")
-        case (.cursor, false):
-            return String(localized: "Your Cursor cloud agents show up in Agents. PancakeNotch asks Cursor while one runs, and when you're back at your Mac.")
         case (.github, false) where usesKey && cloud.listed[.github] == 0:
             return String(localized: "Connected, but GitHub lists no Copilot tasks for this token. Check that it can read \"Agent tasks\" on the repository Copilot works in, or use the GitHub CLI (gh) instead.")
-        case (.github, false) where usesKey && cloud.listed[.github] != nil:
-            return String(localized: "GitHub lists \(cloud.listed[.github] ?? 0) Copilot tasks. One that finished more than half an hour ago isn't shown in Agents.")
+        case (_, false) where cloud.listed[service] == 0:
+            return String(localized: "Connected. \(service.toolName) lists no cloud tasks right now. A new one shows up in Agents when you open it or come back to your Mac.", comment: "A cloud account in Settings: the service answered with an empty list")
+        case (_, false) where cloud.listed[service] != nil:
+            return String(localized: "Connected. Tasks \(service.toolName) lists: \(cloud.listed[service] ?? 0). Running ones show in Agents, finished ones for half an hour after. PancakeNotch asks again while one runs, and when you're back at your Mac.", comment: "A cloud account in Settings: the service's name, then how many tasks its last answer held")
+        case (.cursor, false):
+            return String(localized: "Your Cursor cloud agents show up in Agents. PancakeNotch asks Cursor while one runs, and when you're back at your Mac.")
         case (.github, false) where usesKey:
             return String(localized: "Copilot's tasks show up in Agents. PancakeNotch asks GitHub while one runs, and when you're back at your Mac.")
         case (.codex, true):
@@ -854,6 +846,48 @@ private struct CloudServiceRow: View {
             return String(localized: "Tasks you give Copilot on GitHub. Connect with a fine-grained token, or use the GitHub CLI (gh) and its sign-in, which also shows CI checks on finished pull requests.")
         case (.github, false):
             return String(localized: "Copilot's tasks show up in Agents, with the checks on finished pull requests. PancakeNotch asks GitHub while one runs, and when you're back at your Mac.")
+        }
+    }
+
+    /// Where on the service this row's state is settled: its keys while connecting, its permissions once connected.
+    private func link(_ state: CloudAgents.State, usesKey: Bool) -> (title: String, page: URL, hint: String) {
+        switch service {
+        case .cursor:
+            (draft != nil ? String(localized: "Make a key in Cursor") : String(localized: "API keys in Cursor"), service.keyPage!,
+             String(localized: "Opens the API Keys page of Cursor's dashboard in your browser."))
+        case .codex:
+            (String(localized: "Codex on the web"), URL(string: "https://chatgpt.com/codex")!,
+             String(localized: "Opens Codex in your browser, where its cloud tasks are listed."))
+        case .github where usesKey:
+            (String(localized: "Token permissions on GitHub"), URL(string: "https://github.com/settings/personal-access-tokens")!,
+             String(localized: "Opens your fine-grained tokens on GitHub. Open the token, then give it read access to \"Agent tasks\" on the repositories Copilot works in."))
+        case .github where state != .off && draft == nil:
+            (String(localized: "Copilot's tasks on GitHub"), URL(string: "https://github.com/copilot/agents")!,
+             String(localized: "Opens the list of Copilot's tasks on GitHub in your browser."))
+        case .github:
+            (String(localized: "Make a token on GitHub"), service.keyPage!,
+             String(localized: "Opens GitHub's new fine-grained token page in your browser. Give the token read access to \"Agent tasks\" on the repositories to follow."))
+        }
+    }
+}
+
+/// Under a cloud account's words: the service's own page for this, and PancakeNotch's Help about it.
+private struct CloudRowLinks: View {
+    let title: String
+    let page: URL
+    let hint: String
+    let topic: HelpTopic
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button { NSWorkspace.shared.open(page) } label: {
+                Label(title, systemImage: "arrow.up.right").labelStyle(TrailingIconLabelStyle())
+            }
+            .help(hint)
+            Button { NSWorkspace.shared.open(HelpLinks.url(topic)) } label: {
+                Label(String(localized: "Help"), systemImage: "arrow.up.right").labelStyle(TrailingIconLabelStyle())
+            }
+            .help(Text("Opens PancakeNotch's Help about this account in your browser."))
         }
     }
 }
