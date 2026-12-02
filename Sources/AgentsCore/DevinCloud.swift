@@ -378,7 +378,7 @@ public final class DevinCloud {
                     link: .some(session.link),
                 pullRequest: .some(status.isFinished ? session.pullRequest : nil),
                 // Devin's messages can't approve a request, so only a session waiting for its next message gets them.
-                quickReplies: session.awaitsReply ? [.proceed, .stop] : [],
+                quickReplies: session.awaitsReply ? [.stop] : [],
                     // The first look shows what's going on without popping up, except for what needs you.
                     quietly: !hasCheckedOnce && !status.needsYou
                 ))
@@ -397,8 +397,7 @@ public final class DevinCloud {
         else if stillGoing { schedule(after: Self.waitingGap) }
     }
 
-    /// Continue sends "Continue" as the next message; Stop archives the session, which puts it to
-    /// sleep (a message from Devin wakes it). The row moves on right away, and the next check shows
+    /// Stop archives the session, which puts it to sleep (a message from Devin wakes it). The row moves on right away, and the next check shows
     /// where Devin really is.
     func send(_ reply: AgentQuickReply, to id: String) {
         guard phase == .connected, let token = token ?? (try? store.read()), let org = identity?.sessionsOrg,
@@ -406,13 +405,12 @@ public final class DevinCloud {
         let session = String(id.dropFirst(Self.idPrefix.count))
         waitingIDs.remove(session)
         defaults.set(waitingIDs.sorted(), forKey: Self.waitingKey)
-        agents?.apply(.init(id: id, tool: thread.tool, at: .now, status: reply == .proceed ? .working : .stopped,
+        agents?.apply(.init(id: id, tool: thread.tool, at: .now, status: .stopped,
                             request: .some(nil), quickReplies: []))
         let api = DevinCloudAPI(token: token, send: send)
         Task { [weak self] in
             do throws(DevinCloudAPI.Failure) {
                 switch reply {
-                case .proceed: try await api.message(org: org, session: session, text: String(localized: "Continue", comment: "The message a cloud agent's Continue quick reply sends"))
                 case .stop: try await api.archive(org: org, session: session)
                 }
             } catch {

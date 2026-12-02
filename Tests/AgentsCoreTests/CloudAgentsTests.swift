@@ -244,28 +244,6 @@ struct CloudAgentsTests {
 
     // MARK: Devin quick replies
 
-    @Test func devinWaitingForAMessageGetsContinueAndStop() async throws {
-        let fake = DevinCloudTests.FakeDevin()
-        let now = Int(Date().timeIntervalSince1970)
-        fake.sessions = #"{"items": [{"session_id": "devin-q", "status": "running", "status_detail": "waiting_for_user", "url": "https://app.devin.ai/sessions/q", "created_at": \#(now), "updated_at": \#(now), "user_id": "me"}], "has_next_page": false}"#
-        let cloud = DevinCloud(defaults: defaults(), store: DevinCloudTests.MemoryStore(), send: fake.send)
-        let agents = AgentsCenter(settings: settings())
-        cloud.follow(agents: agents, usage: nil)
-        #expect(await cloud.connect(token: "cog_secret123") == nil)
-        await cloud.settle()
-        let thread = try #require(agents.thread("devin-cloud:devin-q"))
-        #expect(thread.quickReplies == [.proceed, .stop])
-
-        agents.quickReply(.proceed, to: thread)
-        #expect(agents.thread("devin-cloud:devin-q")?.status == .working)
-        #expect(agents.thread("devin-cloud:devin-q")?.quickReplies == [])
-        for _ in 0..<50 where !fake.requests.contains(where: { $0.httpMethod == "POST" }) { try await Task.sleep(for: .milliseconds(20)) }
-        let post = try #require(fake.requests.first { $0.httpMethod == "POST" })
-        #expect(post.url?.path() == "/v3/organizations/org-1/sessions/devin-q/messages")
-        let body = try #require(post.httpBody.flatMap { try JSONSerialization.jsonObject(with: $0) as? [String: String] })
-        #expect(body == ["message": "Continue"])
-    }
-
     @Test func devinStopArchivesTheSession() async throws {
         let fake = DevinCloudTests.FakeDevin()
         let now = Int(Date().timeIntervalSince1970)
@@ -276,6 +254,7 @@ struct CloudAgentsTests {
         #expect(await cloud.connect(token: "cog_secret123") == nil)
         await cloud.settle()
         let thread = try #require(agents.thread("devin-cloud:devin-s"))
+        #expect(thread.quickReplies == [.stop])
 
         agents.quickReply(.stop, to: thread)
         #expect(agents.thread("devin-cloud:devin-s")?.status == .stopped)
@@ -302,9 +281,5 @@ struct CloudAgentsTests {
         center.quickReply(.stop, to: asking)
         #expect(center.thread(PracticeAgents.cloudAskingID)?.status == .stopped)
         #expect(center.thread(PracticeAgents.cloudAskingID)?.quickReplies == [])
-        center.reset()
-        let again = try #require(center.thread(PracticeAgents.cloudAskingID))
-        center.quickReply(.proceed, to: again)
-        #expect(center.thread(PracticeAgents.cloudAskingID)?.status == .working)
     }
 }

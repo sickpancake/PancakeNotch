@@ -195,14 +195,11 @@ public struct AgentAlert: Equatable, Sendable {
 
 /// A reply a cloud agent's row sends straight to the service, where it allows one.
 public enum AgentQuickReply: String, Equatable, Sendable, CaseIterable {
-    /// Sends "Continue" as the next message.
-    case proceed
     /// Puts the session to sleep.
     case stop
 
     public var title: String {
         switch self {
-        case .proceed: String(localized: "Continue", comment: "Quick reply to a cloud agent: carry on")
         case .stop: String(localized: "Stop", comment: "Quick reply to a cloud agent: stop for now")
         }
     }

@@ -179,7 +179,7 @@ struct AgentsSettingsRows: View {
             }
             SettingsRowLabel(
                 title: String(localized: "Cloud accounts"),
-                subtitle: String(localized: "Sign in to follow the agents that run on a service's own servers. PancakeNotch only asks how they're doing; the one thing it can change is a Devin session, when you click Continue or Stop on it. A key you paste is kept in your Keychain and only ever sent to the service it's for.")
+                subtitle: String(localized: "Sign in to follow the agents that run on a service's own servers. PancakeNotch only asks how they're doing; the one thing it can change is a Devin session, when you click Stop on it. A key you paste is kept in your Keychain and only ever sent to the service it's for.")
             )
             .settingsRowPadding()
             if let cloud = connector.devinCloud {
@@ -840,6 +840,10 @@ private struct CloudServiceRow: View {
             return String(localized: "Agents you start on cursor.com, in Cursor or from Slack that run on Cursor's servers. Needs an API key, since nothing on this Mac hears about them.")
         case (.cursor, false):
             return String(localized: "Your Cursor cloud agents show up in Agents. PancakeNotch asks Cursor while one runs, and when you're back at your Mac.")
+        case (.github, false) where usesKey && cloud.listed[.github] == 0:
+            return String(localized: "Connected, but GitHub lists no Copilot tasks for this token. Check that it can read \"Agent tasks\" on the repository Copilot works in, or use the GitHub CLI (gh) instead.")
+        case (.github, false) where usesKey && cloud.listed[.github] != nil:
+            return String(localized: "GitHub lists \(cloud.listed[.github] ?? 0) Copilot tasks. One that finished more than half an hour ago isn't shown in Agents.")
         case (.github, false) where usesKey:
             return String(localized: "Copilot's tasks show up in Agents. PancakeNotch asks GitHub while one runs, and when you're back at your Mac.")
         case (.codex, true):

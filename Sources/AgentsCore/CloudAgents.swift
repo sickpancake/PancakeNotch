@@ -24,6 +24,8 @@ public final class CloudAgents {
     public private(set) var states: [CloudService: State] = [:]
     /// Why the last turn-on or check failed, in a few words.
     public private(set) var problems: [CloudService: String] = [:]
+    /// How many tasks the service's last answer listed, shown or not: "connected but empty" is then plain to see.
+    public private(set) var listed: [CloudService: Int] = [:]
     /// The services followed with a key of the user's instead of a command-line tool.
     public var keyed: Set<CloudService> { Set(modes.filter { $0.value == .key }.keys) }
 
@@ -185,6 +187,7 @@ public final class CloudAgents {
         newEpoch(service)
         states[service] = .off
         problems[service] = nil
+        listed[service] = nil
         let removed = modes[service] != .key || store(service).delete()
         keys[service] = nil
         modes[service] = nil
@@ -419,6 +422,7 @@ public final class CloudAgents {
             case .found(let found):
                 states[service] = .on
                 problems[service] = nil
+                listed[service] = found.tasks.count
                 if service == .cursor {
                     cursorRuns = found.runs
                     cursorTurn += 1

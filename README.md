@@ -50,7 +50,7 @@ open build/PancakeNotch.app
 
 No analytics, no PancakeNotch account, no telemetry. Your history stays on your Mac. PancakeNotch checks for updates once a day (turn this off in **General**). When you open AI Usage, it also asks your installed Codex for current plan limits; Codex contacts OpenAI using its own sign-in. Claude limits come from local files. PancakeNotch reads Codex’s sign-in file to show the account email, plan and sign-in type. It never keeps or sends those tools' tokens.
 
-**Cloud accounts.** PancakeNotch runs on your Mac and has no server of its own. If you connect **Devin cloud**, **Cursor cloud agents** or **GitHub Copilot**, the key you paste is kept only in your Mac's Keychain, and your Mac asks that service directly how your agents are doing. Those requests only read. The one thing PancakeNotch can change is a Devin cloud session, and only when you click **Continue** (sends "Continue" as your reply) or **Stop** (puts the session to sleep) on it.
+**Cloud accounts.** PancakeNotch runs on your Mac and has no server of its own. If you connect **Devin cloud**, **Cursor cloud agents** or **GitHub Copilot**, the key you paste is kept only in your Mac's Keychain, and your Mac asks that service directly how your agents are doing. Those requests only read. The one thing PancakeNotch can change is a Devin cloud session, and only when you click **Stop** on it, which puts the session to sleep.
 
 If you turn on **Codex cloud** or **GitHub Copilot** without a key, PancakeNotch runs your installed `codex cloud list`, `gh agent-task list` and `gh pr checks`; those tools contact OpenAI and GitHub with their own sign-ins, and PancakeNotch never sees their tokens.
 

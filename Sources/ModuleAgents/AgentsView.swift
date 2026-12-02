@@ -594,7 +594,7 @@ struct AnswerButtons: View {
 }
 
 /// A capsule button: outlined, or white with black text for the main answer.
-/// Stop / Continue on a cloud session waiting for its next message: sent straight to the service.
+/// Stop on a cloud session waiting for its next message: sent straight to the service.
 struct QuickReplyButtons: View {
     let module: AgentsModule
     let thread: AgentThread
@@ -605,12 +605,6 @@ struct QuickReplyButtons: View {
                 AnswerButton(title: AgentQuickReply.stop.title, label: String(localized: "Stop \(thread.tool.name)"),
                              help: String(localized: "Stop this session for now. You can wake it later.")) {
                     module.center.quickReply(.stop, to: thread)
-                }
-            }
-            if thread.quickReplies.contains(.proceed) {
-                AnswerButton(title: AgentQuickReply.proceed.title, label: String(localized: "Tell \(thread.tool.name) to continue"),
-                             help: String(localized: "Send “Continue” as your reply"), prominent: true) {
-                    module.center.quickReply(.proceed, to: thread)
                 }
             }
         }

@@ -85,12 +85,6 @@ struct DevinCloudAPI: Sendable {
         return (items, false)
     }
 
-    /// Sends `text` to the session as the user's next message (a quick reply).
-    func message(org: String, session: String, text: String) async throws(Failure) {
-        let body = (try? JSONSerialization.data(withJSONObject: ["message": text])) ?? Data()
-        try await post(sessionURL(org: org, session: session).appending(path: "messages"), body: body)
-    }
-
     /// Archives the session (Stop), which puts it to sleep; a message from Devin still wakes it.
     func archive(org: String, session: String) async throws(Failure) {
         try await post(sessionURL(org: org, session: session).appending(path: "archive"), body: Data("{}".utf8))

@@ -385,6 +385,7 @@ struct CloudAccountsTests {
         #expect(await cloud.connect(.github, key: token) == nil)
         await cloud.settle()
         #expect(agents.thread("github-cloud:t1")?.status == .working)
+        #expect(cloud.listed[.github] == 1)
         // With a token the GitHub CLI isn't asked for the list.
         #expect(!tools.runs.contains { $0.prefix(2) == ["gh", "agent-task"] })
 

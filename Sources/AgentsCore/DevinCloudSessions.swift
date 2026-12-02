@@ -113,7 +113,7 @@ struct DevinCloudSession: Decodable, Equatable, Sendable {
         }
     }
 
-    /// Finished its turn and takes a next message: shown as done, with Continue and Stop.
+    /// Finished its turn and takes a next message: shown as done, with Stop.
     var awaitsReply: Bool { status == "running" && statusDetail == "waiting_for_user" }
 
     /// Paused for inactivity: it waits for the user to wake it, and won't change by itself.
