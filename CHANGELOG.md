@@ -5,6 +5,7 @@ so write them for people using the app: short, plain, no code talk.
 
 ## Unreleased
 
+- **Icons beside the notch have more room.** Status icons and counts stay readable when several modules are active.
 - **Install from the ZIP.** Unzip PancakeNotch.zip and move PancakeNotch to Applications.
 - **Long notes feel faster.** Notes with lots of text now show titles and title-only search results without reading the whole note first, and unchanged search highlights aren't found again.
 - **Searching long notes is quicker.** Notes with lots of text now answer each keystroke faster.
