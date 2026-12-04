@@ -351,7 +351,6 @@ private struct DevinCloudRow: View {
     /// The token being pasted; nil when not connecting.
     @State private var draft: String?
     @State private var failure: String?
-    @FocusState private var isTyping: Bool
 
     var body: some View {
         HStack(spacing: 12) {
@@ -363,20 +362,15 @@ private struct DevinCloudRow: View {
             VStack(alignment: .leading, spacing: 6) {
                 SettingsRowLabel(title: String(localized: "Devin cloud"), subtitle: subtitle)
                 if draft != nil {
-                    SecureField(String(localized: "Personal access token (cog_…)"), text: Binding(get: { draft ?? "" }, set: { draft = $0 }))
-                        .textFieldStyle(.plain)
-                        .font(.app(size: 13.5, weight: .medium))
-                        .padding(.horizontal, 10)
-                        .frame(height: 30)
-                        .background(AppPalette.hover, in: .rect(cornerRadius: 8, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(AppPalette.hairlineStrong))
-                        .focused($isTyping)
-                        .onAppear { isTyping = true }
-                        .onDisappear { isTyping = false }
-                        .onSubmit(save)
-                        .onExitCommand(perform: cancel)
-                        .disabled(cloud.phase == .connecting)
-                        .accessibilityLabel(Text("Devin personal access token"))
+                    CloudKeyField(
+                        prompt: String(localized: "Personal access token (cog_…)"),
+                        label: String(localized: "Devin personal access token"),
+                        text: Binding(get: { draft ?? "" }, set: { if draft != nil { draft = $0 } }),
+                        isEnabled: cloud.phase != .connecting,
+                        submit: save,
+                        cancel: cancel
+                    )
+                    .styled()
                 }
                 CloudRowLinks(title: draft != nil ? String(localized: "Make a token in Devin") : String(localized: "Tokens in Devin"),
                               page: DevinCloud.tokenPage,
@@ -427,7 +421,6 @@ private struct DevinCloudRow: View {
     }
 
     private func cancel() {
-        isTyping = false
         draft = nil
         failure = nil
         cloud.cancelConnect()
@@ -441,7 +434,6 @@ private struct DevinCloudRow: View {
                 failure = reason
             } else if cloud.phase == .connected {
                 // Nil is also a connect that was cancelled: only one that connected closes the form.
-                isTyping = false
                 draft = nil
                 failure = nil
             }
@@ -717,7 +709,6 @@ private struct CloudServiceRow: View {
     let revealKey: () -> Void
     /// The key being pasted; nil when not connecting with one.
     @State private var draft: String?
-    @FocusState private var isTyping: Bool
 
     var body: some View {
         let state = cloud.state(service)
@@ -733,25 +724,17 @@ private struct CloudServiceRow: View {
             VStack(alignment: .leading, spacing: 6) {
                 SettingsRowLabel(title: service.name, subtitle: subtitle(state, usesKey: usesKey))
                 if draft != nil, service.keyPage != nil {
-                    SecureField(service == .cursor ? String(localized: "Grok Build API key (crsr_…)") : String(localized: "Fine-grained token (github_pat_…)"),
-                                text: Binding(get: { draft ?? "" }, set: { draft = $0 }))
-                        .textFieldStyle(.plain)
-                        .font(.app(size: 13.5, weight: .medium))
-                        .padding(.horizontal, 10)
-                        .frame(height: 30)
-                        .background(AppPalette.hover, in: .rect(cornerRadius: 8, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(AppPalette.hairlineStrong))
-                        .focused($isTyping)
-                        .id(ModulesView.cloudKeyAnchor(service))
-                        .onAppear {
-                            isTyping = true
-                            revealKey()
-                        }
-                        .onDisappear { isTyping = false }
-                        .onSubmit(save)
-                        .onExitCommand(perform: cancel)
-                        .disabled(state == .checking)
-                        .accessibilityLabel(Text("\(service.name) key"))
+                    CloudKeyField(
+                        prompt: service == .cursor ? String(localized: "Grok Build API key (crsr_…)") : String(localized: "Fine-grained token (github_pat_…)"),
+                        label: String(localized: "\(service.name) key"),
+                        text: Binding(get: { draft ?? "" }, set: { if draft != nil { draft = $0 } }),
+                        isEnabled: state != .checking,
+                        submit: save,
+                        cancel: cancel
+                    )
+                    .styled()
+                    .id(ModulesView.cloudKeyAnchor(service))
+                    .onAppear(perform: revealKey)
                 }
                 let link = link(state, usesKey: usesKey)
                 CloudRowLinks(title: link.title, page: link.page, hint: link.hint, topic: service == .codex || (service == .github && state != .off && !usesKey) ? .agentsCloud : .agentsCloudKeys)
@@ -815,7 +798,6 @@ private struct CloudServiceRow: View {
     }
 
     private func cancel() {
-        isTyping = false
         draft = nil
         cloud.cancelConnect(service)
     }
@@ -826,7 +808,6 @@ private struct CloudServiceRow: View {
         Task {
             // Nil is also a connect that was cancelled: only one that connected closes the form.
             if await cloud.connect(service, key: key) == nil, cloud.keyed.contains(service) {
-                isTyping = false
                 draft = nil
             }
         }
