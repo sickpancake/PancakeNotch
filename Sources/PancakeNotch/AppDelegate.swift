@@ -116,8 +116,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Exists only while Keep Awake is switched on.
     private var keepAwakeModule: KeepAwakeModule?
     private let notesSettings = NotesSettings()
-    /// The notes, saved between launches. Read at launch even while Notes is off: the Shelf asks it nothing then.
-    private lazy var notesStore = NotesStore()
+    private var loadedNotesStore: NotesStore?
+    /// Load once when Notes or the app window first needs it.
+    private var notesStore: NotesStore {
+        if let loadedNotesStore { return loadedNotesStore }
+        let store = NotesStore()
+        loadedNotesStore = store
+        return store
+    }
     /// Exists only while Notes is switched on.
     private var notesModule: NotesModule?
     /// The Shelf in Home's live notch, which can convert a file too. Kept after Home closes, so a
@@ -291,7 +297,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         showAppWindow()
     }
 
-    /// Writes text typed in the Shelf's editor that's still waiting to be saved.
+    /// Saves any pending editor changes and stops background work.
     func applicationWillTerminate(_ notification: Notification) {
         shelfStore.saveEdits()
         // Ends the Now Playing helper and the current listening stretch, then lets it reach the file.
@@ -301,6 +307,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if timerModule != nil { timers.stop() }
         // macOS drops the power hold with the process anyway; this makes it immediate.
         if keepAwakeModule != nil { keepAwake.stop() }
+        loadedNotesStore?.waitForWrites()
         statistics.waitForWrites()
     }
 
