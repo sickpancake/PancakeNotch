@@ -101,7 +101,7 @@ public final class AgentsSettings {
     /// Ignore older requests even if a tool later moves a cleared log into its archive.
     public var historyClearedAt: Date? { didSet { defaults.set(historyClearedAt, forKey: Keys.historyClearedAt) } }
 
-    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored let defaults: UserDefaults
     @ObservationIgnored private let now: @MainActor () -> Date
 
     public init(defaults: UserDefaults = .standard, now: @escaping @MainActor () -> Date = { Date() }) {

@@ -9,16 +9,21 @@ struct AIUsageView: View {
 
     let module: AIUsageModule
     let layout: AgentsLayout
+    @State private var showsHubs = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let center = module.center
+        let hubs = center.hubs.flatMap { $0.connections.isEmpty ? nil : $0 }
+        let showHubAccounts = showsHubs || center.accounts.isEmpty
         ZStack(alignment: .topTrailing) {
             VStack(spacing: 0) {
-                band(center)
+                band(center, hasHubs: hubs != nil, showHubAccounts: showHubAccounts)
                     .frame(height: layout.bandHeight)
                     .padding(.horizontal, AgentsLayout.sidePadding)
-                if center.accounts.isEmpty {
+                if showHubAccounts, let hubs {
+                    AIUsageHubsView(hubs: hubs, module: module)
+                } else if center.accounts.isEmpty {
                     PanelNote(symbol: module.symbol, title: "No Claude Code or Codex accounts found",
                               detail: "They show up here once you've used one on this Mac.")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -40,13 +45,22 @@ struct AIUsageView: View {
     }
 
     /// Beside the notch: nothing on the left (the module tabs live there); on the right the account.
-    private func band(_ center: UsageCenter) -> some View {
+    private func band(_ center: UsageCenter, hasHubs: Bool, showHubAccounts: Bool) -> some View {
         HStack(spacing: 0) {
             Spacer(minLength: 0)
             Color.clear.frame(width: layout.notchWidth)
-            HStack(spacing: 0) {
+            HStack(spacing: hasHubs ? 6 : 0) {
                 Spacer(minLength: 0)
-                if !center.accounts.isEmpty { AccountPill(module: module) }
+                if !center.accounts.isEmpty && (!hasHubs || !showHubAccounts) { AccountPill(module: module) }
+                if hasHubs && !center.accounts.isEmpty {
+                    NotchPill(title: showsHubs ? String(localized: "Accounts") : String(localized: "Hubs"),
+                              symbol: showsHubs ? "person.2" : "server.rack") {
+                        module.closeMenu()
+                        showsHubs.toggle()
+                    }
+                    .layoutPriority(1)
+                    .help(showsHubs ? Text("Show Mac accounts") : Text("Show usage hub accounts"))
+                }
             }
             .notchBandRightSide(width: layout.bandSideWidth)
         }

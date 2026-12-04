@@ -62,7 +62,7 @@ public final class DevinCloud {
     private static let waitingKey = "devinCloud.waiting"
 
     public convenience init() {
-        self.init(defaults: .standard, store: DevinKeychain(), send: DevinCloudAPI.ephemeralSend)
+        self.init(defaults: .standard, store: KeychainToken.devin, send: DevinCloudAPI.ephemeralSend)
     }
 
     /// Not connected, and never asks anything (app-window snapshots).

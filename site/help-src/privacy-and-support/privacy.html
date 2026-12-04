@@ -1,9 +1,10 @@
-<p><strong>Everything stays on your Mac.</strong> No accounts, no ads, no analytics and no tracking. This website has no cookies and no analytics either.</p>
+<p><strong>Your history stays on your Mac.</strong> No PancakeNotch account, no ads, no analytics and no tracking. This website has no cookies and no analytics either.</p>
 
 <h2>Network requests</h2>
 <ul>
   <li><strong>One by default:</strong> the once-a-day update check, which only asks GitHub for the latest version. You can turn it off (see <a class="text-link" href="#updates">Updates</a>).</li>
   <li><strong>Devin cloud, only if you connect it:</strong> PancakeNotch then asks Devin's API about your cloud sessions, with the token you gave it. The token stays in your Keychain and goes nowhere else (see <a class="text-link" href="#agents-devin-cloud">Devin cloud sessions</a>).</li>
+  <li><strong>AI Usage hubs, only if you connect one:</strong> PancakeNotch asks the configured endpoint for linked accounts and their quotas. A management key or bearer token stays in the Mac's Keychain and is sent only to that endpoint. OAuth credentials stay with the hub. See <a class="text-link" href="#ai-usage-hubs">Usage hubs</a>.</li>
   <li><strong>Codex cloud and GitHub coding agent, only if you turn them on:</strong> PancakeNotch runs the Codex CLI and the GitHub CLI already on your Mac, which ask OpenAI and GitHub with their own sign-ins. PancakeNotch never sees their tokens.</li>
 </ul>
 

@@ -10,7 +10,7 @@ Built to be **light**: under 50 MB of memory when idle, under 100 MB at peak, ~0
 - **Now Playing** — album art and sound bars beside the notch; open it to pause, skip, scrub, shuffle and repeat, for any app that plays.
 - **Shelf** — drag files onto the notch to park them; drag them out, share them or AirDrop them later. Drop them on **Convert** to turn pictures, PDFs, sound, video and text into another format.
 - **Agents** — follow Claude Code and Codex threads, plus Cursor after Connect. See who is working, needs you, or finished; answer permission requests from the notch after Connect.
-- **AI Usage** — choose between accounts, check plan limits, and see tokens and estimated API value for today, 7 days, or 30 days. Both AI modules are optional and read files already on your Mac.
+- **AI Usage** — choose between accounts, check plan limits, and see tokens and estimated API value for today, 7 days, or 30 days. Connect a usage hub to see limits for its linked accounts.
 - **Timer** — a timer and a stopwatch with laps; the time left shows beside the notch, and a sound plays when it ends.
 - **Keep Awake** — keeps your Mac awake for a while, or by itself while AI agents work or a file converts; stops on a low battery.
 - **Home** — every module as a widget in the open notch, plus a clock, your battery and a statistic. Drag them into place, pick small, medium or large, and spread them over up to three pages. Tabs for your favorite modules and a two-finger swipe still work.
@@ -48,7 +48,7 @@ open build/PancakeNotch.app
 
 ## Privacy
 
-No analytics, no PancakeNotch account, no telemetry. Your history stays on your Mac. PancakeNotch checks for updates once a day (turn this off in **General**). When you open AI Usage, it also asks your installed Codex for current plan limits; Codex contacts OpenAI using its own sign-in. Claude limits come from local files. PancakeNotch reads Codex’s sign-in file to show the account email, plan and sign-in type. It never keeps or sends those tools' tokens. If you connect **Devin cloud**, PancakeNotch asks Devin's API about your cloud sessions with the personal access token you give it; that token is kept in your Keychain and sent only to Devin. If you turn on **Codex cloud** or **GitHub coding agent**, PancakeNotch runs your installed `codex cloud list`, `gh agent-task list` and `gh pr checks`; those tools contact OpenAI and GitHub with their own sign-ins, and PancakeNotch never sees their tokens.
+No analytics, no PancakeNotch account, no telemetry. Your history stays on your Mac. PancakeNotch checks for updates once a day (turn this off in **General**). When you open AI Usage, it also asks your installed Codex for current plan limits; Codex contacts OpenAI using its own sign-in. Claude limits come from local files. PancakeNotch reads Codex’s sign-in file to show the account email, plan and sign-in type. It never keeps or sends those tools' tokens. If you connect **Devin cloud**, PancakeNotch asks Devin's API about your cloud sessions with the personal access token you give it; that token is kept in your Keychain and sent only to Devin. If you connect an **AI Usage hub**, PancakeNotch asks that endpoint for linked accounts and quota readings. Any hub key is stored in Keychain and sent only to the connected endpoint. If you turn on **Codex cloud** or **GitHub coding agent**, PancakeNotch runs your installed `codex cloud list`, `gh agent-task list` and `gh pr checks`; those tools contact OpenAI and GitHub with their own sign-ins, and PancakeNotch never sees their tokens.
 
 ## Thanks
 

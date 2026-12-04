@@ -400,8 +400,14 @@ struct HelpView: View {
                 EmptyView()
             }
             SettingsRow(
-                title: String(localized: "It all stays on this Mac"),
-                subtitle: String(localized: "PancakeNotch reads token counts and model names from files your tools already keep. It never saves what you or the agent wrote. When you open AI Usage, Codex is asked for its current limits (Codex checks with OpenAI); PancakeNotch itself sends nothing.")
+                title: String(localized: "Usage hubs"),
+                subtitle: String(localized: "Choose Add Usage Hub in the AI Usage settings under Modules. Then choose Hubs in the open notch to see each linked account and its quotas.")
+            ) {
+                EmptyView()
+            }
+            SettingsRow(
+                title: String(localized: "Local history and hub connections"),
+                subtitle: String(localized: "Local token history stays on this Mac. For a hub you connect, PancakeNotch requests linked accounts and quotas. Any key you supply stays in Keychain and goes only to that hub.")
             ) {
                 EmptyView()
             }

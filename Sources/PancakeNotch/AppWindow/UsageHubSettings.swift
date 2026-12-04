@@ -1,0 +1,109 @@
+import AgentsCore
+import SwiftUI
+
+struct UsageHubSettings: View {
+    let hubs: UsageHubs
+    @State private var adding = false
+    @State private var kind: UsageHub.Kind = .cliProxyAPI
+    @State private var address = ""
+    @State private var name = ""
+    @State private var token = ""
+    @State private var problem: String?
+    @FocusState private var focusesAddress: Bool
+
+    var body: some View {
+        HairlineRows {
+            SettingsRow(
+                title: String(localized: "Usage hubs"),
+                subtitle: String(localized: "Connect CLIProxyAPI or an HTTP quota source to see each linked account in the notch.")
+            ) {
+                if !adding {
+                    Button(String(localized: "Add Usage Hub…")) {
+                        resetForm()
+                        adding = true
+                    }
+                }
+            }
+            if adding { form }
+            if let problem {
+                Text(problem)
+                    .font(.app(size: 12.5))
+                    .foregroundStyle(AppPalette.secondaryText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .settingsRowPadding()
+            }
+            ForEach(hubs.connections) { hub in
+                let reading = hubs.readings[hub.id]
+                SettingsRow(title: EmailPrivacy.masked(hub.name), subtitle: subtitle(hub, reading)) {
+                    HStack(spacing: 8) {
+                        Button(String(localized: "Refresh")) { hubs.refresh(hub) }
+                            .disabled(reading?.isRefreshing == true)
+                            .accessibilityLabel(Text("Refresh \(EmailPrivacy.masked(hub.name))"))
+                        Button(String(localized: "Disconnect")) { problem = hubs.disconnect(hub) }
+                            .accessibilityLabel(Text("Disconnect \(EmailPrivacy.masked(hub.name))"))
+                    }
+                }
+            }
+        }
+    }
+
+    private var form: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Picker(String(localized: "Source type"), selection: $kind) {
+                ForEach(UsageHub.Kind.allCases, id: \.self) { kind in
+                    Text(kind.label).tag(kind)
+                }
+            }
+            TextField(String(localized: "Hub name (optional)"), text: $name)
+            TextField(kind == .cliProxyAPI ? String(localized: "CLIProxyAPI base URL") : String(localized: "Quota endpoint URL"),
+                      text: $address)
+                .focused($focusesAddress)
+                .onAppear { focusesAddress = true }
+            SecureField(kind == .cliProxyAPI ? String(localized: "Management key") : String(localized: "Bearer token (optional)"),
+                        text: $token)
+            Text(kind == .cliProxyAPI
+                 ? String(localized: "Enter the hub's base URL and management key. The key stays in your Keychain and is sent to this hub.")
+                 : String(localized: "Enter a GET endpoint that returns version 1 accounts and quota windows."))
+                .font(.app(size: 12.5))
+                .foregroundStyle(AppPalette.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Link(String(localized: "Usage hub setup help"), destination: HelpLinks.url(.aiUsageHubs))
+                Spacer()
+                Button(String(localized: "Cancel"), action: resetForm)
+                Button(String(localized: "Connect"), action: connect)
+                    .buttonStyle(ProminentPillButtonStyle())
+                    .disabled(address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                              (kind == .cliProxyAPI && token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
+                    .accessibilityLabel(Text("Connect usage hub"))
+            }
+        }
+        .settingsRowPadding()
+        .onExitCommand(perform: resetForm)
+    }
+
+    private func subtitle(_ hub: UsageHub, _ reading: UsageHubs.Reading?) -> String {
+        let host = hub.url.host ?? hub.kind.label
+        let address = hub.url.port.map { "\(host):\($0)" } ?? host
+        if reading?.isRefreshing == true { return String(localized: "\(address) · Refreshing…") }
+        if let problem = reading?.problem { return String(localized: "\(address) · \(problem)") }
+        if let reading, reading.checkedAt != nil {
+            return String(localized: "\(address) · \(reading.accounts.count) linked accounts")
+        }
+        return hub.name == address ? hub.kind.label : "\(address) · \(hub.kind.label)"
+    }
+
+    private func connect() {
+        problem = hubs.connect(kind: kind, address: address, name: name, token: token)
+        if problem == nil { resetForm() }
+    }
+
+    private func resetForm() {
+        adding = false
+        kind = .cliProxyAPI
+        address = ""
+        name = ""
+        token = ""
+        problem = nil
+    }
+}

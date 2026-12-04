@@ -126,14 +126,18 @@ protocol DevinTokenStore: Sendable {
     func delete()
 }
 
-struct DevinKeychain: DevinTokenStore {
-    private static let service = "io.github.sickpancake.PancakeNotch.devin-cloud"
-    private static let account = "personal-access-token"
+struct KeychainToken: DevinTokenStore, UsageHubTokenStore {
+    let service: String
+    let account: String
+    let label: String
+
+    static let devin = KeychainToken(service: "io.github.sickpancake.PancakeNotch.devin-cloud",
+                                    account: "personal-access-token", label: "PancakeNotch: Devin cloud")
 
     private var query: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,
-         kSecAttrService as String: Self.service,
-         kSecAttrAccount as String: Self.account]
+         kSecAttrService as String: service,
+         kSecAttrAccount as String: account]
     }
 
     func read() -> String? {
@@ -146,15 +150,20 @@ struct DevinKeychain: DevinTokenStore {
     }
 
     func save(_ token: String) -> Bool {
-        delete()
+        guard remove() else { return false }
         var item = query
         item[kSecValueData as String] = Data(token.utf8)
         item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        item[kSecAttrLabel as String] = "PancakeNotch: Devin cloud"
+        item[kSecAttrLabel as String] = label
         return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
     }
 
     func delete() {
-        SecItemDelete(query as CFDictionary)
+        _ = remove()
+    }
+
+    func remove() -> Bool {
+        let status = SecItemDelete(query as CFDictionary)
+        return status == errSecSuccess || status == errSecItemNotFound
     }
 }
