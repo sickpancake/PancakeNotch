@@ -3,32 +3,41 @@
 <h2 id="agents-devin-cloud">Devin cloud sessions</h2>
 <p>Devin sessions that run on Devin's servers (started from the web, Slack or anywhere else). PancakeNotch asks Devin about them with a key you give it:</p>
 <ol class="how">
-  <li><span>In Devin, open <strong>Settings › Devin API › Personal access tokens</strong> and make a token. It starts with <span class="path">cog_</span>.</span></li>
+  <li><span>In Devin, open <strong>Settings › Devin API › PATs</strong> (<a class="text-link" href="https://app.devin.ai/settings/devin-api?tab=pats">app.devin.ai/settings/devin-api</a>) and click <strong>Create token</strong>. It starts with <span class="path">cog_</span>.</span></li>
   <li><span>In PancakeNotch, open <strong>Modules › Agents settings</strong>, click <strong>Connect…</strong> next to <strong>Devin cloud</strong>, paste the token and click <strong>Connect</strong>.</span></li>
 </ol>
 <ul>
-  <li><strong>What you see:</strong> your cloud sessions show up with <strong>Devin cloud</strong> under their name: working, needs you, done or stopped. A click opens the session in your browser, or its pull request once it's done.</li>
+  <li><strong>What you see:</strong> your cloud sessions show up with <strong>Devin cloud</strong> under their name. A session shows <strong>Needs you</strong> if Devin is waiting for a reply or approval, and <strong>Done</strong> once Devin reports that the task is complete. A click opens the session in your browser, or its pull request once it's done.</li>
   <li><strong>AI Usage</strong> gets a <strong>Devin</strong> account with the ACUs your sessions used (see <a class="text-link" href="#ai-usage-devin">AI Usage</a>).</li>
   <li><strong>Your token</strong> is kept in your Mac's Keychain and only ever sent to Devin. <strong>Disconnect</strong> removes it.</li>
+  <li><strong>When a token expires:</strong> Cloud accounts shows an error and asks you to connect with a new token.</li>
   <li><strong>When it asks:</strong> when you connect, when you open Agents or AI Usage, when you come back to your Mac, and once a minute only while a session is running. With nothing running, it doesn't ask.</li>
   <li><strong>No Allow and Deny</strong> for cloud sessions: answer them in Devin.</li>
 </ul>
 
-<h2 id="agents-quick-replies">Continue and Stop for Devin cloud</h2>
-<p>When a Devin cloud session is waiting for your next message, its row gets two buttons:</p>
+<h2 id="agents-quick-replies">Stop and Archive for Devin cloud</h2>
+<p>While a Devin cloud session runs, its row has a <strong>Stop</strong> button. It puts the session to sleep for now; you can wake it later in Devin. Once the session is done or stopped, the button is <strong>Archive</strong>: it archives the session in Devin and takes it off the list. You can unarchive it in Devin.</p>
+<p>Devin also archives any child sessions and puts running ones to sleep. If Devin refuses an action, the session's row and Cloud accounts show the error. To archive a session from the notch, your token needs Devin's permission to manage organization sessions.</p>
+
+<h2 id="agents-cloud-keys">Grok Build cloud agents and GitHub Copilot with a key</h2>
+<p>Grok Build's cloud agents (Cursor's cloud agents, before the rename) and Copilot's tasks on GitHub run on those services too. Under <strong>Modules › Agents settings › Cloud accounts</strong>, click <strong>Connect…</strong> next to one, paste a key and click <strong>Connect</strong>:</p>
 <ul>
-  <li><strong>Continue</strong> sends "Continue" as your reply.</li>
-  <li><strong>Stop</strong> puts the session to sleep for now; you can wake it later in Devin.</li>
+  <li><strong>Grok Build</strong>: an API key from <a class="text-link" href="https://grok.com/dashboard/api-keys">grok.com/dashboard/api-keys</a> (Grok Dashboard › API Keys). The key still starts with <span class="path">crsr_</span>, and PancakeNotch sends it only to Grok Build's API, which is still at <span class="path">api.cursor.com</span>.</li>
+  <li><strong>GitHub Copilot</strong>: a fine-grained personal access token from <a class="text-link" href="https://github.com/settings/personal-access-tokens/new">github.com/settings/personal-access-tokens/new</a>. Under <strong>Repository access</strong> pick <strong>All repositories</strong> or the ones Copilot works in; then under <strong>Permissions › Repository permissions</strong> (not Account permissions) click <strong>Add permissions</strong>, tick <strong>Agent tasks</strong> and leave it <strong>Read-only</strong>. Nothing else needs ticking. Or click <strong>Use gh</strong> instead to use the GitHub CLI's sign-in (below).</li>
+  <li><strong>Your key</strong> is kept in your Mac's Keychain and only ever sent to the service it's for. <strong>Disconnect</strong> removes it.</li>
+  <li><strong>When a key expires:</strong> Agents and Cloud accounts tell you when the service turns it down. Make a new key, then <strong>Disconnect</strong> and connect with it.</li>
 </ul>
 
-<h2 id="agents-cloud">Codex cloud and GitHub's coding agent</h2>
+<h2 id="agents-cloud">Codex cloud and GitHub Copilot through their command-line tools</h2>
+<div class="note"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><p><strong>Codex cloud may not work with your Codex.</strong> PancakeNotch reads your cloud tasks with Codex's own <span class="path">codex cloud list</span> command, which OpenAI marks as experimental. On a Codex version that no longer has it, the <strong>Codex cloud</strong> row in Cloud accounts shows an error and your Codex cloud tasks can't be followed. Codex threads running on your Mac are not affected.</p></div>
 <p>Tasks you give Codex in the cloud (on the web, in the Codex app or with <span class="path">codex cloud</span>) and tasks you give Copilot on GitHub: working, needs you, done or stopped, with the pull request once there is one.</p>
 <ol class="how">
   <li><span>Open <strong>Modules › Agents settings</strong>.</span></li>
-  <li><span>Click <strong>Turn On</strong> next to <strong>Codex cloud</strong> or <strong>GitHub coding agent</strong>.</span></li>
+  <li><span>Click <strong>Turn On</strong> next to <strong>Codex cloud</strong>, or <strong>Use gh</strong> next to <strong>GitHub Copilot</strong>.</span></li>
 </ol>
 <ul>
-  <li><strong>Uses your own CLIs:</strong> PancakeNotch uses the Codex CLI and the GitHub CLI (<span class="path">gh</span>) already on your Mac, with their own sign-ins. Install them and sign in first.</li>
+  <li><strong>Uses your own CLIs:</strong> PancakeNotch uses the Codex CLI and the GitHub CLI (<span class="path">gh</span>) already on your Mac, with their own sign-ins. Install them and sign in first (for <span class="path">gh</span>, with <span class="path">gh auth login</span> in the browser: Copilot's tasks can't be listed with a token sign-in).</li>
+  <li><strong>Finding gh:</strong> PancakeNotch checks common folders, including Homebrew, MacPorts, Nix and <span class="path">~/.local/bin</span>. If your installation is somewhere else, connect with a fine-grained token or install <span class="path">gh</span> in a standard location.</li>
   <li><strong>When it asks:</strong> only while a task runs, and when you come back to your Mac.</li>
-  <li><strong>Checks:</strong> with <strong>GitHub coding agent</strong> on, a finished cloud agent's pull request also shows whether its checks are running, passed or failed.</li>
+  <li><strong>Checks:</strong> with <strong>GitHub Copilot</strong> on through <span class="path">gh</span>, a finished cloud agent's pull request also shows whether its checks are running, passed or failed.</li>
 </ul>

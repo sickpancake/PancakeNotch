@@ -50,8 +50,14 @@ struct ModulesView: View {
                     showsSettings: settingsBinding("shelf")
                 ) { openLesson(.shelf) }
                     .id(Self.cardAnchor("shelf"))
-                AgentsModuleCard(context: context, showsSettings: settingsBinding("agents")) { openLesson(.agents) }
-                    .id(Self.cardAnchor("agents"))
+                AgentsModuleCard(context: context, showsSettings: settingsBinding("agents")) { service in
+                    Task { @MainActor in
+                        withAnimation(reduceMotion ? nil : animation) { proxy.scrollTo(Self.cloudKeyAnchor(service), anchor: .center) }
+                    }
+                } learn: {
+                    openLesson(.agents)
+                }
+                .id(Self.cardAnchor("agents"))
                 AIUsageModuleCard(context: context, showsSettings: settingsBinding("aiUsage")) { openLesson(.aiUsage) }
                     .id(Self.cardAnchor("aiUsage"))
                 TimerModuleCard(context: context, showsSettings: settingsBinding("timer")) { openLesson(.timer) }
@@ -73,6 +79,7 @@ struct ModulesView: View {
     static func settingsAnchor(_ moduleID: String) -> String { "settings-\(moduleID)" }
     /// The scroll target for a module's card.
     static func cardAnchor(_ moduleID: String) -> String { "card-\(moduleID)" }
+    static func cloudKeyAnchor(_ service: CloudService) -> String { "cloud-key-\(service.rawValue)" }
 
     /// The notch asked for a module's card (its Settings… or Turn On… item): its settings when it's on, the
     /// card with its switch when it's off.

@@ -27,10 +27,13 @@ struct AgentsView: View {
                     .padding(.horizontal, AgentsLayout.sidePadding)
                     .padding(.bottom, AgentsLayout.bottomPadding)
             } else if threads.isEmpty {
-                PanelNote(symbol: "sparkles", title: "No agents running",
-                          detail: "Start Claude Code or Codex and they'll show up here. Cursor and Devin too, after Connect.")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .padding(.bottom, AgentsLayout.bottomPadding)
+                VStack(spacing: 10) {
+                    PanelNote(symbol: "sparkles", title: "No agents running",
+                              detail: "Start Claude Code or Codex and they'll show up here. Sign in to Devin, Grok Build and GitHub Copilot to follow their cloud agents.")
+                    if let open = module.openAccounts { CloudAccountsButton(title: "Cloud accounts", action: open) }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.bottom, AgentsLayout.bottomPadding)
             } else {
                 AgentsList(module: module, threads: threads)
             }
@@ -76,20 +79,50 @@ struct AgentsView: View {
         }
     }
 
-    @ViewBuilder
+    /// The buttons win when everything doesn't fit.
     private func bandTrailing(_ summary: String?, hasFinished: Bool) -> some View {
-        if hasFinished {
-            // The button wins when both don't fit.
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) {
-                    if let summary { AgentsSummary(text: summary) }
-                    ClearFinishedButton(center: module.center)
-                }
-                ClearFinishedButton(center: module.center)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                if let summary { AgentsSummary(text: summary) }
+                bandButtons(hasFinished: hasFinished)
             }
-        } else if let summary {
-            AgentsSummary(text: summary)
+            bandButtons(hasFinished: hasFinished)
         }
+    }
+
+    @ViewBuilder
+    private func bandButtons(hasFinished: Bool) -> some View {
+        HStack(spacing: 6) {
+            if hasFinished { ClearFinishedButton(center: module.center) }
+            // The empty list has its own, bigger one.
+            if let open = module.openAccounts, !module.center.threads.isEmpty { CloudAccountsButton(title: "Accounts", action: open) }
+        }
+    }
+}
+
+/// Opens Agents' settings, where you sign in to Devin, Grok Build and GitHub Copilot.
+private struct CloudAccountsButton: View {
+    let title: LocalizedStringKey
+    let action: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Label(title, systemImage: "cloud")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.white.opacity(isHovered ? 0.95 : 0.7))
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 8)
+                .frame(height: 20)
+                .background(.white.opacity(isHovered ? 0.12 : 0.06), in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .help(Text("Sign in to Devin, Grok Build and GitHub Copilot to follow their cloud agents"))
+        .accessibilityLabel(Text("Cloud accounts"))
+        .accessibilityHint(Text("Opens Agents' settings, where you sign in to Devin, Grok Build and GitHub Copilot."))
     }
 }
 
@@ -211,6 +244,15 @@ private struct AgentRow: View {
         let lines = AgentsText.rowLines(thread.approval?.review)
         VStack(alignment: .leading, spacing: 0) {
             summary
+            if let notice = thread.quickReplyNotice {
+                Text(notice)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.white.opacity(0.8))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 9)
+                    .accessibilityHidden(true)
+            }
             // A command or a file to read, whole, under the title: Allow approves exactly this.
             if !lines.isEmpty {
                 RequestLines(lines: lines)
@@ -561,7 +603,7 @@ struct AnswerButtons: View {
 }
 
 /// A capsule button: outlined, or white with black text for the main answer.
-/// Stop / Continue on a cloud session waiting for its next message: sent straight to the service.
+/// Stop on a running cloud session, Archive on a finished one: sent straight to the service.
 struct QuickReplyButtons: View {
     let module: AgentsModule
     let thread: AgentThread
@@ -574,10 +616,10 @@ struct QuickReplyButtons: View {
                     module.center.quickReply(.stop, to: thread)
                 }
             }
-            if thread.quickReplies.contains(.proceed) {
-                AnswerButton(title: AgentQuickReply.proceed.title, label: String(localized: "Tell \(thread.tool.name) to continue"),
-                             help: String(localized: "Send “Continue” as your reply"), prominent: true) {
-                    module.center.quickReply(.proceed, to: thread)
+            if thread.quickReplies.contains(.archive) {
+                AnswerButton(title: AgentQuickReply.archive.title, label: String(localized: "Archive this \(thread.tool.name) session"),
+                             help: String(localized: "Archive this session and its child sessions in \(thread.tool.name).")) {
+                    module.center.quickReply(.archive, to: thread)
                 }
             }
         }

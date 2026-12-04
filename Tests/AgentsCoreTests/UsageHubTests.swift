@@ -160,7 +160,7 @@ struct UsageHubTests {
         #expect(center.connect(kind: .cliProxyAPI, address: "http://localhost:8317/management.html", name: "Duplicate",
                                token: "fixture-key") != nil)
         let hub = try #require(center.connections.first)
-        #expect(tokens.read() == "fixture-key")
+        #expect(try tokens.read() == "fixture-key")
         #expect(UsageHubs(defaults: defaults).connections == [hub])
         let metadata = try #require(defaults.data(forKey: "agents.usageHubs"))
         #expect(!String(decoding: metadata, as: UTF8.self).contains("fixture-key"))
@@ -170,13 +170,21 @@ struct UsageHubTests {
         #expect(center.readings[hub.id]?.accounts.map(\.id) == ["fixture"])
         #expect(await feed.calls == 1)
 
+        tokens.isReadable = false
+        center.refresh(hub)
+        #expect(center.readings[hub.id]?.problem == UsageHubError.keychain.message)
+        #expect(center.readings[hub.id]?.accounts.map(\.id) == ["fixture"])
+        #expect(await feed.calls == 1)
+
+        tokens.isReadable = true
         center.refresh(hub)
         try await waitUntil { center.readings[hub.id]?.problem != nil }
+        #expect(await feed.calls == 2)
         #expect(center.readings[hub.id]?.accounts.map(\.id) == ["fixture"])
         #expect(center.readings[hub.id]?.isRefreshing == false)
 
         #expect(center.disconnect(hub) == nil)
-        #expect(tokens.read() == nil)
+        #expect(try tokens.read() == nil)
         #expect(center.readings[hub.id] == nil)
         #expect(UsageHubs(defaults: defaults).connections.isEmpty)
     }
@@ -206,14 +214,19 @@ private actor HubFeed {
 private final class TestHubToken: UsageHubTokenStore {
     private var token: String?
 
-    func read() -> String? { token }
+    var isReadable = true
+
+    func read() throws -> String? {
+        guard isReadable else { throw UsageHubError.keychain }
+        return token
+    }
 
     func save(_ token: String) -> Bool {
         self.token = token
         return true
     }
 
-    func remove() -> Bool {
+    func delete() -> Bool {
         token = nil
         return true
     }

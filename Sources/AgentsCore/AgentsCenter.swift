@@ -250,7 +250,7 @@ public final class AgentsCenter {
         live?.answer(threadID: id, requestID: approval.requestID, allow: allow)
     }
 
-    /// Sends a cloud session one of its quick replies ("Continue", "Stop"). Nothing happens once it no
+    /// Sends a cloud session one of its quick replies ("Stop"). Nothing happens once it no
     /// longer offers that reply.
     public func quickReply(_ reply: AgentQuickReply, to shown: AgentThread) {
         let id = shown.id
@@ -321,7 +321,7 @@ public final class AgentsCenter {
         var link: URL??
         /// A finished cloud agent's pull request, whose checks show on its row. `.some(nil)` takes it away.
         var pullRequest: URL??
-        /// What can be answered from its row (a cloud session's Continue / Stop). Nil keeps them.
+        /// What can be answered from its row (a cloud session's Stop). Nil keeps them.
         var quickReplies: [AgentQuickReply]?
         /// Only adds the thread if it's new (a session seen idle at launch): no alerts.
         var quietly = false
@@ -532,6 +532,13 @@ public final class AgentsCenter {
     func setChecks(_ checks: PullRequestChecks?, for id: String) {
         guard storage[id] != nil, storage[id]?.checks != checks else { return }
         storage[id]?.checks = checks
+    }
+
+    func setQuickReplyFeedback(_ notice: String?, replies: [AgentQuickReply], for id: String) {
+        guard var thread = storage[id] else { return }
+        thread.quickReplyNotice = notice
+        thread.quickReplies = replies
+        storage[id] = thread
     }
 
     func clearChecks() {

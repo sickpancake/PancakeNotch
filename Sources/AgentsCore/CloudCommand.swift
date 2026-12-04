@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// Runs a coding service's own command-line tool for a moment (issue #55): `codex cloud list` for Codex
 /// cloud, `gh agent-task list` and `gh pr checks` for GitHub. Each tool uses its own sign-in, so
@@ -11,6 +12,8 @@ enum CloudCommand {
     struct Output: Equatable, Sendable {
         var status: Int32
         var data: Data
+        /// The start of what it printed as errors: tells a tool that's too old from one that's signed out.
+        var message = ""
     }
 
     enum Program: String, Sendable {
@@ -31,17 +34,32 @@ enum CloudCommand {
     private static func run(_ program: Program, _ arguments: [String]) -> Output? {
         let home = FileManager.default.homeDirectoryForCurrentUser
         guard let binary = binary(program, home: home) else { return nil }
+        // A clean environment: only what the tool needs to find its sign-in, and its own folder
+        // first so a tool that was found off the usual paths finds what it was installed with.
+        let path = "\(binary.deletingLastPathComponent().path):/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+        return launch(binary, arguments, environment: ["HOME": home.path, "PATH": path, "GH_PROMPT_DISABLED": "1", "NO_COLOR": "1", "GH_NO_UPDATE_NOTIFIER": "1"])
+    }
+
+    /// Runs `binary` to its end or `timeout`; nil when it couldn't start.
+    static func launch(_ binary: URL, _ arguments: [String], environment: [String: String], timeout: TimeInterval = timeout) -> Output? {
         let process = Process()
         process.executableURL = binary
         process.arguments = arguments
-        // A clean environment: only what the tool needs to find its sign-in.
-        process.environment = ["HOME": home.path, "PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
-                               "GH_PROMPT_DISABLED": "1", "NO_COLOR": "1", "GH_NO_UPDATE_NOTIFIER": "1"]
-        let output = Pipe()
+        process.environment = environment
+        let output = Pipe(), errors = Pipe()
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = output
-        process.standardError = FileHandle.nullDevice
-        do { try process.run() } catch { return nil }
+        process.standardError = errors
+        // What it says went wrong, read as it comes so a chatty tool never blocks; a little is enough.
+        let said = OSAllocatedUnfairLock(initialState: Data())
+        errors.fileHandleForReading.readabilityHandler = { handle in
+            let chunk = handle.availableData
+            if chunk.isEmpty { handle.readabilityHandler = nil } else { said.withLock { if $0.count < 4096 { $0.append(chunk.prefix(4096)) } } }
+        }
+        do { try process.run() } catch {
+            errors.fileHandleForReading.readabilityHandler = nil
+            return nil
+        }
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + timeout) { [weak process] in
             if process?.isRunning == true { process?.terminate() }
         }
@@ -54,17 +72,31 @@ enum CloudCommand {
             if data.count > 4 * 1024 * 1024 { process.terminate(); break }
         }
         process.waitUntilExit()
-        return Output(status: process.terminationStatus, data: data)
+        errors.fileHandleForReading.readabilityHandler = nil
+        return Output(status: process.terminationStatus, data: data, message: String(decoding: said.withLock { $0 }, as: UTF8.self))
     }
 
-    /// The tool's program: Homebrew's, then a manual install; Codex also from inside its app.
+    /// Find the tool directly in supported install locations.
     static func binary(_ program: Program, home: URL) -> URL? {
         switch program {
         case .codex:
             return CodexLimitsRequest.binary(home: home)
         case .gh:
-            let candidates = ["/opt/homebrew/bin/gh", "/usr/local/bin/gh", home.appending(path: ".local/bin/gh").path]
-            return candidates.first { FileManager.default.isExecutableFile(atPath: $0) }.map { URL(fileURLWithPath: $0) }
+            return ghBinary(in: ghFolders(home: home))
+        }
+    }
+
+    static func ghFolders(home: URL) -> [String] {
+        ["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin", "/run/current-system/sw/bin", "/nix/var/nix/profiles/default/bin", "/usr/bin"]
+            + [".local/bin", "bin", ".nix-profile/bin", ".local/share/mise/shims", ".asdf/shims", ".local/share/aquaproj-aqua/bin", "go/bin"]
+                .map { home.appending(path: $0).path }
+    }
+
+    static func ghBinary(in folders: [String]) -> URL? {
+        folders.lazy.map { URL(fileURLWithPath: $0).appending(path: "gh") }.first { candidate in
+            let target = candidate.resolvingSymlinksInPath()
+            return (try? target.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
+                && FileManager.default.isExecutableFile(atPath: target.path)
         }
     }
 }

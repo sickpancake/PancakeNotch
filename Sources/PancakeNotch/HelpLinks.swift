@@ -15,6 +15,9 @@ enum HelpTopic: String, CaseIterable {
     case shelf
     case agents
     case agentsConnect = "agents-connect"
+    case agentsDevinCloud = "agents-devin-cloud"
+    case agentsCloudKeys = "agents-cloud-keys"
+    case agentsCloud = "agents-cloud"
     case aiUsage = "ai-usage"
     case aiUsageHubs = "ai-usage-hubs"
     case timer

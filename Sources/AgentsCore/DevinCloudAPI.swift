@@ -25,17 +25,35 @@ struct DevinCloudAPI: Sendable {
     var send: Send = Self.ephemeralSend
 
     /// No cookies, no cache, no saved credentials: an ephemeral session made once.
-    private static let session: URLSession = {
+    static var configuration: URLSessionConfiguration {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 20
         configuration.timeoutIntervalForResource = 40
         configuration.httpCookieStorage = nil
         configuration.urlCache = nil
         configuration.waitsForConnectivity = false
-        return URLSession(configuration: configuration)
-    }()
+        return configuration
+    }
 
-    static let ephemeralSend: Send = { request in try await session.data(for: request) }
+    private static let session = URLSession(configuration: configuration)
+
+    /// A redirect is never followed, so the key can't travel to another host.
+    private final class NoRedirects: NSObject, URLSessionTaskDelegate {
+        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                        newRequest request: URLRequest) async -> URLRequest? { nil }
+    }
+
+    static let ephemeralSend: Send = { request in try await send(request, on: session) }
+
+    /// Sends on `session` the way every request to a cloud service goes: without following redirects.
+    static func send(_ request: URLRequest, on session: URLSession) async throws -> (Data, URLResponse) {
+        try await session.data(for: request, delegate: NoRedirects())
+    }
+
+    /// A key that can go in a header as it is: printable ASCII without spaces, of a sane length.
+    static func isPlausibleKey(_ key: String) -> Bool {
+        (9...512).contains(key.utf8.count) && key.utf8.allSatisfy { $0 > 0x20 && $0 < 0x7F }
+    }
 
     func identity() async throws(Failure) -> DevinCloudIdentity {
         try await get(Self.base.appending(path: "self"), as: DevinCloudIdentity.self)
@@ -67,13 +85,12 @@ struct DevinCloudAPI: Sendable {
         return (items, false)
     }
 
-    /// Sends `text` to the session as the user's next message (a quick reply).
-    func message(org: String, session: String, text: String) async throws(Failure) {
-        let body = (try? JSONSerialization.data(withJSONObject: ["message": text])) ?? Data()
-        try await post(sessionURL(org: org, session: session).appending(path: "messages"), body: body)
+    /// Asks a running session to go to sleep (Stop); a message in Devin wakes it.
+    func sleep(org: String, session: String) async throws(Failure) {
+        try await post(sessionURL(org: org, session: session).appending(path: "sleep"), body: Data("{}".utf8))
     }
 
-    /// Archives the session (Stop), which puts it to sleep; a message from Devin still wakes it.
+    /// Archives the session (Archive), which takes it off Devin's list; it can be unarchived in Devin.
     func archive(org: String, session: String) async throws(Failure) {
         try await post(sessionURL(org: org, session: session).appending(path: "archive"), body: Data("{}".utf8))
     }
@@ -101,6 +118,7 @@ struct DevinCloudAPI: Sendable {
     }
 
     private func get<T: Decodable>(_ url: URL, as type: T.Type) async throws(Failure) -> T {
+        guard !Task.isCancelled else { throw .unavailable }
         var request = URLRequest(url: url)
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -119,50 +137,62 @@ struct DevinCloudAPI: Sendable {
     }
 }
 
-/// Where the Devin key is kept: the macOS Keychain, readable only by PancakeNotch on this Mac.
+/// Where a cloud account's key is kept: the Mac's login Keychain, in an item of PancakeNotch's own.
+/// Another app that asks for it makes macOS ask the user first.
 protocol DevinTokenStore: Sendable {
-    func read() -> String?
+    /// Nil when no key is kept; throws when the Keychain couldn't be read, which isn't the same.
+    func read() throws -> String?
     func save(_ token: String) -> Bool
-    func delete()
+    /// False when a key may still be there.
+    func delete() -> Bool
 }
 
-struct KeychainToken: DevinTokenStore, UsageHubTokenStore {
-    let service: String
-    let account: String
-    let label: String
+struct DevinKeychain: DevinTokenStore, UsageHubTokenStore {
+    struct Unreadable: Error { var status: OSStatus }
 
-    static let devin = KeychainToken(service: "io.github.sickpancake.PancakeNotch.devin-cloud",
-                                    account: "personal-access-token", label: "PancakeNotch: Devin cloud")
+    /// Each cloud account has its own Keychain item.
+    var service = "io.github.sickpancake.PancakeNotch.devin-cloud"
+    var label = "PancakeNotch: Devin cloud"
+    var account = "personal-access-token"
 
+    // The login (file-based) Keychain: the data protection one needs an entitlement that unsigned
+    // and ad-hoc signed builds don't have. Its items never sync to iCloud.
     private var query: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,
          kSecAttrService as String: service,
          kSecAttrAccount as String: account]
     }
 
-    func read() -> String? {
+    func read() throws -> String? {
         var search = query
         search[kSecReturnData as String] = true
         search[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: CFTypeRef?
-        guard SecItemCopyMatching(search as CFDictionary, &result) == errSecSuccess, let data = result as? Data else { return nil }
+        let status = SecItemCopyMatching(search as CFDictionary, &result)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess, let data = result as? Data else { throw Unreadable(status: status) }
         return String(data: data, encoding: .utf8)
     }
 
+    /// Always a new item, never a change in place: an item some other program made beforehand
+    /// would keep that program's access list, and so let it read the key without macOS asking.
+    /// An item that can't be removed fails the save. A save that fails puts the old key back.
     func save(_ token: String) -> Bool {
-        guard remove() else { return false }
+        let old = try? read()
+        guard delete() else { return false }
+        if add(token) { return true }
+        if let old { _ = add(old) }
+        return false
+    }
+
+    private func add(_ token: String) -> Bool {
         var item = query
         item[kSecValueData as String] = Data(token.utf8)
-        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         item[kSecAttrLabel as String] = label
         return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
     }
 
-    func delete() {
-        _ = remove()
-    }
-
-    func remove() -> Bool {
+    func delete() -> Bool {
         let status = SecItemDelete(query as CFDictionary)
         return status == errSecSuccess || status == errSecItemNotFound
     }

@@ -79,7 +79,7 @@ struct DevinCloudSession: Decodable, Equatable, Sendable {
         case "running":
             switch statusDetail {
             case "waiting_for_user":
-                return (.needsYou(.input), String(localized: "Waiting for your reply", comment: "Devin cloud session: it asked something"))
+                return (.needsYou(.input), String(localized: "Waiting for your reply", comment: "Devin cloud session: it needs user input"))
             case "waiting_for_approval":
                 return (.needsYou(.permission), String(localized: "Waiting for your approval", comment: "Devin cloud session: it waits for an approval"))
             case "finished":
@@ -126,15 +126,12 @@ struct DevinCloudSession: Decodable, Equatable, Sendable {
 
     /// The page a click opens: the pull request once it's finished with one, else the session.
     var link: URL? {
-        if agentStatus?.status.isFinished == true, let pr = pullRequests?.first?.prUrl, let url = Self.web(pr) { return url }
-        return url.flatMap(Self.web)
+        if agentStatus?.status.isFinished == true, let pullRequest { return pullRequest }
+        return url.flatMap { CloudLinks.web($0, on: CloudLinks.devin) }
     }
 
-    /// Only web pages are opened, never another kind of link.
-    private static func web(_ text: String) -> URL? {
-        guard let url = URL(string: text), url.scheme == "https", url.host() != nil else { return nil }
-        return url
-    }
+    /// Its first pull request, when that's on a site known to host them.
+    var pullRequest: URL? { pullRequests?.first?.prUrl.flatMap { CloudLinks.web($0, on: CloudLinks.repositories) } }
 }
 
 /// One page of sessions.

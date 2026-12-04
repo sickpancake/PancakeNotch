@@ -70,7 +70,7 @@ enum UsageHubError: Error, Equatable {
         case .invalidURL: String(localized: "Enter an HTTPS address or a local HTTP address without a query, sign-in or fragment.")
         case .invalidToken: String(localized: "Enter a valid bearer token. CLIProxyAPI requires its management key.")
         case .duplicate: String(localized: "This usage source is already connected.")
-        case .keychain: String(localized: "PancakeNotch couldn't update the Keychain.")
+        case .keychain: String(localized: "PancakeNotch couldn't access the Keychain.")
         case .missingToken: String(localized: "The token is missing from the Keychain. Disconnect and connect again.")
         case .rejected: String(localized: "The hub refused access. Check its settings, or disconnect and connect again with the correct token.")
         case .invalidResponse: String(localized: "The hub returned an unreadable usage response.")
@@ -105,8 +105,8 @@ public final class UsageHubs {
              try await UsageHubAPI().accounts(hub: hub, token: token)
          },
          tokenStore: @escaping @MainActor (UUID) -> any UsageHubTokenStore = { id in
-             KeychainToken(service: "io.github.sickpancake.PancakeNotch.usage-hub",
-                           account: id.uuidString, label: "PancakeNotch: AI Usage hub")
+             DevinKeychain(service: "io.github.sickpancake.PancakeNotch.usage-hub",
+                           label: "PancakeNotch: AI Usage hub", account: id.uuidString)
          }) {
         self.defaults = defaults
         self.read = read
@@ -139,7 +139,7 @@ public final class UsageHubs {
 
     public func disconnect(_ hub: UsageHub) -> String? {
         guard connections.contains(hub) else { return nil }
-        if hub.hasToken, !tokenStore(hub.id).remove() { return UsageHubError.keychain.message }
+        if hub.hasToken, !tokenStore(hub.id).delete() { return UsageHubError.keychain.message }
         tasks.removeValue(forKey: hub.id)?.cancel()
         readings.removeValue(forKey: hub.id)
         connections.removeAll { $0.id == hub.id }
@@ -152,7 +152,13 @@ public final class UsageHubs {
 
     public func refresh(_ hub: UsageHub) {
         guard connections.contains(hub), tasks[hub.id] == nil else { return }
-        let token = hub.hasToken ? tokenStore(hub.id).read() : nil
+        let token: String?
+        do {
+            token = hub.hasToken ? try tokenStore(hub.id).read() : nil
+        } catch {
+            readings[hub.id, default: Reading()].problem = UsageHubError.keychain.message
+            return
+        }
         guard !hub.hasToken || token != nil else {
             readings[hub.id, default: Reading()].problem = UsageHubError.missingToken.message
             return
@@ -181,7 +187,7 @@ public final class UsageHubs {
 }
 
 protocol UsageHubTokenStore {
-    func read() -> String?
+    func read() throws -> String?
     func save(_ token: String) -> Bool
-    func remove() -> Bool
+    func delete() -> Bool
 }

@@ -8,7 +8,7 @@
     "Sources/ModuleNowPlaying/NowPlayingModule.swift": "2adb69da2d431d28649b202efa791f5f7d5a956a51e16e95274012d0f744d9bb",
     "Sources/ModuleTimer/TimerModule.swift": "c1dcee9e27fea1493fede55999fb27e7a4ef2ee9c77d3230f0994ac7ca3e22ce",
     "Sources/ModuleKeepAwake/KeepAwakeModule.swift": "dd86ffe72b23807ecfcbeba966fa1265f1fc302cfa0e03ca17f0c08ceb2b0cc8",
-    "Sources/ModuleAgents/AgentsModule.swift": "3c5204a6c7a516d6192a2a273969451d7b71141870db739649af34dbd198ae10",
+    "Sources/ModuleAgents/AgentsModule.swift": "8ccb6c3de54ae259e4f121bb3cd14f952661b0a9d03fd13afd4dc2a0649ce243",
     "Sources/ModuleAgents/AIUsageModule.swift": "fa403000aeca977a3e772cd1f07c2727333188b058cbf0a463b2bc91ed4e7f64",
     "Sources/ModuleShelf/ShelfModule.swift": "d722a44974bd303e9fba88485dae1b5289e813c01207bdf902d24a2ac9c48f1b",
     "Sources/ModuleShelf/ShelfPreviewModule.swift": "abc4b7fdfabc307b0fb966107b13bcea0ce565624b52faaacfb065a679048285"
