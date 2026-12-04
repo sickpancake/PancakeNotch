@@ -27,6 +27,8 @@ public enum ShelfClipboardReader {
         "com.agilebits.onepassword",
         "de.petermaurer.TransientPasteboardType",
     ]
+    /// How API keys start (Devin, Cursor, GitHub): a copy that is one of these alone is on its way to a key field, not the history.
+    static let keyPrefixes = ["cog_", "apk_", "key_", "crsr_", "ghp_", "github_pat_", "gho_", "ghu_", "ghs_", "ghr_"]
     public static let maxTextLength = 100_000
     /// Images are kept as PNG, scaled down to this many points on the longest side first.
     public static let maxImageSide: CGFloat = 2048
@@ -50,6 +52,7 @@ public enum ShelfClipboardReader {
         let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return .skipped }
         guard trimmed.count <= maxTextLength else { return .tooLarge }
+        if trimmed.count >= 20, !trimmed.contains(where: \.isWhitespace), keyPrefixes.contains(where: trimmed.hasPrefix) { return .skipped }
         if !trimmed.contains(where: \.isWhitespace), let url = URL(string: trimmed),
            let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme), url.host != nil {
             return .input(.link(url))

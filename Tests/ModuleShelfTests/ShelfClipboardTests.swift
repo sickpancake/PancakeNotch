@@ -63,6 +63,14 @@ import Testing
         #expect(ShelfClipboardReader.classify(String(repeating: "a", count: ShelfClipboardReader.maxTextLength + 1)) == .tooLarge)
     }
 
+    @Test func aCopiedAPIKeyIsNotKept() {
+        #expect(ShelfClipboardReader.classify("github_pat_" + String(repeating: "a", count: 40)) == .skipped)
+        #expect(ShelfClipboardReader.classify(" crsr_" + String(repeating: "b", count: 40) + "\n") == .skipped)
+        // Ordinary text that merely starts the same way stays.
+        #expect(ShelfClipboardReader.classify("key_value") == .input(.text("key_value")))
+        #expect(ShelfClipboardReader.classify("ghp_ is how GitHub tokens start") == .input(.text("ghp_ is how GitHub tokens start")))
+    }
+
     @Test func dedupesByMovingToFront() {
         let clipboard = ShelfClipboard(directory: folder, pasteboard: pasteboard())
         clipboard.record(.text("a"))
