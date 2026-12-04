@@ -47,3 +47,22 @@
   <li><strong>Codex tokens look low</strong>Older Codex sessions that Codex has compressed (shrunk to save space) aren't counted.</li>
 </ul>
 <div class="note"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><p>Token history and Claude limits come from files the tools keep on your Mac. For fresh Codex limits, PancakeNotch asks your installed Codex, which checks with OpenAI using its own sign-in. PancakeNotch never reads sign-in tokens or the Keychain. It saves token counts and model names for 90 days, never conversation text.</p></div>
+
+<h2 id="ai-usage-hubs">Usage hubs</h2>
+<p>Open <strong>Modules → AI Usage → Settings → Add Usage Hub</strong>. For CLIProxyAPI, enter the hub's base URL (for example, <code>http://localhost:8317</code>) and its management key. For an HTTP quota source, use the full URL of its quota endpoint and a bearer token if required. Remote addresses use HTTPS. Plain HTTP is available on this Mac's loopback addresses.</p>
+<p>Open the notch's <strong>AI Usage → Hubs</strong> to see the accounts, usage windows and reset times reported by each source. Use the refresh button for a fresh reading. CLIProxyAPI reports Codex, Claude and Grok quotas when the provider supplies them. Other linked OAuth accounts remain visible, along with request counts when the hub supplies them. Hub readings are separate from the token history and alerts for accounts on this Mac.</p>
+<p>An HTTP quota endpoint responds to GET with JSON in the <a class="text-link" href="https://github.com/pingdotgg/t3code/blob/main/docs/user/usage.md#connect-an-http-quota-source">T3 Code version 1 format</a>. Give each account and each of its windows a stable ID. Here is a source with one account and one window:</p>
+<pre><code>{
+  "version": 1,
+  "accounts": [{
+    "id": "travel",
+    "label": "Travel account",
+    "windows": [{
+      "id": "monthly",
+      "kind": "monthly",
+      "label": "Monthly quota",
+      "usedPercent": 35,
+      "resetsAt": "2027-01-01T00:00:00Z"
+    }]
+  }]
+}</code></pre>

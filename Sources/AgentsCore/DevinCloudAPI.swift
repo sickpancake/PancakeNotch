@@ -147,20 +147,20 @@ protocol DevinTokenStore: Sendable {
     func delete() -> Bool
 }
 
-struct DevinKeychain: DevinTokenStore {
+struct DevinKeychain: DevinTokenStore, UsageHubTokenStore {
     struct Unreadable: Error { var status: OSStatus }
 
     /// Each cloud account has its own Keychain item.
     var service = "io.github.sickpancake.PancakeNotch.devin-cloud"
     var label = "PancakeNotch: Devin cloud"
-    private static let account = "personal-access-token"
+    var account = "personal-access-token"
 
     // The login (file-based) Keychain: the data protection one needs an entitlement that unsigned
     // and ad-hoc signed builds don't have. Its items never sync to iCloud.
     private var query: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,
          kSecAttrService as String: service,
-         kSecAttrAccount as String: Self.account]
+         kSecAttrAccount as String: account]
     }
 
     func read() throws -> String? {

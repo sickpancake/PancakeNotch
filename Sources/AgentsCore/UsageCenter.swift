@@ -11,6 +11,7 @@ import Stats
 public final class UsageCenter {
     public let settings: AgentsSettings
     public let isPractice: Bool
+    public let hubs: UsageHubs?
 
     /// Grouped by tool (Claude Code, then Codex), the standard folder first.
     public private(set) var accounts: [AgentAccount] = []
@@ -130,6 +131,7 @@ public final class UsageCenter {
         self.settings = settings
         self.stats = stats
         isPractice = false
+        hubs = UsageHubs(defaults: settings.defaults)
         if let saved = settings.resetWindows,
            let restored = try? JSONDecoder().decode(SavedResetState.self, from: saved) {
             resetTracker = restored.tracker
@@ -151,6 +153,7 @@ public final class UsageCenter {
         settings = practiceSettings
         stats = nil
         isPractice = true
+        hubs = nil
     }
 
     // MARK: Running
@@ -166,6 +169,7 @@ public final class UsageCenter {
     }
 
     public func stop() {
+        hubs?.stop()
         resetTask?.cancel()
         resetTask = nil
         for (center, token) in clockObservers { center.removeObserver(token) }

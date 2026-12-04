@@ -53,7 +53,10 @@ public final class AIUsageModule: NotchModule {
     public var symbol: String { "gauge.with.dots.needle.50percent" }
 
     public var menuStatus: String? {
-        if center.accounts.isEmpty { return String(localized: "No accounts found", comment: "Module Menu status") }
+        if center.accounts.isEmpty {
+            if center.hubs?.connections.isEmpty == false { return String(localized: "Usage hub accounts") }
+            return String(localized: "No accounts found", comment: "Module Menu status")
+        }
         let account = center.selectedAccount
         return AIUsageText.menuStatus(account: account, limits: account.flatMap { center.limits[$0.id] })
     }

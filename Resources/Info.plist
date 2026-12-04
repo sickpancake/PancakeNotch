@@ -26,6 +26,29 @@
 	<string>15.0</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSExceptionDomains</key>
+		<dict>
+			<key>localhost</key>
+			<dict>
+				<key>NSExceptionAllowsInsecureHTTPLoads</key>
+				<true/>
+			</dict>
+			<key>127.0.0.1</key>
+			<dict>
+				<key>NSExceptionAllowsInsecureHTTPLoads</key>
+				<true/>
+			</dict>
+			<key>::1</key>
+			<dict>
+				<key>NSExceptionAllowsInsecureHTTPLoads</key>
+				<true/>
+			</dict>
+		</dict>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>PancakeNotch reads linked AI accounts and their quotas from a usage hub you connect on your local network.</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Only if macOS stops sharing what's playing: PancakeNotch then asks Music and Spotify directly, to show and control the song in the notch.</string>
 	<key>NSDesktopFolderUsageDescription</key>

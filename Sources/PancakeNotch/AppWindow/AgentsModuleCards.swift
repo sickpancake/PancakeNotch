@@ -47,7 +47,7 @@ struct AIUsageModuleCard: View {
         String(localized: "How much of each plan limit is left, for every Claude Code and Codex account"),
         String(localized: "Tokens and API value for today, 7 days or 30 days"),
         String(localized: "A small gauge beside the notch, and a heads-up when an account is nearly out"),
-        String(localized: "Read from files on your Mac. Only Codex is asked for fresh limits, by Codex itself"),
+        String(localized: "Connect a usage hub to see each linked account’s limits in the notch"),
     ]
 
     var body: some View {
@@ -469,7 +469,7 @@ struct AIUsageSettingsRows: View {
         HairlineRows {
             if usage.accounts.isEmpty {
                 SettingsRowLabel(
-                    title: String(localized: "No accounts found yet"),
+                    title: String(localized: "No accounts found on this Mac"),
                     subtitle: String(localized: "They show up once Claude Code or Codex has been used on this Mac. If yours live somewhere else, add the folder below.")
                 )
                 .settingsRowPadding()
@@ -482,6 +482,10 @@ struct AIUsageSettingsRows: View {
                 subtitle: addProblem ?? String(localized: "For a Claude Code or Codex folder PancakeNotch didn't find, like .claude-work.")
             ) {
                 Button(String(localized: "Add Account Folder…"), action: addFolder)
+            }
+            if let hubs = usage.hubs {
+                UsageHubSettings(hubs: hubs)
+                    .onAppear { hubs.refreshAll() }
             }
             SettingsRow(
                 title: String(localized: "Beside the closed notch"),
@@ -543,7 +547,7 @@ struct AIUsageSettingsRows: View {
                         .labelsHidden()
                 }
             }
-            Label(String(localized: "Everything stays on this Mac. PancakeNotch saves token counts and model names, never what you or the agent wrote."), systemImage: "lock")
+            Label(String(localized: "Local history stores token counts and model names on this Mac. Connected hubs are asked for linked accounts and quotas using the credentials you supply."), systemImage: "lock")
                 .font(.app(size: 12.5))
                 .foregroundStyle(AppPalette.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
