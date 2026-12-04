@@ -518,10 +518,16 @@ struct KeyboardSettingsView: View {
                 footer: String(localized: "These work after you click inside the open notch.")
             ) {
                 SettingsRow(
-                    title: String(localized: "Open the selected item"),
+                    title: String(localized: "Preview or edit the selected item"),
                     subtitle: String(localized: "A big preview, or an editor for notes and links. Space works too.")
                 ) {
                     KeyCombo(keys: [String(localized: "Return", comment: "Key name, as printed on the keyboard")])
+                }
+                SettingsRow(
+                    title: String(localized: "Open files in their default apps"),
+                    subtitle: String(localized: "Opens the selected files or the file you’re previewing.")
+                ) {
+                    KeyCombo(keys: ["⌘", "O"])
                 }
                 SettingsRow(
                     title: String(localized: "Move the selection"),
