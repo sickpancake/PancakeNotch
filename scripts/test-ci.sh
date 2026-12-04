@@ -6,7 +6,11 @@ set -uo pipefail
 LIMIT_MINUTES="${1:-15}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-./scripts/swift.sh test &
+(
+  # The secure-field test needs AppKit focus callbacks without other window tests running.
+  ./scripts/swift.sh test --skip CloudKeyFieldTests &&
+    ./scripts/swift.sh test --skip-build --no-parallel --filter CloudKeyFieldTests
+) &
 tests=$!
 for ((second = 0; second < LIMIT_MINUTES * 60; second += 5)); do
   if ! kill -0 "$tests" 2>/dev/null; then
