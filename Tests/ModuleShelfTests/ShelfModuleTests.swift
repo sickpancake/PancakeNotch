@@ -15,6 +15,13 @@ enum ShelfKey {
             context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: isRepeat, keyCode: code
         ))
     }
+
+    static func openEvent(modifiers: NSEvent.ModifierFlags = .command, isRepeat: Bool = false) throws -> NSEvent {
+        try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: 0,
+            context: nil, characters: "o", charactersIgnoringModifiers: "o", isARepeat: isRepeat, keyCode: 31
+        ))
+    }
 }
 
 @MainActor
@@ -188,6 +195,84 @@ struct ShelfModuleTests {
         module.click(ids[3], modifiers: .command)
         #expect(module.selection.count == 4)
         #expect(module.targets(for: ids[1]).count == 4)
+    }
+
+    @Test func commandOOpensFilesFromAnArrowKeySelection() throws {
+        let fixture = try ShelfFixture()
+        let (module, notch) = makeModule(fixture)
+        let first = try fixture.file("first.txt")
+        let second = try fixture.file("second.txt")
+        module.offer([
+            .file(first, owned: false), .text("a note"), .link(URL(string: "https://example.com")!),
+            .file(second, owned: false),
+        ])
+        var opened: [String] = []
+        module.openDefaultURL = { opened.append($0.resolvingSymlinksInPath().path) }
+        notch.open(focusing: module.moduleID)
+        let open = try ShelfKey.openEvent()
+
+        #expect(!notch.handleKey(open))
+        #expect(notch.handleKey(try ShelfKey.event(ShelfKey.right)))
+        #expect(notch.handleKey(open))
+        #expect(opened == [first.resolvingSymlinksInPath().path])
+        opened.removeAll()
+
+        for _ in 0..<3 {
+            #expect(notch.handleKey(try ShelfKey.event(ShelfKey.right, shift: true)))
+        }
+        #expect(module.selection.count == 4)
+        #expect(notch.handleKey(open))
+        #expect(notch.handleKey(try ShelfKey.openEvent(isRepeat: true)))
+        #expect(opened == [first, second].map { $0.resolvingSymlinksInPath().path })
+        #expect(module.copiedID == nil)
+    }
+
+    @Test func commandOLeavesTextAndLinkSelectionsAndEditorsUnhandled() throws {
+        let fixture = try ShelfFixture()
+        let (module, _) = makeModule(fixture)
+        module.offer([.text("a note"), .link(URL(string: "https://example.com")!)])
+        module.openDefaultURL = { _ in Issue.record("A non-file item opened") }
+        let open = try ShelfKey.openEvent()
+
+        for item in module.store.items {
+            module.click(item.id, modifiers: [])
+            #expect(!module.handleKey(open))
+            module.openDetail(item.id)
+            #expect(module.detailID == item.id)
+            #expect(!module.handleKey(open))
+            module.closeDetail()
+        }
+    }
+
+    @Test func commandOLeavesPromptsAndOtherModifiersUnhandled() throws {
+        let fixture = try ShelfFixture()
+        let (module, _) = makeModule(fixture)
+        let inputs = try fixture.files(ShelfStore.capacity + 1)
+        module.offer(inputs)
+        let id = try #require(module.store.items.first?.id)
+        let open = try ShelfKey.openEvent()
+        module.openDefaultURL = { _ in Issue.record("A file opened") }
+
+        module.click(id, modifiers: [])
+        #expect(module.selection == [id])
+        #expect(!module.handleKey(open))
+        module.startChoosing()
+        module.click(id, modifiers: [])
+        #expect(module.isChoosing)
+        #expect(module.selection == [id])
+        #expect(!module.handleKey(open))
+        module.dismissPrompt()
+
+        module.click(id, modifiers: [])
+        module.clearAll()
+        #expect(module.confirmingClear)
+        #expect(!module.handleKey(open))
+        module.click(id, modifiers: [])
+
+        let otherModifiers: [NSEvent.ModifierFlags] = [[], [.command, .shift], [.command, .option], [.command, .control]]
+        for modifiers in otherModifiers {
+            #expect(!module.handleKey(try ShelfKey.openEvent(modifiers: modifiers)))
+        }
     }
 
     @Test func clearAllNeedsASecondClick() throws {
