@@ -38,6 +38,8 @@ public final class AgentsModule: NotchModule {
     /// Rendering off-screen: a plain list instead of a scroll view.
     @ObservationIgnored public var isSnapshot = false
     @ObservationIgnored private var isShowingList = false
+    /// Opens Agents' settings in the app window, where the cloud accounts are. Nil in practice copies.
+    @ObservationIgnored public var openAccounts: (() -> Void)?
 
     public init(center: AgentsCenter, peeks: Bool = true, reminder: ConnectReminder? = nil) {
         self.center = center

@@ -184,6 +184,7 @@ enum AgentsText {
          thread.status.isFinished ? thread.doneSummary?.lastCommit.map(lastCommit) ?? "" : "",
          thread.approval?.review.text ?? "",
          statusLine(thread.status, since: thread.statusSince, now: now),
+         thread.quickReplyNotice ?? "",
          thread.subagents.isEmpty ? "" : subagents(thread.subagents.count)]
             .filter { !$0.isEmpty }.joined(separator: ", ")
     }

@@ -94,6 +94,7 @@ struct NotesStoreTests {
         let store = makeStore(directory: directory)
         let note = store.add("Keep me", source: .shelf(fileName: "Keep.txt"))!
         store.togglePin(note.id)
+        store.waitForWrites()
         let reopened = makeStore(directory: directory)
         #expect(reopened.notes == store.notes)
         #expect(reopened.notes.first?.isPinned == true)
@@ -103,13 +104,147 @@ struct NotesStoreTests {
         let directory = temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try Data("not json".utf8).write(to: directory.appending(path: "notes.json"))
+        let invalid = Data("not json".utf8)
+        try invalid.write(to: directory.appending(path: "notes.json"))
         let store = makeStore(directory: directory)
         #expect(store.notes.isEmpty)
         store.add("New")
-        let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
-        #expect(files.contains { $0.hasPrefix("notes-unreadable-") })
+        store.waitForWrites()
+        let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        let backup = try #require(files.first { $0.lastPathComponent.hasPrefix("notes-unreadable-") })
+        #expect(try Data(contentsOf: backup) == invalid)
         #expect(makeStore(directory: directory).notes.map(\.text) == ["New"])
+    }
+
+    @Test func legacyNotesMigrateInOrderAndSubsequentEditsWriteOnlyOneNote() throws {
+        let directory = temporaryDirectory()
+        let files = FileManager.default
+        defer { try? files.removeItem(at: directory) }
+        try files.createDirectory(at: directory, withIntermediateDirectories: true)
+        let legacy = directory.appending(path: "notes.json")
+        let notes = (0..<NotesStore.capacity).map { index in
+            Note(text: "\(index) " + String(repeating: "A", count: 8_331), created: clock.now,
+                 isPinned: index.isMultiple(of: 2), source: .shelf(fileName: "Note.txt"))
+        }
+        try JSONEncoder().encode(notes).write(to: legacy)
+        let store = makeStore(directory: directory)
+        #expect(store.notes == notes)
+
+        let changed = try #require(notes.last)
+        store.update(changed.id, text: "First edit after upgrading")
+        store.waitForWrites()
+        #expect(makeStore(directory: directory).notes == store.notes)
+        #expect(!files.fileExists(atPath: legacy.path))
+
+        let untouched = recordURL(for: notes[0], in: directory)
+        try files.setAttributes([.modificationDate: clock.now], ofItemAtPath: untouched.path)
+        store.update(changed.id, text: "Final edit 👋🏽")
+        store.waitForWrites()
+        let attributes = try files.attributesOfItem(atPath: untouched.path)
+        #expect(attributes[.modificationDate] as? Date == clock.now)
+        #expect(makeStore(directory: directory).notes == store.notes)
+    }
+
+    @Test func pinDeleteUndoAndEmptyCleanupPersistInOrder() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = makeStore(directory: directory)
+        let restored = try #require(store.add("Restore me"))
+        let deleted = try #require(store.add("Delete me"))
+        let remaining = try #require(store.add("Keep me"))
+        let empty = try #require(store.add())
+
+        store.update(restored.id, text: "Restore my edit")
+        store.togglePin(restored.id)
+        store.delete(restored.id)
+        store.undoDelete()
+        store.togglePin(deleted.id)
+        store.delete(deleted.id)
+        store.removeEmpty()
+        store.waitForWrites()
+
+        let reopened = makeStore(directory: directory)
+        #expect(reopened.notes.map(\.id) == [remaining.id, restored.id])
+        #expect(reopened.note(restored.id)?.text == "Restore my edit")
+        #expect(reopened.note(restored.id)?.isPinned == true)
+        #expect(reopened.note(deleted.id) == nil)
+        #expect(reopened.note(empty.id) == nil)
+    }
+
+    @Test func failedWritesKeepTheLatestEditForRetry() throws {
+        let directory = temporaryDirectory()
+        let files = FileManager.default
+        defer { try? files.removeItem(at: directory) }
+        let store = makeStore(directory: directory)
+        let note = try #require(store.add("Original"))
+        store.waitForWrites()
+
+        let record = recordURL(for: note, in: directory)
+        let original = try Data(contentsOf: record)
+        try files.removeItem(at: record)
+        try files.createDirectory(at: record, withIntermediateDirectories: false)
+        let obstruction = record.appending(path: "obstruction")
+        try Data().write(to: obstruction)
+
+        store.update(note.id, text: "First attempt")
+        store.waitForWrites()
+        store.update(note.id, text: "Latest edit")
+        store.togglePin(note.id)
+        let unrelated = try #require(store.add("Another note"))
+        store.waitForWrites()
+        #expect(files.fileExists(atPath: obstruction.path))
+        #expect(makeStore(directory: directory).notes == [unrelated])
+
+        try files.removeItem(at: record)
+        try original.write(to: record)
+        store.waitForWrites()
+        #expect(makeStore(directory: directory).notes == store.notes)
+    }
+
+    @Test func anInterruptedMigrationLeavesLegacyNotesForRetry() throws {
+        let directory = temporaryDirectory()
+        let files = FileManager.default
+        defer { try? files.removeItem(at: directory) }
+        try files.createDirectory(at: directory, withIntermediateDirectories: true)
+        let legacy = directory.appending(path: "notes.json")
+        let note = Note(text: "Keep until migration succeeds", created: clock.now)
+        let original = try JSONEncoder().encode([note])
+        try original.write(to: legacy)
+        let store = makeStore(directory: directory)
+
+        let obstruction = directory.appending(path: "records")
+        try Data().write(to: obstruction)
+        store.update(note.id, text: "Persist the latest edit")
+        store.waitForWrites()
+        #expect(try Data(contentsOf: legacy) == original)
+
+        try files.removeItem(at: obstruction)
+        store.waitForWrites()
+        #expect(makeStore(directory: directory).notes == store.notes)
+        #expect(!files.fileExists(atPath: legacy.path))
+    }
+
+    @Test func aDamagedRecordDoesNotHideOtherNotesOrGetOverwritten() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = makeStore(directory: directory)
+        let damaged = try #require(store.add("Damaged"))
+        let good = try #require(store.add("Good"))
+        store.waitForWrites()
+        let record = recordURL(for: damaged, in: directory)
+        let invalid = Data("invalid record".utf8)
+        try invalid.write(to: record)
+
+        let reopened = makeStore(directory: directory)
+        #expect(reopened.notes == [good])
+        reopened.update(good.id, text: "Still editable")
+        reopened.waitForWrites()
+        #expect(try Data(contentsOf: record) == invalid)
+        #expect(makeStore(directory: directory).notes == reopened.notes)
+    }
+
+    private func recordURL(for note: Note, in directory: URL) -> URL {
+        directory.appending(path: "records/\(note.id.uuidString).json")
     }
 
     @Test func textFilesAreReadAsNoteText() throws {

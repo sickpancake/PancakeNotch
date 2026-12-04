@@ -31,6 +31,45 @@ struct CloudAgentsTests {
     private func defaults() -> UserDefaults { UserDefaults(suiteName: "CloudAgentsTests.\(UUID().uuidString)")! }
     private func settings() -> AgentsSettings { AgentsSettings(defaults: defaults()) }
 
+    // MARK: Finding and running the tools
+
+    @Test func gitHubCLIIsFoundOnlyInTheFoldersSearched() throws {
+        let temporary = ProcessInfo.processInfo.environment["TMPDIR"].map { URL(fileURLWithPath: $0) }
+            ?? FileManager.default.temporaryDirectory
+        let folder = temporary.appending(path: "CloudAgentsTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let bin = folder.appending(path: ".nix-profile/bin")
+        let gh = bin.appending(path: "gh")
+        try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: folder.appending(path: "gh"), withIntermediateDirectories: false)
+        let executable = folder.appending(path: "custom-gh")
+        try "#!/bin/sh\nexit 0\n".write(to: executable, atomically: false, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: executable.path)
+        try FileManager.default.createSymbolicLink(at: gh, withDestinationURL: executable)
+        #expect(CloudCommand.ghBinary(in: [folder.path]) == nil)
+        #expect(CloudCommand.ghBinary(in: [folder.path, bin.path])?.path == gh.path)
+        let folders = CloudCommand.ghFolders(home: folder)
+        #expect(folders.contains("/opt/local/bin"))
+        #expect(folders.contains(bin.path))
+    }
+
+    @Test func aToolsErrorsAreKeptApartFromItsAnswer() throws {
+        let output = try #require(CloudCommand.launch(URL(fileURLWithPath: "/bin/sh"), ["-c", "echo answer; echo 'unknown command \"agent-task\" for \"gh\"' >&2; exit 1"], environment: [:]))
+        #expect(output.status == 1)
+        #expect(String(decoding: output.data, as: UTF8.self) == "answer\n")
+        #expect(output.message.contains("unknown command"))
+        // Why gh's list failed is said as it is: too old, a token sign-in, or signed out.
+        #expect(CloudAgents.failed(.github, saying: output.message).contains("too old"))
+        #expect(CloudAgents.failed(.github, saying: "this command requires an OAuth token. Re-authenticate with: gh auth login").contains("browser"))
+        #expect(CloudAgents.failed(.github, saying: "") == CloudAgents.signedOut(.github))
+        // What the real Codex CLI (0.173) prints, signed out or with an API key, and with a sign-in ChatGPT turns down.
+        #expect(CloudAgents.failed(.codex, saying: "Not signed in. Please run 'codex login' to sign in with ChatGPT, then re-run 'codex cloud'.").contains("codex login"))
+        #expect(CloudAgents.failed(.codex, saying: "Error: http error: list_tasks failed: GET https://chatgpt.com/backend-api/wham/tasks/list?limit=20&task_filter=current failed: 401 Unauthorized").contains("turned down"))
+        #expect(CloudAgents.failed(.codex, saying: "error: unrecognized subcommand 'cloud'").contains("too old"))
+        #expect(CloudAgents.failed(.codex, saying: "").contains("codex cloud list"))
+    }
+
     // MARK: Reading the tools
 
     @Test func codexTasksMapToAgentStatuses() throws {
@@ -77,7 +116,7 @@ struct CloudAgentsTests {
         #expect(tasks[1].link?.absoluteString == "https://github.com/me/app/pull/7")
         #expect(tasks[1].byline == "app · PR #7 · Open")
         #expect(tasks[2].byline == "Timed out")
-        #expect(tasks[3].title == "GitHub coding agent")
+        #expect(tasks[3].title == "GitHub Copilot")
     }
 
     @Test func checksReadFromTheirBuckets() {
@@ -102,7 +141,7 @@ struct CloudAgentsTests {
         #expect(await cloud.turnOn(.github) == CloudAgents.missing(.github))
         #expect(cloud.state(.github) == .off)
         tools.installed = true
-        #expect(await cloud.turnOn(.codex) == CloudAgents.signedOut(.codex))
+        #expect(await cloud.turnOn(.codex) == CloudAgents.failed(.codex, saying: ""))
         #expect(cloud.state(.codex) == .off)
         #expect(CloudAgents(defaults: store, run: tools.run).state(.codex) == .off)
     }
@@ -204,44 +243,72 @@ struct CloudAgentsTests {
 
     // MARK: Devin quick replies
 
-    @Test func devinWaitingForAMessageGetsContinueAndStop() async throws {
+    @Test func devinStopSleepsARunningSessionAndArchiveTakesAFinishedOneAway() async throws {
         let fake = DevinCloudTests.FakeDevin()
         let now = Int(Date().timeIntervalSince1970)
-        fake.sessions = #"{"items": [{"session_id": "devin-q", "status": "running", "status_detail": "waiting_for_user", "url": "https://app.devin.ai/sessions/q", "created_at": \#(now), "updated_at": \#(now), "user_id": "me"}], "has_next_page": false}"#
+        func session(_ id: String, _ detail: String, status: String = "running") -> String {
+            #"{"session_id": "\#(id)", "status": "\#(status)", "status_detail": "\#(detail)", "url": "https://app.devin.ai/sessions/\#(id)", "created_at": \#(now), "updated_at": \#(now), "user_id": "me"}"#
+        }
+        let finished = session("devin-d", "finished")
+        let stopped = session("devin-r", "user_request", status: "suspended")
+        fake.sessions = #"{"items": [\#(session("devin-r", "working")), \#(finished)], "has_next_page": false}"#
         let cloud = DevinCloud(defaults: defaults(), store: DevinCloudTests.MemoryStore(), send: fake.send)
         let agents = AgentsCenter(settings: settings())
         cloud.follow(agents: agents, usage: nil)
         #expect(await cloud.connect(token: "cog_secret123") == nil)
         await cloud.settle()
-        let thread = try #require(agents.thread("devin-cloud:devin-q"))
-        #expect(thread.quickReplies == [.proceed, .stop])
+        let running = try #require(agents.thread("devin-cloud:devin-r"))
+        let done = try #require(agents.thread("devin-cloud:devin-d"))
+        #expect(running.quickReplies == [.stop])
+        #expect(done.quickReplies == [.archive])
 
-        agents.quickReply(.proceed, to: thread)
-        #expect(agents.thread("devin-cloud:devin-q")?.status == .working)
-        #expect(agents.thread("devin-cloud:devin-q")?.quickReplies == [])
-        for _ in 0..<50 where !fake.requests.contains(where: { $0.httpMethod == "POST" }) { try await Task.sleep(for: .milliseconds(20)) }
-        let post = try #require(fake.requests.first { $0.httpMethod == "POST" })
-        #expect(post.url?.path() == "/v3/organizations/org-1/sessions/devin-q/messages")
-        let body = try #require(post.httpBody.flatMap { try JSONSerialization.jsonObject(with: $0) as? [String: String] })
-        #expect(body == ["message": "Continue"])
-    }
-
-    @Test func devinStopArchivesTheSession() async throws {
-        let fake = DevinCloudTests.FakeDevin()
-        let now = Int(Date().timeIntervalSince1970)
-        fake.sessions = #"{"items": [{"session_id": "devin-s", "status": "running", "status_detail": "waiting_for_user", "url": "https://app.devin.ai/sessions/s", "created_at": \#(now), "updated_at": \#(now), "user_id": "me"}], "has_next_page": false}"#
-        let cloud = DevinCloud(defaults: defaults(), store: DevinCloudTests.MemoryStore(), send: fake.send)
-        let agents = AgentsCenter(settings: settings())
-        cloud.follow(agents: agents, usage: nil)
-        #expect(await cloud.connect(token: "cog_secret123") == nil)
+        let stopPath = "/v3/organizations/org-1/sessions/devin-r/sleep"
+        let archivePath = "/v3/organizations/org-1/sessions/devin-d/archive"
+        fake.actionStatus = 403
+        fake.hold()
+        agents.quickReply(.archive, to: running)
+        agents.quickReply(.stop, to: running)
+        agents.quickReply(.stop, to: running)
+        await fake.arrived()
+        #expect(agents.thread("devin-cloud:devin-r")?.status == .working)
+        #expect(agents.thread("devin-cloud:devin-r")?.quickReplies == [])
+        #expect(agents.thread("devin-cloud:devin-r")?.quickReplyNotice == AgentQuickReply.stop.pendingTitle)
+        fake.release()
         await cloud.settle()
-        let thread = try #require(agents.thread("devin-cloud:devin-s"))
+        #expect(fake.requests.filter { $0.httpMethod == "POST" }.compactMap { $0.url?.path() } == [stopPath])
+        #expect(agents.thread("devin-cloud:devin-r")?.status == .working)
+        #expect(agents.thread("devin-cloud:devin-r")?.quickReplies == [.stop])
+        cloud.check()
+        await cloud.settle()
+        #expect(cloud.problem != nil)
+        #expect(agents.thread("devin-cloud:devin-r")?.quickReplyNotice == cloud.problem)
+        #expect(agents.thread("devin-cloud:devin-d")?.quickReplyNotice == nil)
 
-        agents.quickReply(.stop, to: thread)
-        #expect(agents.thread("devin-cloud:devin-s")?.status == .stopped)
-        for _ in 0..<50 where !fake.requests.contains(where: { $0.httpMethod == "POST" }) { try await Task.sleep(for: .milliseconds(20)) }
-        let post = try #require(fake.requests.first { $0.httpMethod == "POST" })
-        #expect(post.url?.path() == "/v3/organizations/org-1/sessions/devin-s/archive")
+        fake.actionStatus = 200
+        fake.sessions = #"{"items": [\#(stopped), \#(finished)], "has_next_page": false}"#
+        agents.quickReply(.stop, to: running)
+        await cloud.settle()
+        #expect(cloud.problem == nil)
+        #expect(agents.thread("devin-cloud:devin-r")?.status == .stopped)
+        #expect(agents.thread("devin-cloud:devin-r")?.quickReplies == [.archive])
+        #expect(agents.thread("devin-cloud:devin-r")?.quickReplyNotice == nil)
+
+        fake.hold()
+        agents.quickReply(.archive, to: done)
+        await fake.arrived()
+        #expect(agents.thread("devin-cloud:devin-d")?.status == .done)
+        #expect(agents.thread("devin-cloud:devin-d")?.quickReplies == [])
+        #expect(agents.thread("devin-cloud:devin-d")?.quickReplyNotice == AgentQuickReply.archive.pendingTitle)
+        fake.sessions = #"{"items": [\#(stopped)], "has_next_page": false}"#
+        fake.release()
+        await cloud.settle()
+        #expect(agents.thread("devin-cloud:devin-d") == nil)
+        #expect(fake.requests.filter { $0.httpMethod == "POST" }.compactMap { $0.url?.path() } == [stopPath, stopPath, archivePath])
+
+        fake.sessions = #"{"items": [\#(stopped), \#(finished)], "has_next_page": false}"#
+        cloud.check()
+        await cloud.settle()
+        #expect(agents.thread("devin-cloud:devin-d")?.quickReplies == [.archive])
     }
 
     @Test func practiceCloudListShowsEveryService() {
@@ -262,9 +329,5 @@ struct CloudAgentsTests {
         center.quickReply(.stop, to: asking)
         #expect(center.thread(PracticeAgents.cloudAskingID)?.status == .stopped)
         #expect(center.thread(PracticeAgents.cloudAskingID)?.quickReplies == [])
-        center.reset()
-        let again = try #require(center.thread(PracticeAgents.cloudAskingID))
-        center.quickReply(.proceed, to: again)
-        #expect(center.thread(PracticeAgents.cloudAskingID)?.status == .working)
     }
 }

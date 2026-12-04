@@ -12,7 +12,6 @@ struct CloudTask: Equatable, Sendable {
     /// "sickpancake/PancakeNotch", "PancakeNotch · 3 files": what shows under its name.
     var byline: String?
     var pullRequest: URL?
-    var pullRequestLabel: String?
     /// Its own page on the service.
     var page: URL?
 
@@ -20,26 +19,92 @@ struct CloudTask: Equatable, Sendable {
     var link: URL? { status.isFinished ? (pullRequest ?? page) : page }
 }
 
-/// A cloud service PancakeNotch follows through its command-line tool, after the user turns it on.
+/// A cloud service PancakeNotch follows after the user turns it on: through its command-line tool,
+/// or through its API with a key of the user's that's kept in the Keychain.
 public enum CloudService: String, CaseIterable, Sendable {
+    /// Grok Build's cloud agents (Cursor's, before the rename), through the Cloud Agents API, still on
+    /// `api.cursor.com`, and the user's API key.
+    case cursor
     /// Codex cloud tasks, through `codex cloud list` and Codex's own ChatGPT sign-in.
     case codex
-    /// GitHub's Copilot coding agent, through `gh agent-task list` and the GitHub CLI's sign-in.
+    /// GitHub's Copilot coding agent, through `gh agent-task list` and the GitHub CLI's sign-in, or
+    /// through GitHub's API with a fine-grained token.
     case github
 
     public var name: String {
         switch self {
+        case .cursor: String(localized: "Grok Build cloud agents", comment: "Grok Build's cloud coding agents, formerly Cursor's")
         case .codex: String(localized: "Codex cloud", comment: "OpenAI's cloud coding agent")
-        case .github: String(localized: "GitHub coding agent", comment: "GitHub Copilot's cloud coding agent")
+        case .github: String(localized: "GitHub Copilot", comment: "GitHub Copilot's cloud coding agent")
         }
     }
 
-    var tool: AgentTool { self == .codex ? .codex : .github }
-    var program: CloudCommand.Program { self == .codex ? .codex : .gh }
+    var tool: AgentTool {
+        switch self {
+        case .cursor: .cursor
+        case .codex: .codex
+        case .github: .github
+        }
+    }
+
+    /// Its command-line tool; Cursor has none that lists cloud agents.
+    var program: CloudCommand.Program? {
+        switch self {
+        case .cursor: nil
+        case .codex: .codex
+        case .github: .gh
+        }
+    }
+
+    /// It can be followed with a key of the user's (the only way for Cursor).
+    public var takesKey: Bool { keyPrefix != nil }
+
+    var keyPrefix: String? {
+        switch self {
+        case .cursor: "crsr_"
+        case .codex: nil
+        case .github: "github_pat_"
+        }
+    }
+
+    func acceptsKey(_ key: String) -> Bool {
+        guard let prefix = keyPrefix, key.hasPrefix(prefix), key.count > prefix.count,
+              DevinCloudAPI.isPlausibleKey(key) else { return false }
+        return key.dropFirst(prefix.count).utf8.allSatisfy { byte in
+            switch byte {
+            case 48...57, 65...90, 97...122, 95: true
+            case 45: self == .cursor
+            default: false
+            }
+        }
+    }
+
+    /// Where the user makes that key.
+    public var keyPage: URL? {
+        switch self {
+        case .cursor: URL(string: "https://grok.com/dashboard/api-keys")
+        case .codex: nil
+        // Fine-grained tokens, with the form's name filled in.
+        case .github: URL(string: "https://github.com/settings/personal-access-tokens/new?name=PancakeNotch")
+        }
+    }
+
+    /// Who a key is for and who is asked: "Grok Build", not the editor's "Cursor".
+    var maker: String { self == .cursor ? "Grok Build" : tool.name }
+
     var idPrefix: String { "\(rawValue)-cloud:" }
+
+    var keyMaker: CloudKeyMaker? {
+        switch self {
+        case .cursor: .cursor
+        case .codex: nil
+        case .github: .github
+        }
+    }
 
     var listArguments: [String] {
         switch self {
+        case .cursor: []
         case .codex: ["cloud", "list", "--json", "--limit", "20"]
         case .github:
             ["agent-task", "list", "--limit", "30", "--json",
@@ -50,6 +115,7 @@ public enum CloudService: String, CaseIterable, Sendable {
     /// Its tasks from what the tool printed; nil when that isn't the tool's JSON at all.
     func tasks(from data: Data) -> [CloudTask]? {
         switch self {
+        case .cursor: nil
         case .codex: CodexCloudTask.tasks(from: data)
         case .github: GitHubAgentTask.tasks(from: data)
         }
@@ -97,7 +163,7 @@ struct CodexCloudTask: Decodable, Sendable {
         if let reason { byline = [byline, reason].compactMap { $0 }.joined(separator: " · ") }
         return CloudTask(id: id, title: title?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty ?? CloudService.codex.name,
                          status: status, reason: reason, started: nil, changed: updatedAt, byline: byline,
-                         page: url.flatMap(CloudDates.web))
+                         page: url.flatMap { CloudLinks.web($0, on: CloudLinks.codex) })
     }
 }
 
@@ -139,7 +205,7 @@ struct GitHubAgentTask: Decodable, Sendable {
         case "cancelled": (status, reason) = (.stopped, nil)
         default: return nil
         }
-        let pr = pullRequestUrl.flatMap(CloudDates.web)
+        let pr = pullRequestUrl.flatMap { CloudLinks.web($0, on: CloudLinks.github) }
         let label = pullRequestNumber.map { number in
             let name = String(localized: "PR #\(number)", comment: "A pull request and its number")
             guard let state = pullRequestState?.trimmingCharacters(in: .whitespaces).nonEmpty else { return name }
@@ -151,7 +217,7 @@ struct GitHubAgentTask: Decodable, Sendable {
         let page = pr.flatMap { URL(string: $0.absoluteString + "/agent-sessions/" + id) } ?? pr
         return CloudTask(id: id, title: name?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty ?? CloudService.github.name,
                          status: status, reason: reason, started: createdAt, changed: completedAt ?? updatedAt,
-                         byline: byline.nonEmpty, pullRequest: pr, pullRequestLabel: label, page: page)
+                         byline: byline.nonEmpty, pullRequest: pr, page: page)
     }
 }
 
@@ -183,7 +249,7 @@ public enum PullRequestChecks: Equatable, Sendable {
 // MARK: Helpers
 
 /// A list item that may not decode: it's skipped, not the whole list.
-struct Lossy<Value: Decodable>: Decodable {
+struct Lossy<Value: Decodable & Sendable>: Decodable, Sendable {
     var value: Value?
     init(from decoder: Decoder) throws { value = try? Value(from: decoder) }
 }
@@ -199,9 +265,51 @@ enum CloudDates {
         throw DecodingError.dataCorruptedError(in: container, debugDescription: "Not a date: \(text)")
     }
 
-    /// Only an https page opens from a row.
-    static func web(_ text: String) -> URL? {
-        guard let url = URL(string: text), url.scheme?.lowercased() == "https", url.host() != nil else { return nil }
+}
+
+/// The services whose keys say whose they are by how they start, so one pasted into the wrong
+/// account is caught before it's sent to a service that has no business seeing it.
+enum CloudKeyMaker: CaseIterable, Sendable {
+    case devin, cursor, github
+
+    var prefixes: [String] {
+        switch self {
+        case .devin: ["cog_", "apk_"]
+        case .cursor: ["crsr_"]
+        case .github: ["ghp_", "github_pat_", "gho_", "ghu_", "ghs_", "ghr_"]
+        }
+    }
+
+    var name: String {
+        switch self {
+        case .devin: AgentTool.devin.name
+        case .cursor: CloudService.cursor.maker
+        case .github: String(localized: "GitHub", comment: "The service, as in 'a GitHub token'")
+        }
+    }
+
+    /// Nil when the prefix does not identify a known service.
+    static func of(_ key: String) -> CloudKeyMaker? {
+        allCases.first { $0.prefixes.contains(where: key.hasPrefix) }
+    }
+}
+
+/// Where a click on a cloud agent's row may go. The addresses come from a service's answer, so only
+/// an https page on a site that's expected opens: the service's own, or one known to host pull requests.
+enum CloudLinks {
+    /// Grok Build's dashboard is on grok.com; agents' own pages are still on cursor.com.
+    static let cursor = ["cursor.com", "grok.com"]
+    static let codex = ["chatgpt.com", "openai.com"]
+    static let github = ["github.com"]
+    static let devin = ["devin.ai"]
+    /// shortcut: a self-hosted Git server's pull request doesn't open (the row opens the agent's own
+    /// page instead); upgrade to asking the user when someone needs one.
+    static let repositories = ["github.com", "gitlab.com", "bitbucket.org", "dev.azure.com"]
+
+    /// `text` as a URL when it's https on one of `sites` or a subdomain of one.
+    static func web(_ text: String, on sites: [String]) -> URL? {
+        guard let url = URL(string: text), url.scheme?.lowercased() == "https", url.user == nil,
+              let host = url.host()?.lowercased(), sites.contains(where: { host == $0 || host.hasSuffix(".\($0)") }) else { return nil }
         return url
     }
 }

@@ -40,8 +40,11 @@ Only the Command Line Tools are required (`xcode-select --install`). Xcode works
 ## Website and help
 
 The website lives in `site/` (plain HTML, CSS and a little JavaScript, no external requests) and
-publishes to GitHub Pages when it changes on `main`. The app's Help page links to sections of
-`site/help/` by their `id`, so keep those ids when editing.
+`web/`, and publishes to GitHub Pages when it changes on `main`. Help has a page per topic: the
+words are in `site/help-src/<group>/<page>.html`, and `site/help-src/pages.json` lists the groups and
+pages in order. `scripts/build-help.mjs` (run by `scripts/build-site.sh`) adds the sidebar, breadcrumbs
+and search. Link to another part of Help with `href="#its-id"`; the script finds the page. The app opens
+`help/#<id>`, so keep those ids: the build stops if one is missing or a link is broken.
 
 ## Releases (maintainers)
 

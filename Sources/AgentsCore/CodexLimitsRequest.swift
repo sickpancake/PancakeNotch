@@ -77,21 +77,27 @@ enum CodexLimitsRequest {
     /// Codex's own program: a command-line install first (the version the person uses), then the one inside
     /// the Codex or ChatGPT app. Only real programs count: npm's `codex` is a script that needs Node.
     static func binary(home: URL) -> URL? {
+        // Only OpenAI's own: a program someone put in one of these (mostly user-writable) places never runs
+        // as PancakeNotch's child. A Codex built elsewhere still shows its limits from its files.
+        binaryCandidates(home: home).lazy.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath() }
+            .first { isProgram($0) && isSignedByOpenAI($0) }
+    }
+
+    static func binaryCandidates(home: URL) -> [String] {
         let npmPackage = "lib/node_modules/@openai/codex/node_modules/@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/bin/codex"
         let nvm = home.appending(path: ".nvm/versions/node")
         let nodeVersions = ((try? FileManager.default.contentsOfDirectory(atPath: nvm.path)) ?? [])
             .sorted { $0.localizedStandardCompare($1) == .orderedDescending }
             .map { nvm.appending(path: $0).path }
         let prefixes = ["/opt/homebrew", "/usr/local", home.appending(path: ".npm-global").path, home.appending(path: ".local").path] + nodeVersions
-        let candidates = ["/opt/homebrew/bin/codex", "/usr/local/bin/codex", home.appending(path: ".local/bin/codex").path,
-                          home.appending(path: ".cargo/bin/codex").path]
+        let applications = ["/Applications", home.appending(path: "Applications").path]
+        return ["/opt/homebrew/bin/codex", "/usr/local/bin/codex", home.appending(path: ".local/bin/codex").path,
+                home.appending(path: ".cargo/bin/codex").path]
             + prefixes.map { "\($0)/\(npmPackage)" }
-            + ["/Applications/Codex.app/Contents/Resources/codex",
-               "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"]
-        // Only OpenAI's own: a program someone put in one of these (mostly user-writable) places never runs
-        // as PancakeNotch's child. A Codex built elsewhere still shows its limits from its files.
-        return candidates.lazy.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath() }
-            .first { isProgram($0) && isSignedByOpenAI($0) }
+            + applications.flatMap { [
+                "\($0)/Codex.app/Contents/Resources/codex",
+                "\($0)/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex",
+            ] }
     }
 
     /// OpenAI's Developer ID team.

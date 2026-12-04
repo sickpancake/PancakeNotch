@@ -452,6 +452,15 @@ struct PrivacyAndFreshnessTests {
         #expect(rates.plan == "plus")
     }
 
+    @Test func codexSearchesSystemAndUserApplications() {
+        let home = URL(fileURLWithPath: "/Users/test-user", isDirectory: true)
+        let candidates = CodexLimitsRequest.binaryCandidates(home: home)
+        for applications in ["/Applications", "/Users/test-user/Applications"] {
+            #expect(candidates.contains("\(applications)/Codex.app/Contents/Resources/codex"))
+            #expect(candidates.contains("\(applications)/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"))
+        }
+    }
+
     /// Only OpenAI's own Codex runs as PancakeNotch's child.
     @Test func onlyCodexSignedByOpenAIIsRun() throws {
         let folder = try temporaryFolder()

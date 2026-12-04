@@ -53,7 +53,8 @@ struct NotesBurstTypingTests {
         }
         #expect(textView.string == typed)
         #expect(store.note(noteID)?.text == typed)
-        let saved = try String(contentsOf: directory.appending(path: "notes.json"), encoding: .utf8)
-        #expect(saved.contains(typed))
+        module.notchDidClose()
+        store.waitForWrites()
+        #expect(NotesStore(directory: directory).note(noteID)?.text == typed)
     }
 }

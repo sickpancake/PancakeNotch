@@ -1,6 +1,5 @@
 import Foundation
 import Observation
-import os
 
 /// What happened to a note, for Learn and the statistics.
 public enum NotesEvent: Equatable, Sendable {
@@ -41,25 +40,27 @@ public final class NotesStore {
     /// Also told after every change: each Notes module showing this store.
     @ObservationIgnored private var observers: [ObjectIdentifier: () -> Void] = [:]
     @ObservationIgnored private let clock: @Sendable () -> Date
-    /// The saved file couldn't be read: it's kept aside rather than overwritten.
-    @ObservationIgnored private var keepsUnreadable = false
-    @ObservationIgnored private let logger = Logger(subsystem: "io.github.sickpancake.PancakeNotch", category: "notes")
-
-    private var fileURL: URL? { directory?.appending(path: "notes.json") }
+    @ObservationIgnored private let files: NotesFiles?
+    @ObservationIgnored private var positions: [Note.ID: Int] = [:]
+    @ObservationIgnored private var nextPosition = 0
 
     public init(directory: URL? = NotesStore.defaultDirectory, notes: [Note] = [], now: @escaping @Sendable () -> Date = Date.init) {
         self.directory = directory
         self.clock = now
-        self.notes = notes
-        guard let fileURL, notes.isEmpty else { return }
-        do {
-            self.notes = try JSONDecoder().decode([Note].self, from: Data(contentsOf: fileURL))
-        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
-            return
-        } catch {
-            logger.error("Notes couldn't be read: \(error.localizedDescription, privacy: .public)")
-            keepsUnreadable = true
+        files = directory.map(NotesFiles.init)
+        if let files {
+            let records = files.load(seed: notes)
+            self.notes = records.map(\.note)
+            for record in records { positions[record.note.id] = record.position }
+            nextPosition = (records.last?.position ?? -1) + 1
+        } else {
+            self.notes = notes
         }
+    }
+
+    /// Drains queued saves and retries failed writes before the app quits.
+    public func waitForWrites() {
+        files?.waitForWrites()
     }
 
     /// An in-memory store with a few notes, for practice copies and snapshots.
@@ -106,7 +107,7 @@ public final class NotesStore {
         if source != .typed, cleaned.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return nil }
         let note = Note(text: cleaned, created: clock(), source: source)
         notes.append(note)
-        changed()
+        save(note, appending: true)
         onEvent?(.created(source))
         return note
     }
@@ -121,14 +122,14 @@ public final class NotesStore {
         guard let index = notes.firstIndex(where: { $0.id == id }), notes[index].text != text else { return }
         notes[index].text = text
         notes[index].modified = clock()
-        changed()
+        save(notes[index])
         onEvent?(.edited)
     }
 
     public func togglePin(_ id: Note.ID) {
         guard let index = notes.firstIndex(where: { $0.id == id }) else { return }
         notes[index].isPinned.toggle()
-        changed()
+        save(notes[index])
         onEvent?(notes[index].isPinned ? .pinned : .unpinned)
     }
 
@@ -137,7 +138,7 @@ public final class NotesStore {
         let note = notes.remove(at: index)
         // An empty note leaves nothing to undo.
         lastDeleted = note.isEmpty ? lastDeleted : note
-        changed()
+        removeSavedNotes([id])
         onEvent?(.deleted)
     }
 
@@ -146,7 +147,7 @@ public final class NotesStore {
         guard let note = lastDeleted, !isFull else { return }
         lastDeleted = nil
         notes.append(note)
-        changed()
+        save(note, appending: true)
         onEvent?(.restored)
     }
 
@@ -157,9 +158,13 @@ public final class NotesStore {
 
     /// Removes notes left empty (a new note closed without writing in it).
     public func removeEmpty(except keep: Note.ID? = nil) {
-        let before = notes.count
-        notes.removeAll { $0.isEmpty && $0.id != keep }
-        if notes.count != before { changed() }
+        var removed: [Note.ID] = []
+        notes.removeAll { note in
+            guard note.id != keep, note.isEmpty else { return false }
+            removed.append(note.id)
+            return true
+        }
+        if !removed.isEmpty { removeSavedNotes(removed) }
     }
 
     public func observe(_ owner: AnyObject, _ handler: @escaping () -> Void) {
@@ -170,25 +175,32 @@ public final class NotesStore {
         observers[ObjectIdentifier(owner)] = nil
     }
 
-    private func changed() {
-        save()
-        for handler in observers.values { handler() }
+    private func save(_ note: Note, appending: Bool = false) {
+        if let files {
+            if appending {
+                positions[note.id] = nextPosition
+                nextPosition += 1
+            }
+            if let position = positions[note.id] {
+                files.enqueue([note.id: .save(.init(position: position, note: note))])
+            }
+        }
+        notifyObservers()
     }
 
-    private func save() {
-        guard let directory, let fileURL else { return }
-        do {
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            if keepsUnreadable {
-                let aside = directory.appending(path: "notes-unreadable-\(Int(clock().timeIntervalSince1970)).json")
-                try? FileManager.default.moveItem(at: fileURL, to: aside)
-                keepsUnreadable = false
+    private func removeSavedNotes(_ ids: [Note.ID]) {
+        if let files {
+            var changes: [Note.ID: NotesFiles.Change] = [:]
+            for id in ids {
+                positions[id] = nil
+                changes[id] = .delete
             }
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            try encoder.encode(notes).write(to: fileURL, options: [.atomic])
-        } catch {
-            logger.error("Notes couldn't be saved: \(error.localizedDescription, privacy: .public)")
+            files.enqueue(changes)
         }
+        notifyObservers()
+    }
+
+    private func notifyObservers() {
+        for handler in observers.values { handler() }
     }
 }

@@ -1,0 +1,81 @@
+{
+  "categories": [
+    {
+      "slug": "getting-started",
+      "title": "Getting started",
+      "blurb": "Install PancakeNotch, open it the first time, keep it up to date or remove it.",
+      "pages": [
+        { "slug": "install", "id": "first-launch", "title": "Install and open it the first time", "description": "What to do when macOS says it can't verify the developer." },
+        { "slug": "launch-at-login", "id": "launch-at-login", "title": "Launch at login", "description": "Have the notch ready whenever you log in." },
+        { "slug": "updates", "id": "updates", "title": "Updates", "description": "How PancakeNotch checks for new versions, and how to check now." },
+        { "slug": "uninstall", "id": "uninstall", "title": "Uninstalling", "description": "Remove PancakeNotch, and its data if you like." }
+      ]
+    },
+    {
+      "slug": "notch",
+      "title": "The notch",
+      "blurb": "Opening the notch, what shows beside it, Home, the Library, shortcuts and motion.",
+      "pages": [
+        { "slug": "not-showing", "id": "notch-not-showing", "title": "The notch doesn't show or open", "description": "Quick checks, and why it hides in full screen." },
+        { "slug": "beside-the-notch", "id": "beside-the-notch", "title": "What shows beside the notch", "description": "Which modules get the two spots, and in what order." },
+        { "slug": "home", "id": "home", "title": "Home and widgets", "description": "Use, arrange and edit Home's widgets." },
+        { "slug": "library", "id": "library", "title": "A module isn't in the bar (the Library)", "description": "Find every module, and choose your favorites." },
+        { "slug": "shortcut", "id": "shortcut", "title": "Keyboard shortcut", "description": "Open and close the notch from any app." },
+        { "slug": "reduce-motion", "id": "reduce-motion", "title": "Reduce motion", "description": "Calmer fades instead of springs and bounces." }
+      ]
+    },
+    {
+      "slug": "now-playing",
+      "title": "Now Playing",
+      "blurb": "Music that doesn't show, controlling Music and Spotify, and the sound bars.",
+      "pages": [
+        { "slug": "music-not-showing", "id": "music-not-detected", "title": "Now Playing doesn't show my music", "description": "Checks to try when your song doesn't appear." },
+        { "slug": "controls", "id": "music-controls", "title": "Controlling Music and Spotify", "description": "What \"Allow Control…\" means, and how to change your answer." },
+        { "slug": "sound-bars", "id": "sound-bars", "title": "Sound bars and \"Follow the music\"", "description": "Choose how the little bars beside the notch move." }
+      ]
+    },
+    {
+      "slug": "shelf",
+      "title": "Shelf",
+      "blurb": "Keep files, pictures, text and links in the notch until you need them.",
+      "pages": [
+        { "slug": "basics", "id": "shelf", "title": "How the Shelf works", "description": "Adding, using, pinning and removing items." },
+        { "slug": "paste-and-clipboard", "id": "shelf-paste-and-clipboard", "title": "Pasting and clipboard history", "description": "Paste with ⌘V, and keep your last few copies." },
+        { "slug": "screenshots", "id": "shelf-screenshots", "title": "Catching new screenshots", "description": "Every screenshot you take lands on the Shelf." },
+        { "slug": "convert", "id": "shelf-convert", "title": "Converting files", "description": "Turn pictures, PDFs, sound, video and text into other formats." },
+        { "slug": "troubleshooting", "id": "shelf-troubleshooting", "title": "A drop doesn't land or an item disappears", "description": "Mission Control, the wrong screen, and missing items." }
+      ]
+    },
+    {
+      "slug": "agents",
+      "title": "Agents and AI Usage",
+      "blurb": "See your AI coding agents at work, answer them from the notch, and watch your limits.",
+      "pages": [
+        { "slug": "overview", "id": "agents", "title": "Agents: see your AI agents", "description": "Turn it on, read a row, and what the statuses mean." },
+        { "slug": "connect", "id": "agents-connect", "title": "Connect: instant alerts and Allow/Deny", "description": "Connect Claude Code, Codex, Cursor or Devin." },
+        { "slug": "cloud", "id": "agents-cloud-agents", "title": "Cloud agents", "description": "Devin cloud, Grok Build cloud agents, Codex cloud and GitHub Copilot." },
+        { "slug": "ai-usage", "id": "ai-usage", "title": "AI Usage: limits, tokens and accounts", "description": "How much of your Claude and Codex limits is left." },
+        { "slug": "troubleshooting", "id": "agents-missing", "title": "An agent is missing", "description": "Checks for empty lists, missing tools and missing buttons." }
+      ]
+    },
+    {
+      "slug": "timer-keep-awake-notes",
+      "title": "Timer, Keep Awake and Notes",
+      "blurb": "Timers and a stopwatch, keeping your Mac awake, and quick notes.",
+      "pages": [
+        { "slug": "timer", "id": "timer", "title": "Timer and Stopwatch", "description": "Several timers, a stopwatch, keys and settings." },
+        { "slug": "keep-awake", "id": "keep-awake", "title": "Keep Awake", "description": "Stop your Mac falling asleep while something runs." },
+        { "slug": "notes", "id": "notes", "title": "Notes", "description": "Write, find and drop in short notes." }
+      ]
+    },
+    {
+      "slug": "privacy-and-support",
+      "title": "Privacy and support",
+      "blurb": "What stays on your Mac, and how to tell us about a problem.",
+      "pages": [
+        { "slug": "privacy", "id": "privacy", "title": "Privacy", "description": "Everything stays on your Mac. Here's exactly what doesn't." },
+        { "slug": "report", "id": "report", "title": "Report a problem", "description": "Tell us what went wrong, with the details that help." }
+      ]
+    }
+  ]
+}

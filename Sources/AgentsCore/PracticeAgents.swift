@@ -90,7 +90,7 @@ final class PracticeAgents {
 
     private static var cloud: String { String(localized: "the cloud", comment: "Where a cloud agent runs, after 'Devin in'") }
 
-    /// A Devin cloud session waiting for a reply, with Stop and Continue.
+    /// A Devin cloud session waiting for a reply, with Stop.
     private static func cloudAskingThread(now: Date) -> AgentThread {
         var thread = AgentThread(id: cloudAskingID, tool: .devin,
                                  title: String(localized: "Move the API to v3", comment: "Practice agent thread"),
@@ -98,7 +98,7 @@ final class PracticeAgents {
                                  request: String(localized: "Waiting for your reply", comment: "Practice Devin cloud session asking"),
                                  canOpen: true, hostName: cloud)
         thread.isCloud = true
-        thread.quickReplies = [.proceed, .stop]
+        thread.quickReplies = [.stop]
         return thread
     }
 
@@ -153,17 +153,14 @@ final class PracticeAgents {
         schedule(after: 12) { center in center.reset() }
     }
 
-    /// Continue: back to work for a moment, then done. Stop: stopped. A little later everything resets.
+    /// Stop: stopped. A little later everything resets.
     func reply(_ id: String, _ reply: AgentQuickReply) {
         guard let thread = center.thread(id) else { return }
         switch reply {
-        case .proceed:
-            center.apply(.init(id: id, tool: thread.tool, at: .now, status: .working, quickReplies: [], quietly: true))
-            schedule(after: 2.5) { center in
-                center.apply(.init(id: id, tool: thread.tool, at: .now, status: .done, quietly: true))
-            }
         case .stop:
             center.apply(.init(id: id, tool: thread.tool, at: .now, status: .stopped, quickReplies: [], quietly: true))
+        case .archive:
+            center.forget(id)
         }
         schedule(after: 12) { center in center.reset() }
     }
