@@ -58,7 +58,10 @@ struct UsageHubSettings: View {
             TextField(kind == .cliProxyAPI ? String(localized: "CLIProxyAPI base URL") : String(localized: "Quota endpoint URL"),
                       text: $address)
                 .focused($focusesAddress)
-                .onAppear { focusesAddress = true }
+                .onGeometryChange(for: Bool.self) { $0.size.width > 0 && $0.size.height > 0 } action: { isLaidOut in
+                    // The inserted field can take focus once the form has laid it out.
+                    if isLaidOut { focusesAddress = true }
+                }
             SecureField(kind == .cliProxyAPI ? String(localized: "Management key") : String(localized: "Bearer token (optional)"),
                         text: $token)
             Text(kind == .cliProxyAPI
@@ -71,6 +74,7 @@ struct UsageHubSettings: View {
                 Link(String(localized: "Usage hub setup help"), destination: HelpLinks.url(.aiUsageHubs))
                 Spacer()
                 Button(String(localized: "Cancel"), action: resetForm)
+                    .keyboardShortcut(.cancelAction)
                 Button(String(localized: "Connect"), action: connect)
                     .buttonStyle(ProminentPillButtonStyle())
                     .disabled(address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
@@ -99,6 +103,7 @@ struct UsageHubSettings: View {
     }
 
     private func resetForm() {
+        focusesAddress = false
         adding = false
         kind = .cliProxyAPI
         address = ""

@@ -35,6 +35,22 @@ struct AIUsageModuleTests {
         #expect(module.menuStatus == "All accounts")
     }
 
+    @Test func homeReportsConnectedHubsWhenThereAreNoMacAccounts() throws {
+        let suite = "AIUsageHome.\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let hub = UsageHub(id: UUID(), kind: .http, name: "Fixture",
+                           url: try #require(URL(string: "https://example.test/quota")), hasToken: false)
+        defaults.set(try JSONEncoder().encode([hub]), forKey: "agents.usageHubs")
+        let center = UsageCenter(settings: AgentsSettings(defaults: defaults), stats: nil)
+        let module = AIUsageModule(center: center)
+        #expect(center.accounts.isEmpty)
+        for size in [HomeWidgetSize.small, .medium] {
+            let widget = AIUsageWidget(module: module, size: size, now: .now)
+            #expect(widget.emptyLine == String(localized: "Usage hubs"))
+        }
+    }
+
     @Test func anAccountUnderTenPercentTakesAnEar() {
         let (module, _) = makeModule()
         #expect(module.isActive)

@@ -175,19 +175,25 @@ struct AIUsageWidget: View {
             }
         } else if size == .small {
             HomeWidgetTile(symbol: module.symbol, title: module.title,
-                           line: module.center.accounts.isEmpty
-                               ? String(localized: "No accounts", comment: "Home widget: AI Usage found no accounts")
-                               : String(localized: "No limits yet", comment: "Home widget: AI Usage has no limits to show"))
+                           line: emptyLine)
         } else {
             // The same title row and centred line as the other widgets with nothing to show.
             VStack(alignment: .leading, spacing: 4) {
                 HomeWidgetHeader(symbol: module.symbol, title: module.title)
-                HomeWidgetEmptyLine(module.center.accounts.isEmpty
-                    ? String(localized: "No accounts found", comment: "Module Menu status")
-                    : String(localized: "No limits yet", comment: "Home widget: AI Usage has no limits to show"))
+                HomeWidgetEmptyLine(emptyLine)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
+    }
+
+    var emptyLine: String {
+        if !module.center.accounts.isEmpty {
+            return String(localized: "No limits yet", comment: "Home widget: AI Usage has no limits to show")
+        }
+        if module.center.hubs?.connections.isEmpty == false { return String(localized: "Usage hubs") }
+        return size == .small
+            ? String(localized: "No accounts", comment: "Home widget: AI Usage found no accounts")
+            : String(localized: "No accounts found", comment: "Module Menu status")
     }
 
     private func percent(_ left: Double, size: CGFloat) -> some View {
