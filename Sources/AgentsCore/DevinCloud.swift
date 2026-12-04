@@ -354,28 +354,25 @@ public final class DevinCloud {
                 let id = Self.idPrefix + session.sessionId
                 let previous = agents.thread(id)
                 let changed = min(now, session.updatedAt ?? now)
-                // Fell asleep while it waited for an approval: it still waits for you. Fell asleep after
-                // it finished its turn: still done, not "asleep". After a relaunch nothing is
-                // `previous`, so the remembered ones count as done too.
+                // A session that fell asleep while waiting still needs a reply, even after a relaunch.
                 if session.isAsleep {
-                    if case .needsYou(let waiting)? = previous?.status {
-                        status = .needsYou(waiting)
+                    let need: AgentNeed? = if case .needsYou(let waiting)? = previous?.status { waiting } else { nil }
+                    if need != nil || waitingIDs.contains(session.sessionId) {
+                        status = .needsYou(need ?? .input)
                         reason = String(localized: "Asleep, waiting for you", comment: "Devin cloud session: paused while it waited for the user")
-                    } else if previous?.status == .done || waitingIDs.contains(session.sessionId) {
+                    } else if previous?.status == .done {
                         (status, reason) = (.done, nil)
                     }
                 }
                 // A session that finished a while before it was first seen isn't news.
                 if previous == nil, status.isFinished, now.timeIntervalSince(changed) > AgentsCenter.keepAfterSeen { continue }
                 seen.insert(id)
-                if status.needsYou || session.awaitsReply || (session.isAsleep && status == .done) {
+                if status.needsYou {
                     waitingIDs.insert(session.sessionId)
                 } else {
                     waitingIDs.remove(session.sessionId)
                 }
-                // An asleep session won't change by itself: no checks for it.
-                // Nor for one that's over; one that takes a next message may start working again.
-                if !status.isFinished || session.awaitsReply, !session.isAsleep { stillGoing = true }
+                if !status.isFinished, !session.isAsleep { stillGoing = true }
                 if status == .working { working = true }
                 // Working rows count from the start; the others from when they began waiting or stopped.
                 let at = previous == nil && status == .working ? (session.createdAt ?? changed) : changed
@@ -413,8 +410,13 @@ public final class DevinCloud {
 
     /// Keep the current status while Devin handles the action, and hide its button until Devin answers.
     func send(_ reply: AgentQuickReply, to id: String) {
-        guard phase == .connected, let token = token ?? (try? store.read()), let org = identity?.sessionsOrg,
-              id.hasPrefix(Self.idPrefix), actions[id] == nil, agents?.thread(id) != nil else { return }
+        guard phase == .connected, id.hasPrefix(Self.idPrefix),
+              actions[id] == nil, let thread = agents?.thread(id) else { return }
+        guard let token = token ?? (try? store.read()) else {
+            showActionProblem(Self.keyUnreadable, on: thread)
+            return
+        }
+        guard let org = identity?.sessionsOrg else { return }
         let session = String(id.dropFirst(Self.idPrefix.count))
         actionProblem = nil
         agents?.setQuickReplyFeedback(reply.pendingTitle, replies: [], for: id)
@@ -435,9 +437,10 @@ public final class DevinCloud {
                 default:
                     String(localized: "Couldn't change that Devin session. Open it in Devin to see its state.", comment: "Devin cloud: a session action failed")
                 }
-                self.actionProblem = message
                 if let current = self.agents?.thread(id) {
-                    self.agents?.setQuickReplyFeedback(message, replies: Self.replies(for: current.status), for: id)
+                    self.showActionProblem(message, on: current)
+                } else {
+                    self.actionProblem = message
                 }
                 return
             }
@@ -455,6 +458,11 @@ public final class DevinCloud {
             self.checking = nil
             self.check()
         }
+    }
+
+    private func showActionProblem(_ message: String, on thread: AgentThread) {
+        actionProblem = message
+        agents?.setQuickReplyFeedback(message, replies: Self.replies(for: thread.status), for: thread.id)
     }
 
     /// A check is planned (something runs or waits).

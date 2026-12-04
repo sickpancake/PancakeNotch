@@ -142,8 +142,7 @@ struct DevinCloudTests {
         #expect(status("resuming") == .working)
         #expect(status("running", "working") == .working)
         #expect(status("running") == .working)
-        // Finished its turn and waits for the next message: done, not "needs you".
-        #expect(status("running", "waiting_for_user") == .done)
+        #expect(status("running", "waiting_for_user") == .needsYou(.input))
         #expect(status("running", "waiting_for_approval") == .needsYou(.permission))
         #expect(status("running", "finished") == .done)
         #expect(status("exit") == .done)
@@ -250,6 +249,25 @@ struct DevinCloudTests {
         await cloud.settle()
         #expect(cloud.problem == nil)
         #expect(agents.threads.count == 1)
+    }
+
+    @Test func aSessionActionReportsAnUnreadableKeyWithoutChangingTheSession() async throws {
+        let fake = FakeDevin(), defaults = UserDefaults(suiteName: "DevinCloudTests.\(UUID().uuidString)")!
+        let store = LockableStore(MemoryStore("cog_secret123"))
+        store.isLocked = true
+        defaults.set(true, forKey: "devinCloud.connected")
+        let cloud = DevinCloud(defaults: defaults, store: store, send: fake.send)
+        let agents = AgentsCenter(settings: settings())
+        cloud.follow(agents: agents, usage: nil)
+        defer { cloud.follow(agents: nil, usage: nil) }
+        let id = "devin-cloud:devin-w"
+        agents.apply(.init(id: id, tool: .devin, at: .now, status: .working, quickReplies: [.stop]))
+        agents.quickReply(.stop, to: try #require(agents.thread(id)))
+        #expect(agents.thread(id)?.status == .working)
+        #expect(agents.thread(id)?.quickReplies == [.stop])
+        #expect(agents.thread(id)?.quickReplyNotice == DevinCloud.keyUnreadable)
+        #expect(cloud.problem == DevinCloud.keyUnreadable)
+        #expect(fake.requests.isEmpty)
     }
 
     @Test func connectingSavesTheKeyAndOnlyTalksToDevin() async throws {
@@ -366,9 +384,19 @@ struct DevinCloudTests {
         #expect(!agents.isBusy)
         #expect(cloud.hasScheduledCheck)
 
-        // It finishes its turn and waits for the next message: done, which pops up, and it's
-        // still looked at since a reply sets it working again.
+        // A clarification question needs attention and cannot be mistaken for a finished session.
         fake.sessions = page(session("devin-w", status: "running", detail: "waiting_for_user", title: "Add dark mode",
+                                     created: now.addingTimeInterval(-300), updated: now))
+        cloud.check()
+        await cloud.settle()
+        #expect(agents.threads.first?.status == .needsYou(.input))
+        #expect(agents.threads.first?.request == "Waiting for your reply")
+        #expect(agents.threads.first?.quickReplies == [.stop])
+        #expect(agents.attention == .needsYou(count: 1))
+        #expect(alerts == [.needsYou])
+        #expect(cloud.hasScheduledCheck)
+
+        fake.sessions = page(session("devin-w", status: "running", detail: "finished", title: "Add dark mode",
                                      created: now.addingTimeInterval(-300), updated: now))
         cloud.check()
         await cloud.settle()
@@ -376,8 +404,8 @@ struct DevinCloudTests {
         #expect(agents.threads.first?.request == nil)
         #expect(agents.threads.first?.quickReplies == [.archive])
         #expect(agents.attention == .finished(count: 1))
-        #expect(alerts == [.finished])
-        #expect(cloud.hasScheduledCheck)
+        #expect(alerts == [.needsYou, .finished])
+        #expect(!cloud.hasScheduledCheck)
 
         // Archived (gone from the list) after that: still done.
         fake.sessions = page()
@@ -434,7 +462,7 @@ struct DevinCloudTests {
         #expect(agents.threads.first { $0.id == "devin-cloud:devin-x" }?.status == .stopped)
     }
 
-    @Test func aSessionThatFinishedItsTurnStaysDoneAsleepAndAfterARelaunch() async throws {
+    @Test func aSessionWaitingForAReplyStillNeedsYouAfterSleepAndRelaunch() async throws {
         let now = Date()
         let defaults = UserDefaults(suiteName: "DevinCloudTests.\(UUID().uuidString)")!
         let store = MemoryStore()
@@ -445,26 +473,26 @@ struct DevinCloudTests {
         first.follow(agents: agents, usage: nil)
         _ = await first.connect(token: "cog_secret123")
         await first.settle()
-        #expect(agents.threads.first?.status == .done)
-        #expect(agents.attention == nil)
+        #expect(agents.threads.first?.status == .needsYou(.input))
+        #expect(agents.attention == .needsYou(count: 1))
 
-        // It falls asleep: still done (no "Asleep"), with Archive, and nothing is planned.
+        // There is no need to poll until the user answers or reopens the list.
         fake.sessions = page(session("devin-w", status: "suspended", detail: "inactivity", created: now.addingTimeInterval(-600), updated: now))
         first.check()
         await first.settle()
-        #expect(agents.threads.first?.status == .done)
-        #expect(agents.threads.first?.quickReplies == [.archive])
+        #expect(agents.threads.first?.status == .needsYou(.input))
+        #expect(agents.threads.first?.quickReplies == [.stop])
         #expect(!first.hasScheduledCheck)
 
-        // Relaunched: no `previous` thread, yet the remembered session is still done.
+        // Relaunched: no previous row, yet the remembered session still needs a reply.
         let relaunchedAgents = AgentsCenter(settings: settings())
         let relaunched = DevinCloud(defaults: defaults, store: store, send: fake.send)
         relaunched.follow(agents: relaunchedAgents, usage: nil)
         await relaunched.settle()
         let row = try #require(relaunchedAgents.threads.first)
-        #expect(row.status == .done)
-        #expect(row.request == nil)
-        #expect(relaunchedAgents.attention == nil)
+        #expect(row.status == .needsYou(.input))
+        #expect(row.request == "Asleep, waiting for you")
+        #expect(relaunchedAgents.attention == .needsYou(count: 1))
 
         // Given more to do: working again, and it's forgotten.
         fake.sessions = page(session("devin-w", status: "running", detail: "working", created: now.addingTimeInterval(-600), updated: now))

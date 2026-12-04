@@ -249,7 +249,7 @@ struct CloudAgentsTests {
         func session(_ id: String, _ detail: String, status: String = "running") -> String {
             #"{"session_id": "\#(id)", "status": "\#(status)", "status_detail": "\#(detail)", "url": "https://app.devin.ai/sessions/\#(id)", "created_at": \#(now), "updated_at": \#(now), "user_id": "me"}"#
         }
-        let finished = session("devin-d", "waiting_for_user")
+        let finished = session("devin-d", "finished")
         let stopped = session("devin-r", "user_request", status: "suspended")
         fake.sessions = #"{"items": [\#(session("devin-r", "working")), \#(finished)], "has_next_page": false}"#
         let cloud = DevinCloud(defaults: defaults(), store: DevinCloudTests.MemoryStore(), send: fake.send)

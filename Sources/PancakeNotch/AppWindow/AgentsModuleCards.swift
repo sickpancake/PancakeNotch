@@ -8,6 +8,7 @@ import SwiftUI
 struct AgentsModuleCard: View {
     let context: AppContext
     @Binding var showsSettings: Bool
+    let revealCloudKey: (CloudService) -> Void
     let learn: () -> Void
 
     private let points = [
@@ -30,7 +31,7 @@ struct AgentsModuleCard: View {
             showsSettings: $showsSettings,
             learn: learn
         ) {
-            AgentsSettingsRows(settings: context.agentsSettings, connector: context.connector)
+            AgentsSettingsRows(settings: context.agentsSettings, connector: context.connector, revealCloudKey: revealCloudKey)
         }
     }
 }
@@ -166,6 +167,7 @@ struct HairlineRows<Content: View>: View {
 struct AgentsSettingsRows: View {
     @Bindable var settings: AgentsSettings
     let connector: AgentConnector
+    var revealCloudKey: (CloudService) -> Void = { _ in }
 
     var body: some View {
         HairlineRows {
@@ -187,7 +189,7 @@ struct AgentsSettingsRows: View {
             }
             if let cloud = connector.cloudAgents {
                 ForEach([CloudService.cursor, .github, .codex], id: \.self) { service in
-                    CloudServiceRow(service: service, cloud: cloud)
+                    CloudServiceRow(service: service, cloud: cloud) { revealCloudKey(service) }
                 }
             }
             if let problem = connector.problem {
@@ -370,6 +372,7 @@ private struct DevinCloudRow: View {
                         .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(AppPalette.hairlineStrong))
                         .focused($isTyping)
                         .onAppear { isTyping = true }
+                        .onDisappear { isTyping = false }
                         .onSubmit(save)
                         .onExitCommand(perform: cancel)
                         .disabled(cloud.phase == .connecting)
@@ -424,18 +427,21 @@ private struct DevinCloudRow: View {
     }
 
     private func cancel() {
+        isTyping = false
         draft = nil
         failure = nil
         cloud.cancelConnect()
     }
 
     private func save() {
-        guard let token = draft, cloud.phase != .connecting else { return }
+        guard let token = draft, !token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              cloud.phase != .connecting else { return }
         Task {
             if let reason = await cloud.connect(token: token) {
                 failure = reason
             } else if cloud.phase == .connected {
                 // Nil is also a connect that was cancelled: only one that connected closes the form.
+                isTyping = false
                 draft = nil
                 failure = nil
             }
@@ -708,6 +714,7 @@ private struct AccountRow: View {
 private struct CloudServiceRow: View {
     let service: CloudService
     let cloud: CloudAgents
+    let revealKey: () -> Void
     /// The key being pasted; nil when not connecting with one.
     @State private var draft: String?
     @FocusState private var isTyping: Bool
@@ -735,7 +742,12 @@ private struct CloudServiceRow: View {
                         .background(AppPalette.hover, in: .rect(cornerRadius: 8, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(AppPalette.hairlineStrong))
                         .focused($isTyping)
-                        .onAppear { isTyping = true }
+                        .id(ModulesView.cloudKeyAnchor(service))
+                        .onAppear {
+                            isTyping = true
+                            revealKey()
+                        }
+                        .onDisappear { isTyping = false }
                         .onSubmit(save)
                         .onExitCommand(perform: cancel)
                         .disabled(state == .checking)
@@ -803,15 +815,20 @@ private struct CloudServiceRow: View {
     }
 
     private func cancel() {
+        isTyping = false
         draft = nil
         cloud.cancelConnect(service)
     }
 
     private func save() {
-        guard let key = draft, cloud.state(service) != .checking else { return }
+        guard let key = draft, !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              cloud.state(service) != .checking else { return }
         Task {
             // Nil is also a connect that was cancelled: only one that connected closes the form.
-            if await cloud.connect(service, key: key) == nil, cloud.keyed.contains(service) { draft = nil }
+            if await cloud.connect(service, key: key) == nil, cloud.keyed.contains(service) {
+                isTyping = false
+                draft = nil
+            }
         }
     }
 

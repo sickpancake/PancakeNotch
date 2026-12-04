@@ -6,7 +6,7 @@ so write them for people using the app: short, plain, no code talk.
 ## Unreleased
 
 - **Grok Build cloud agents and Copilot sign-in in Agents.** Agents settings now has a Cloud accounts section: connect Devin, Grok Build (Cursor's cloud agents, renamed) and GitHub Copilot there, and their cloud agents show up next to your other agents. Grok Build and Copilot take a key you paste, kept in your Keychain; Copilot still works with the GitHub CLI too. The open Agents list has a Cloud accounts button that takes you there.
-- **Devin cloud sessions are working or done.** A session that finished and waits for your next message now shows as done instead of "Waiting for your reply". Its Continue button is gone.
+- **Devin cloud sessions distinguish replies from completed work.** If Devin needs your reply, the session stays under Needs you. Open the session in Devin to answer.
 - **Stop a running Devin cloud session, archive a finished one.** A running session's row has Stop, which puts it to sleep. Once it's done or stopped the button is Archive, which archives it in Devin and takes it off the list.
 - **The GitHub CLI is found in more places.** PancakeNotch now checks common locations for `gh`, including MacPorts, Nix, mise and asdf. It tells you when `gh` is too old or signed in with a token.
 - **Copilot with a token says what GitHub answered.** Its row in Cloud accounts now shows how many tasks GitHub lists for the token, so an empty list is plain to see.

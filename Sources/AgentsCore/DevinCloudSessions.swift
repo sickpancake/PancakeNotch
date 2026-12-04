@@ -79,9 +79,7 @@ struct DevinCloudSession: Decodable, Equatable, Sendable {
         case "running":
             switch statusDetail {
             case "waiting_for_user":
-                // Devin says this whenever it has finished what it was asked and waits for the next
-                // message, which is nearly always "done", so that's what it shows as (`awaitsReply`).
-                return (.done, nil)
+                return (.needsYou(.input), String(localized: "Waiting for your reply", comment: "Devin cloud session: it needs user input"))
             case "waiting_for_approval":
                 return (.needsYou(.permission), String(localized: "Waiting for your approval", comment: "Devin cloud session: it waits for an approval"))
             case "finished":
@@ -112,9 +110,6 @@ struct DevinCloudSession: Decodable, Equatable, Sendable {
             return nil
         }
     }
-
-    /// Finished its turn and takes a next message: shown as done.
-    var awaitsReply: Bool { status == "running" && statusDetail == "waiting_for_user" }
 
     /// Paused for inactivity: it waits for the user to wake it, and won't change by itself.
     var isAsleep: Bool { status == "suspended" && (statusDetail == "inactivity" || statusDetail == nil) }
