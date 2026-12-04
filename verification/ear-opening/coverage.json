@@ -1,6 +1,6 @@
 {
-  "sync_commit": "cc8f989e2a55603c7b38d4c4c04d360b8903e1cc",
-  "toolchain": "Apple Swift 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1), SDK selected by scripts/swift.sh; Python 3.14.9",
+  "sync_commit": "f6b438c15613234253e8ad648ee7fad6c3e5acde",
+  "toolchain": "Apple Swift 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1), SDK selected by scripts/swift.sh; Python 3.9.6",
   "sha256": {
     "Sources/NotchCore/EarAllocator.swift": "6156b64fb185c49f443085beb581e2b783eb3cee3f1e645b65b308b43ce5374d",
     "Sources/NotchCore/NotchViewModel.swift": "6c1c00e38b0f875c90e72403f922c789b615c8f3a890ae946327ab3b4c63ea46",
@@ -9,7 +9,7 @@
     "Sources/ModuleTimer/TimerModule.swift": "c1dcee9e27fea1493fede55999fb27e7a4ef2ee9c77d3230f0994ac7ca3e22ce",
     "Sources/ModuleKeepAwake/KeepAwakeModule.swift": "dd86ffe72b23807ecfcbeba966fa1265f1fc302cfa0e03ca17f0c08ceb2b0cc8",
     "Sources/ModuleAgents/AgentsModule.swift": "3c5204a6c7a516d6192a2a273969451d7b71141870db739649af34dbd198ae10",
-    "Sources/ModuleAgents/AIUsageModule.swift": "30108cbb6d10eee301cbd13605863d1e57c5cff15a42fca8c0a3e0a2c5bdf5b9",
+    "Sources/ModuleAgents/AIUsageModule.swift": "fa403000aeca977a3e772cd1f07c2727333188b058cbf0a463b2bc91ed4e7f64",
     "Sources/ModuleShelf/ShelfModule.swift": "d722a44974bd303e9fba88485dae1b5289e813c01207bdf902d24a2ac9c48f1b",
     "Sources/ModuleShelf/ShelfPreviewModule.swift": "abc4b7fdfabc307b0fb966107b13bcea0ce565624b52faaacfb065a679048285"
   }
