@@ -244,6 +244,15 @@ private struct AgentRow: View {
         let lines = AgentsText.rowLines(thread.approval?.review)
         VStack(alignment: .leading, spacing: 0) {
             summary
+            if let notice = thread.quickReplyNotice {
+                Text(notice)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.white.opacity(0.8))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 9)
+                    .accessibilityHidden(true)
+            }
             // A command or a file to read, whole, under the title: Allow approves exactly this.
             if !lines.isEmpty {
                 RequestLines(lines: lines)
@@ -609,7 +618,7 @@ struct QuickReplyButtons: View {
             }
             if thread.quickReplies.contains(.archive) {
                 AnswerButton(title: AgentQuickReply.archive.title, label: String(localized: "Archive this \(thread.tool.name) session"),
-                             help: String(localized: "Archive this session in \(thread.tool.name). It leaves this list; you can unarchive it there.")) {
+                             help: String(localized: "Archive this session and its child sessions in \(thread.tool.name).")) {
                     module.center.quickReply(.archive, to: thread)
                 }
             }

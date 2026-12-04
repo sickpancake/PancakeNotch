@@ -534,6 +534,13 @@ public final class AgentsCenter {
         storage[id]?.checks = checks
     }
 
+    func setQuickReplyFeedback(_ notice: String?, replies: [AgentQuickReply], for id: String) {
+        guard var thread = storage[id] else { return }
+        thread.quickReplyNotice = notice
+        thread.quickReplies = replies
+        storage[id] = thread
+    }
+
     func clearChecks() {
         for (id, thread) in storage where thread.checks != nil { storage[id]?.checks = nil }
     }

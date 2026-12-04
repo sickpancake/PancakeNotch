@@ -33,30 +33,25 @@ struct CloudAgentsTests {
 
     // MARK: Finding and running the tools
 
-    @Test func theUsersShellFindsAToolOffTheUsualPaths() throws {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "CloudAgentsTests-\(UUID().uuidString)")
+    @Test func gitHubCLIIsFoundOnlyInTheFoldersSearched() throws {
+        let temporary = ProcessInfo.processInfo.environment["TMPDIR"].map { URL(fileURLWithPath: $0) }
+            ?? FileManager.default.temporaryDirectory
+        let folder = temporary.appending(path: "CloudAgentsTests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        func program(_ name: String, _ script: String) throws -> URL {
-            let url = folder.appending(path: name)
-            try "#!/bin/sh\n\(script)\n".write(to: url, atomically: true, encoding: .utf8)
-            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
-            return url
-        }
-        let gh = try program("gh", "exit 0")
-        // A shell whose profile prints things of its own before the answer.
-        let shell = try program("shell", "echo 'Welcome back!'; echo '\(gh.path)'; echo")
-        #expect(CloudCommand.askShell(for: "gh", home: folder, shell: shell.path)?.path == gh.path)
-        // Not found, something that isn't a program, or another tool: nothing.
-        #expect(CloudCommand.askShell(for: "gh", home: folder, shell: try program("none", "echo 'gh not found'; exit 1").path) == nil)
-        #expect(CloudCommand.askShell(for: "gh", home: folder, shell: try program("wrong", "echo '\(folder.path)/missing/gh'; echo '\(shell.path)'").path) == nil)
-        #expect(CloudCommand.askShell(for: "gh", home: folder, shell: folder.appending(path: "no-such-shell").path) == nil)
-        // The real shell is asked the way Terminal would find it.
-        let found = CloudCommand.askShell(for: "sh", home: FileManager.default.homeDirectoryForCurrentUser, shell: "/bin/zsh")
-        #expect(found?.lastPathComponent == "sh")
-        // Where gh is usually installed, MacPorts and Nix included.
-        #expect(CloudCommand.ghFolders(home: folder).contains("/opt/local/bin"))
-        #expect(CloudCommand.ghFolders(home: folder).contains(folder.appending(path: ".nix-profile/bin").path))
+        let bin = folder.appending(path: ".nix-profile/bin")
+        let gh = bin.appending(path: "gh")
+        try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: folder.appending(path: "gh"), withIntermediateDirectories: false)
+        let executable = folder.appending(path: "custom-gh")
+        try "#!/bin/sh\nexit 0\n".write(to: executable, atomically: false, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: executable.path)
+        try FileManager.default.createSymbolicLink(at: gh, withDestinationURL: executable)
+        #expect(CloudCommand.ghBinary(in: [folder.path]) == nil)
+        #expect(CloudCommand.ghBinary(in: [folder.path, bin.path])?.path == gh.path)
+        let folders = CloudCommand.ghFolders(home: folder)
+        #expect(folders.contains("/opt/local/bin"))
+        #expect(folders.contains(bin.path))
     }
 
     @Test func aToolsErrorsAreKeptApartFromItsAnswer() throws {
@@ -277,6 +272,7 @@ struct CloudAgentsTests {
         await fake.arrived()
         #expect(agents.thread("devin-cloud:devin-r")?.status == .working)
         #expect(agents.thread("devin-cloud:devin-r")?.quickReplies == [])
+        #expect(agents.thread("devin-cloud:devin-r")?.quickReplyNotice == AgentQuickReply.stop.pendingTitle)
         fake.release()
         await cloud.settle()
         #expect(fake.requests.filter { $0.httpMethod == "POST" }.compactMap { $0.url?.path() } == [stopPath])
@@ -285,6 +281,8 @@ struct CloudAgentsTests {
         cloud.check()
         await cloud.settle()
         #expect(cloud.problem != nil)
+        #expect(agents.thread("devin-cloud:devin-r")?.quickReplyNotice == cloud.problem)
+        #expect(agents.thread("devin-cloud:devin-d")?.quickReplyNotice == nil)
 
         fake.actionStatus = 200
         fake.sessions = #"{"items": [\#(stopped), \#(finished)], "has_next_page": false}"#
@@ -293,12 +291,14 @@ struct CloudAgentsTests {
         #expect(cloud.problem == nil)
         #expect(agents.thread("devin-cloud:devin-r")?.status == .stopped)
         #expect(agents.thread("devin-cloud:devin-r")?.quickReplies == [.archive])
+        #expect(agents.thread("devin-cloud:devin-r")?.quickReplyNotice == nil)
 
         fake.hold()
         agents.quickReply(.archive, to: done)
         await fake.arrived()
         #expect(agents.thread("devin-cloud:devin-d")?.status == .done)
         #expect(agents.thread("devin-cloud:devin-d")?.quickReplies == [])
+        #expect(agents.thread("devin-cloud:devin-d")?.quickReplyNotice == AgentQuickReply.archive.pendingTitle)
         fake.sessions = #"{"items": [\#(stopped)], "has_next_page": false}"#
         fake.release()
         await cloud.settle()

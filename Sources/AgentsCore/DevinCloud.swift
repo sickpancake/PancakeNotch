@@ -414,10 +414,10 @@ public final class DevinCloud {
     /// Keep the current status while Devin handles the action, and hide its button until Devin answers.
     func send(_ reply: AgentQuickReply, to id: String) {
         guard phase == .connected, let token = token ?? (try? store.read()), let org = identity?.sessionsOrg,
-              id.hasPrefix(Self.idPrefix), actions[id] == nil, let thread = agents?.thread(id) else { return }
+              id.hasPrefix(Self.idPrefix), actions[id] == nil, agents?.thread(id) != nil else { return }
         let session = String(id.dropFirst(Self.idPrefix.count))
         actionProblem = nil
-        agents?.apply(.init(id: id, tool: thread.tool, at: .now, quickReplies: []))
+        agents?.setQuickReplyFeedback(reply.pendingTitle, replies: [], for: id)
         let api = DevinCloudAPI(token: token, send: send)
         actions[id] = Task { [weak self] in
             guard !Task.isCancelled else { return }
@@ -429,14 +429,15 @@ public final class DevinCloud {
             } catch {
                 guard let self, !Task.isCancelled else { return }
                 self.actions[id] = nil
-                if let current = self.agents?.thread(id) {
-                    self.agents?.apply(.init(id: id, tool: current.tool, at: .now, quickReplies: Self.replies(for: current.status)))
-                }
-                self.actionProblem = switch error {
+                let message = switch error {
                 case .forbidden:
                     String(localized: "Your token can't change this Devin session. Open it in Devin to stop or archive it.", comment: "Devin cloud: action permission denied")
                 default:
                     String(localized: "Couldn't change that Devin session. Open it in Devin to see its state.", comment: "Devin cloud: a session action failed")
+                }
+                self.actionProblem = message
+                if let current = self.agents?.thread(id) {
+                    self.agents?.setQuickReplyFeedback(message, replies: Self.replies(for: current.status), for: id)
                 }
                 return
             }
@@ -444,7 +445,11 @@ public final class DevinCloud {
             self.actions[id] = nil
             self.waitingIDs.remove(session)
             self.defaults.set(self.waitingIDs.sorted(), forKey: Self.waitingKey)
-            if reply == .archive { self.agents?.forget(id) }
+            if reply == .archive {
+                self.agents?.forget(id)
+            } else {
+                self.agents?.setQuickReplyFeedback(nil, replies: [], for: id)
+            }
             // Discard a list fetched before the action succeeded. A fresh list can show an unarchived session again.
             self.checking?.cancel()
             self.checking = nil

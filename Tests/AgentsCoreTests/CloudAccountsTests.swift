@@ -100,7 +100,7 @@ struct CloudAccountsTests {
         }
     }
 
-    private let key = "key_0123456789abcdef"
+    private let key = "crsr_0123456789abcdef"
     private let token = "github_pat_0123456789abcdef"
     private func stamp(_ ago: TimeInterval = 0) -> String { Date(timeIntervalSinceNow: -ago).ISO8601Format() }
     private func defaults() -> UserDefaults { UserDefaults(suiteName: "CloudAccountsTests.\(UUID().uuidString)")! }
@@ -148,12 +148,12 @@ struct CloudAccountsTests {
         api.answer("/v1/agents", #"{"items": []}"#)
         api.answer("/agents/tasks", #"{"tasks": []}"#)
         _ = try await CloudAccountAPI(service: .cursor, token: key, send: api.send).tasks()
-        _ = try await CloudAccountAPI(service: .github, token: key, send: api.send).tasks()
+        _ = try await CloudAccountAPI(service: .github, token: token, send: api.send).tasks()
         #expect(api.requests.map { $0.url?.scheme } == ["https", "https"])
         #expect(api.requests.map { $0.url?.host() } == ["api.cursor.com", "api.github.com"])
         #expect(api.requests.allSatisfy { ($0.httpMethod ?? "GET") == "GET" && $0.httpBody == nil })
-        #expect(api.requests.allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == "Bearer \(key)" })
-        #expect(api.requests.allSatisfy { $0.url?.absoluteString.contains(key) == false })
+        #expect(api.requests.map { $0.value(forHTTPHeaderField: "Authorization") } == ["Bearer \(key)", "Bearer \(token)"])
+        #expect(api.requests.allSatisfy { $0.url?.absoluteString.contains(key) == false && $0.url?.absoluteString.contains(token) == false })
     }
 
     @Test func whatCursorDoesNotSayIsNeverTakenForFinished() async throws {
@@ -190,7 +190,7 @@ struct CloudAccountsTests {
           "archived_at": null, "created_at": "2025-01-01T00:00:00Z", "updated_at": "2025-01-01T01:00:00Z"
         }]}
         """)
-        let found = try await CloudAccountAPI(service: .github, token: key, send: api.send).tasks()
+        let found = try await CloudAccountAPI(service: .github, token: token, send: api.send).tasks()
         #expect(found.complete)
         #expect(found.tasks.map(\.id) == ["a1b2c3d4-e5f6-7890-abcd-ef1234567890"])
         #expect(found.tasks.first?.title == "Fix the login button on the homepage")
@@ -203,10 +203,10 @@ struct CloudAccountsTests {
     @Test func anOversizedAnswerIsNotReadAndExtraRowsAreLeftOut() async throws {
         let api = FakeAPI()
         api.answer("/agents/tasks", #"{"tasks": [], "pad": ""# + String(repeating: "a", count: 4_000_000) + #""}"#)
-        await #expect(throws: CloudAccountAPI.Failure.unavailable) { try await CloudAccountAPI(service: .github, token: key, send: api.send).tasks() }
+        await #expect(throws: CloudAccountAPI.Failure.unavailable) { try await CloudAccountAPI(service: .github, token: token, send: api.send).tasks() }
         let rows = (0..<150).map { #"{"id": "t\#($0)", "state": "in_progress"}"# }.joined(separator: ",")
         api.answer("/agents/tasks", #"{"tasks": [\#(rows)]}"#)
-        let found = try await CloudAccountAPI(service: .github, token: key, send: api.send).tasks()
+        let found = try await CloudAccountAPI(service: .github, token: token, send: api.send).tasks()
         #expect(found.tasks.count == 100)
         #expect(!found.complete)
     }
@@ -221,7 +221,7 @@ struct CloudAccountsTests {
           {"id": "t4", "state": "brand_new"}
         ]}
         """)
-        let found = try await CloudAccountAPI(service: .github, token: key, send: api.send).tasks()
+        let found = try await CloudAccountAPI(service: .github, token: token, send: api.send).tasks()
         #expect(found.tasks.map(\.id) == ["t1", "t2", "t3"])
         #expect(found.tasks.map(\.status) == [.needsYou(.input), .working, .failed])
         #expect(found.tasks[0].page?.absoluteString == "https://github.com/me/app/tasks/t1")
@@ -654,15 +654,34 @@ struct CloudAccountsTests {
         }
         #expect(await cloud.connect(.cursor, key: "cog_0123456789abcdef") == CloudAgents.belongsElsewhere(.devin, not: "Grok Build"))
         #expect(await cloud.connect(.github, key: key) == CloudAgents.belongsElsewhere(.cursor, not: "GitHub Copilot"))
-        #expect(await cloud.connect(.github, key: "crsr_0123456789abcdef") == CloudAgents.belongsElsewhere(.cursor, not: "GitHub Copilot"))
         #expect(await cloud.connect(.github, key: "apk_user_0123456789") == CloudAgents.belongsElsewhere(.devin, not: "GitHub Copilot"))
+        for other in ["unknown_0123456789abcdef", "key_0123456789abcdef"] {
+            #expect(await cloud.connect(.cursor, key: other)?.contains("crsr_") == true)
+            #expect(await cloud.connect(.github, key: other)?.contains("github_pat_") == true)
+        }
+        #expect(await cloud.connect(.github, key: "ghp_0123456789abcdef")?.contains("github_pat_") == true)
+        #expect(await cloud.connect(.github, key: "github_pat_")?.contains("github_pat_") == true)
+        #expect(await cloud.connect(.cursor, key: "crsr_01234:6789")?.contains("crsr_") == true)
         #expect(api.requests.isEmpty)
         #expect(store.read() == nil)
         #expect(cloud.problems.values.allSatisfy { !$0.contains("0123456789") })
-        // A key whose start says nothing is left to the service to judge.
         #expect(CloudKeyMaker.of("0123456789abcdef") == nil)
         #expect(CloudKeyMaker.of(key) == .cursor)
         #expect(CloudKeyMaker.of(token) == .github)
+    }
+
+    @Test func aPreviouslySavedKeyOfTheWrongFormatIsNeverSent() async {
+        let api = FakeAPI(), saved = defaults(), tools = CloudAgentsTests.FakeTools()
+        saved.set(["github"], forKey: "cloudAgents.services")
+        saved.set(["github"], forKey: "cloudAgents.keyed")
+        let store = DevinCloudTests.MemoryStore("unknown_0123456789abcdef")
+        let cloud = cloud(api, defaults: saved, store: store, tools: tools)
+        let agents = AgentsCenter(settings: AgentsSettings(defaults: defaults()))
+        cloud.follow(agents: agents)
+        await cloud.settle()
+        #expect(cloud.problems[.github]?.contains("github_pat_") == true)
+        #expect(api.requests.isEmpty)
+        #expect(tools.runs.isEmpty)
     }
 
     // MARK: Runs left for later

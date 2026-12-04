@@ -76,19 +76,13 @@ enum CloudCommand {
         return Output(status: process.terminationStatus, data: data, message: String(decoding: said.withLock { $0 }, as: UTF8.self))
     }
 
-    /// The tool's program. Codex: a command-line install, then the one inside its app. `gh`: where
-    /// it's usually installed, then wherever the user's own shell finds it, since an app started
-    /// from the Dock doesn't get the shell's PATH (Nix, mise, asdf, MacPorts, a folder of one's own).
+    /// Find the tool directly in supported install locations.
     static func binary(_ program: Program, home: URL) -> URL? {
         switch program {
         case .codex:
             return CodexLimitsRequest.binary(home: home)
         case .gh:
-            if let found = ghFolders(home: home).lazy.map({ URL(fileURLWithPath: $0).appending(path: "gh") }).first(where: isExecutable) { return found }
-            if let known = shellFound.withLock({ $0 }), isExecutable(known) { return known }
-            let found = askShell(for: "gh", home: home)
-            shellFound.withLock { $0 = found }
-            return found
+            return ghBinary(in: ghFolders(home: home))
         }
     }
 
@@ -98,22 +92,11 @@ enum CloudCommand {
                 .map { home.appending(path: $0).path }
     }
 
-    private static func isExecutable(_ url: URL) -> Bool { FileManager.default.isExecutableFile(atPath: url.path) }
-
-    /// What the shell found last time, so it's only asked again when that's gone.
-    private static let shellFound = OSAllocatedUnfairLock<URL?>(initialState: nil)
-
-    /// Asks the user's login shell where `tool` is, the way Terminal would find it. Only the name of
-    /// a tool of PancakeNotch's own choosing goes in the command, never anything from outside.
-    static func askShell(for tool: String, home: URL, shell: String? = nil) -> URL? {
-        let shell = shell ?? getpwuid(getuid()).flatMap { $0.pointee.pw_shell }.map { String(cString: $0) } ?? "/bin/zsh"
-        guard isExecutable(URL(fileURLWithPath: shell)) else { return nil }
-        // Login and interactive, so both kinds of profile (.zprofile and .zshrc) get to set PATH.
-        let environment = ["HOME": home.path, "USER": NSUserName(), "SHELL": shell, "TERM": "dumb", "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"]
-        guard let output = launch(URL(fileURLWithPath: shell), ["-l", "-i", "-c", "command -v \(tool)"], environment: environment, timeout: 5) else { return nil }
-        // A profile may print things of its own: the answer is the last line that is a program.
-        return String(decoding: output.data, as: UTF8.self).split(whereSeparator: \.isNewline).reversed().lazy
-            .map { URL(fileURLWithPath: String($0).trimmingCharacters(in: .whitespaces)) }
-            .first { $0.path.hasPrefix("/") && $0.lastPathComponent == tool && isExecutable($0) }
+    static func ghBinary(in folders: [String]) -> URL? {
+        folders.lazy.map { URL(fileURLWithPath: $0).appending(path: "gh") }.first { candidate in
+            let target = candidate.resolvingSymlinksInPath()
+            return (try? target.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
+                && FileManager.default.isExecutableFile(atPath: target.path)
+        }
     }
 }

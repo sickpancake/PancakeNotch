@@ -94,8 +94,10 @@ public struct AgentThread: Identifiable, Equatable, Sendable {
     /// A finished cloud agent's pull request, and where its CI checks stand (when they're read).
     public var pullRequest: URL?
     public var checks: PullRequestChecks?
-    /// What its row answers right away (a cloud session waiting for its next message).
+    /// Actions currently offered on the cloud session's row.
     public var quickReplies: [AgentQuickReply] = []
+    /// Progress or failure for an action the user started on this row.
+    public var quickReplyNotice: String?
     /// The user has seen it finished (the list was on screen).
     public var isSeen: Bool
     /// The helpers it started that are still working, oldest first. Shown under it, never as threads.
@@ -204,6 +206,13 @@ public enum AgentQuickReply: String, Equatable, Sendable, CaseIterable {
         switch self {
         case .stop: String(localized: "Stop", comment: "Quick reply to a cloud agent: stop for now")
         case .archive: String(localized: "Archive", comment: "Quick reply to a cloud agent that's done: archive its session")
+        }
+    }
+
+    var pendingTitle: String {
+        switch self {
+        case .stop: String(localized: "Stopping in Devin…", comment: "Devin session action in progress")
+        case .archive: String(localized: "Archiving in Devin…", comment: "Devin session action in progress")
         }
     }
 }

@@ -223,7 +223,7 @@ public final class CloudAgents {
         switch service {
         case .cursor: String(localized: "Connect with a Grok Build API key", comment: "Grok Build cloud agents in Settings: no key is stored")
         case .codex: String(localized: "Install Codex, then sign in with ChatGPT", comment: "Codex cloud in Settings: the Codex CLI or app isn't on this Mac")
-        case .github: String(localized: "Couldn't find the GitHub CLI (gh). Install it, or connect with a token instead.", comment: "GitHub Copilot in Settings: gh isn't on this Mac, or not where PancakeNotch or the user's shell looks")
+        case .github: String(localized: "Couldn't find the GitHub CLI (gh). Install it in a standard location, or connect with a token instead.", comment: "GitHub Copilot in Settings: gh was not found")
         }
     }
 
@@ -327,6 +327,12 @@ public final class CloudAgents {
                 return .found(try await CloudAccountAPI(service: service, token: key, send: send).tasks(runs: cursorRuns, open: open, turn: cursorTurn))
             } catch {
                 switch error {
+                case .invalidKey:
+                    switch service {
+                    case .cursor: return .lost(String(localized: "Use a Grok Build API key starting with crsr_.", comment: "Grok Build could not use this saved or pasted key"))
+                    case .github: return .lost(String(localized: "Use a fine-grained GitHub token starting with github_pat_.", comment: "Copilot could not use this saved or pasted token"))
+                    case .codex: return .lost(Self.missing(service))
+                    }
                 case .rejected, .forbidden: return .lost(Self.turnedDown(service, error))
                 case .slowDown(let until): return .later(until: until ?? Date(timeIntervalSinceNow: Self.unavailableGap))
                 case .unavailable: return .later(until: nil)

@@ -57,7 +57,27 @@ public enum CloudService: String, CaseIterable, Sendable {
     }
 
     /// It can be followed with a key of the user's (the only way for Cursor).
-    public var takesKey: Bool { self != .codex }
+    public var takesKey: Bool { keyPrefix != nil }
+
+    var keyPrefix: String? {
+        switch self {
+        case .cursor: "crsr_"
+        case .codex: nil
+        case .github: "github_pat_"
+        }
+    }
+
+    func acceptsKey(_ key: String) -> Bool {
+        guard let prefix = keyPrefix, key.hasPrefix(prefix), key.count > prefix.count,
+              DevinCloudAPI.isPlausibleKey(key) else { return false }
+        return key.dropFirst(prefix.count).utf8.allSatisfy { byte in
+            switch byte {
+            case 48...57, 65...90, 97...122, 95: true
+            case 45: self == .cursor
+            default: false
+            }
+        }
+    }
 
     /// Where the user makes that key.
     public var keyPage: URL? {
@@ -255,7 +275,7 @@ enum CloudKeyMaker: CaseIterable, Sendable {
     var prefixes: [String] {
         switch self {
         case .devin: ["cog_", "apk_"]
-        case .cursor: ["key_", "crsr_"]
+        case .cursor: ["crsr_"]
         case .github: ["ghp_", "github_pat_", "gho_", "ghu_", "ghs_", "ghr_"]
         }
     }
@@ -268,7 +288,7 @@ enum CloudKeyMaker: CaseIterable, Sendable {
         }
     }
 
-    /// Nil for a key whose start doesn't say: it's left to the service to judge.
+    /// Nil when the prefix does not identify a known service.
     static func of(_ key: String) -> CloudKeyMaker? {
         allCases.first { $0.prefixes.contains(where: key.hasPrefix) }
     }

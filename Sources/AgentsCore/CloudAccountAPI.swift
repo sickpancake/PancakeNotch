@@ -5,6 +5,8 @@ import Foundation
 /// like `DevinCloudAPI` nothing is cached, stored or followed to another host.
 struct CloudAccountAPI: Sendable {
     enum Failure: Error, Equatable {
+        /// The key doesn't match the account's supported format and was never sent.
+        case invalidKey
         /// The key is wrong, expired or revoked (401).
         case rejected
         /// The key is fine but may not read the agents (403).
@@ -41,7 +43,8 @@ struct CloudAccountAPI: Sendable {
     /// going; `now` decides which other finished agents are too old to matter. `turn` counts the
     /// checks, so each starts further down the runs that were left for later.
     func tasks(runs: [String: CursorRun] = [:], open: Set<String> = [], turn: Int = 0, now: Date = .now) async throws(Failure) -> Found {
-        switch service {
+        guard service.acceptsKey(token) else { throw .invalidKey }
+        return switch service {
         case .cursor: try await cursorAgents(known: runs, open: open, turn: turn, now: now)
         case .github: try await gitHubTasks()
         case .codex: throw .unavailable

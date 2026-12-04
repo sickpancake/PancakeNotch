@@ -191,7 +191,7 @@ struct DevinCloudTests {
         let fake = FakeDevin()
         let cloud = cloud(fake)
         #expect(await cloud.connect(token: "ghp_0123456789abcdef0123") == CloudAgents.belongsElsewhere(.github, not: "Devin"))
-        #expect(await cloud.connect(token: "key_0123456789abcdef") == CloudAgents.belongsElsewhere(.cursor, not: "Devin"))
+        #expect(await cloud.connect(token: "crsr_0123456789abcdef") == CloudAgents.belongsElsewhere(.cursor, not: "Devin"))
         #expect(fake.requests.isEmpty)
         #expect(cloud.phase == .notConnected)
     }

@@ -17,7 +17,7 @@
 
 <h2 id="agents-quick-replies">Stop and Archive for Devin cloud</h2>
 <p>While a Devin cloud session runs, its row has a <strong>Stop</strong> button. It puts the session to sleep for now; you can wake it later in Devin. Once the session is done or stopped, the button is <strong>Archive</strong>: it archives the session in Devin and takes it off the list. You can unarchive it in Devin.</p>
-<p>If Devin refuses an action, Cloud accounts shows the error. To archive a session from the notch, your token needs Devin's permission to manage organization sessions.</p>
+<p>Devin also archives any child sessions and puts running ones to sleep. If Devin refuses an action, the session's row and Cloud accounts show the error. To archive a session from the notch, your token needs Devin's permission to manage organization sessions.</p>
 
 <h2 id="agents-cloud-keys">Grok Build cloud agents and GitHub Copilot with a key</h2>
 <p>Grok Build's cloud agents (Cursor's cloud agents, before the rename) and Copilot's tasks on GitHub run on those services too. Under <strong>Modules › Agents settings › Cloud accounts</strong>, click <strong>Connect…</strong> next to one, paste a key and click <strong>Connect</strong>:</p>
@@ -37,7 +37,7 @@
 </ol>
 <ul>
   <li><strong>Uses your own CLIs:</strong> PancakeNotch uses the Codex CLI and the GitHub CLI (<span class="path">gh</span>) already on your Mac, with their own sign-ins. Install them and sign in first (for <span class="path">gh</span>, with <span class="path">gh auth login</span> in the browser: Copilot's tasks can't be listed with a token sign-in).</li>
-  <li><strong>Finding gh:</strong> PancakeNotch finds <span class="path">gh</span> where Homebrew, MacPorts and Nix put it, and otherwise wherever your shell finds it.</li>
+  <li><strong>Finding gh:</strong> PancakeNotch checks common folders, including Homebrew, MacPorts, Nix and <span class="path">~/.local/bin</span>. If your installation is somewhere else, connect with a fine-grained token or install <span class="path">gh</span> in a standard location.</li>
   <li><strong>When it asks:</strong> only while a task runs, and when you come back to your Mac.</li>
   <li><strong>Checks:</strong> with <strong>GitHub Copilot</strong> on through <span class="path">gh</span>, a finished cloud agent's pull request also shows whether its checks are running, passed or failed.</li>
 </ul>
