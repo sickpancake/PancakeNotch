@@ -17,6 +17,7 @@ so write them for people using the app: short, plain, no code talk.
 - **Codex cloud finds per-user installs.** Agents can use Codex or ChatGPT from your own Applications folder.
 - **Cloud accounts say more and link out.** Each row shows how many tasks the service lists, with a link to the service's own page (its keys, or your GitHub token's permissions) and one to Help.
 - **Codex cloud says why it couldn't list your tasks.** An expired sign-in, an API-key sign-in or an old Codex each get their own message instead of always "Sign in to Codex with ChatGPT first".
+- **Icons beside the notch have more room.** Status icons and counts stay readable when several modules are active.
 - **Install from the ZIP.** Unzip PancakeNotch.zip and move PancakeNotch to Applications.
 - **Long notes feel faster.** Notes with lots of text now show titles and title-only search results without reading the whole note first, and unchanged search highlights aren't found again.
 - **Searching long notes is quicker.** Notes with lots of text now answer each keystroke faster.

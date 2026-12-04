@@ -383,6 +383,7 @@ private struct CompactEarsView: View {
                      width: CGFloat, height: CGFloat) -> some View {
         let shown = isAsleep ? nil : count
         let reserve = shown == nil ? 0 : NotchLayout.earCountWidth
+        let contentAlignment: Alignment = shown == nil ? .center : (outerEdge == .leading ? .leading : .trailing)
         return HStack(spacing: 0) {
             if outerEdge == .leading { countView(shown, height: height) }
             ZStack {
@@ -392,23 +393,25 @@ private struct CompactEarsView: View {
                         .transition(reduceMotion ? .opacity : .scale(scale: 0.5).combined(with: .opacity))
                 }
             }
-            .frame(width: width - reserve, height: height)
+            .frame(width: width - reserve, height: height, alignment: contentAlignment)
             if outerEdge == .trailing { countView(shown, height: height) }
         }
         .frame(width: width, height: height, alignment: outerEdge == .leading ? .trailing : .leading)
     }
 
-    /// "+2": the same quiet style as the Timer's count of other timers, so every "+n" in the ears reads alike.
-    /// It sits in the middle of its slot: clear of the module's content and of the outline's rounded edge.
+    /// The quiet "+n" sits in the middle of its slot, clear of the module content and the rounded edge.
     @ViewBuilder
     private func countView(_ count: Int?, height: CGFloat) -> some View {
         if let count {
             Text(verbatim: "+\(count)")
                 .font(.system(size: 7.5, weight: .semibold).monospacedDigit())
                 .foregroundStyle(.white.opacity(0.6))
-                .fixedSize()
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
                 .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(count)))
+                .padding(.horizontal, 1)
                 .frame(width: NotchLayout.earCountWidth, height: height)
+                .offset(y: 1)
                 .transition(.opacity)
         }
     }
