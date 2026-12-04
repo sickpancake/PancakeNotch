@@ -251,10 +251,12 @@ struct CloudAgentsTests {
     @Test func devinStopSleepsARunningSessionAndArchiveTakesAFinishedOneAway() async throws {
         let fake = DevinCloudTests.FakeDevin()
         let now = Int(Date().timeIntervalSince1970)
-        func session(_ id: String, _ detail: String) -> String {
-            #"{"session_id": "\#(id)", "status": "running", "status_detail": "\#(detail)", "url": "https://app.devin.ai/sessions/\#(id)", "created_at": \#(now), "updated_at": \#(now), "user_id": "me"}"#
+        func session(_ id: String, _ detail: String, status: String = "running") -> String {
+            #"{"session_id": "\#(id)", "status": "\#(status)", "status_detail": "\#(detail)", "url": "https://app.devin.ai/sessions/\#(id)", "created_at": \#(now), "updated_at": \#(now), "user_id": "me"}"#
         }
-        fake.sessions = #"{"items": [\#(session("devin-r", "working")), \#(session("devin-d", "waiting_for_user"))], "has_next_page": false}"#
+        let finished = session("devin-d", "waiting_for_user")
+        let stopped = session("devin-r", "user_request", status: "suspended")
+        fake.sessions = #"{"items": [\#(session("devin-r", "working")), \#(finished)], "has_next_page": false}"#
         let cloud = DevinCloud(defaults: defaults(), store: DevinCloudTests.MemoryStore(), send: fake.send)
         let agents = AgentsCenter(settings: settings())
         cloud.follow(agents: agents, usage: nil)
@@ -265,28 +267,48 @@ struct CloudAgentsTests {
         #expect(running.quickReplies == [.stop])
         #expect(done.quickReplies == [.archive])
 
-        func posted(_ path: String) async throws -> Bool {
-            for _ in 0..<50 where !fake.requests.contains(where: { $0.httpMethod == "POST" && $0.url?.path() == path }) {
-                try await Task.sleep(for: .milliseconds(20))
-            }
-            return fake.requests.contains { $0.httpMethod == "POST" && $0.url?.path() == path }
-        }
-        // Archive isn't offered on a running session, so it sends nothing.
+        let stopPath = "/v3/organizations/org-1/sessions/devin-r/sleep"
+        let archivePath = "/v3/organizations/org-1/sessions/devin-d/archive"
+        fake.actionStatus = 403
+        fake.hold()
         agents.quickReply(.archive, to: running)
         agents.quickReply(.stop, to: running)
-        #expect(agents.thread("devin-cloud:devin-r")?.status == .stopped)
-        #expect(agents.thread("devin-cloud:devin-r")?.quickReplies == [.archive])
-        #expect(try await posted("/v3/organizations/org-1/sessions/devin-r/sleep"))
-        #expect(!fake.requests.contains { $0.url?.path() == "/v3/organizations/org-1/sessions/devin-r/archive" })
-
-        agents.quickReply(.archive, to: done)
-        #expect(agents.thread("devin-cloud:devin-d") == nil)
-        #expect(try await posted("/v3/organizations/org-1/sessions/devin-d/archive"))
-        // Devin's list still names it for a moment: it stays gone.
+        agents.quickReply(.stop, to: running)
+        await fake.arrived()
+        #expect(agents.thread("devin-cloud:devin-r")?.status == .working)
+        #expect(agents.thread("devin-cloud:devin-r")?.quickReplies == [])
+        fake.release()
         await cloud.settle()
+        #expect(fake.requests.filter { $0.httpMethod == "POST" }.compactMap { $0.url?.path() } == [stopPath])
+        #expect(agents.thread("devin-cloud:devin-r")?.status == .working)
+        #expect(agents.thread("devin-cloud:devin-r")?.quickReplies == [.stop])
         cloud.check()
         await cloud.settle()
+        #expect(cloud.problem != nil)
+
+        fake.actionStatus = 200
+        fake.sessions = #"{"items": [\#(stopped), \#(finished)], "has_next_page": false}"#
+        agents.quickReply(.stop, to: running)
+        await cloud.settle()
+        #expect(cloud.problem == nil)
+        #expect(agents.thread("devin-cloud:devin-r")?.status == .stopped)
+        #expect(agents.thread("devin-cloud:devin-r")?.quickReplies == [.archive])
+
+        fake.hold()
+        agents.quickReply(.archive, to: done)
+        await fake.arrived()
+        #expect(agents.thread("devin-cloud:devin-d")?.status == .done)
+        #expect(agents.thread("devin-cloud:devin-d")?.quickReplies == [])
+        fake.sessions = #"{"items": [\#(stopped)], "has_next_page": false}"#
+        fake.release()
+        await cloud.settle()
         #expect(agents.thread("devin-cloud:devin-d") == nil)
+        #expect(fake.requests.filter { $0.httpMethod == "POST" }.compactMap { $0.url?.path() } == [stopPath, stopPath, archivePath])
+
+        fake.sessions = #"{"items": [\#(stopped), \#(finished)], "has_next_page": false}"#
+        cloud.check()
+        await cloud.settle()
+        #expect(agents.thread("devin-cloud:devin-d")?.quickReplies == [.archive])
     }
 
     @Test func practiceCloudListShowsEveryService() {

@@ -118,6 +118,7 @@ struct DevinCloudAPI: Sendable {
     }
 
     private func get<T: Decodable>(_ url: URL, as type: T.Type) async throws(Failure) -> T {
+        guard !Task.isCancelled else { throw .unavailable }
         var request = URLRequest(url: url)
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")

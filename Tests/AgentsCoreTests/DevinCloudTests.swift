@@ -41,11 +41,13 @@ struct DevinCloudTests {
         private var _sessions: String = #"{"items": []}"#
         private var _status = 200
         private var _sessionsStatus: Int?
+        private var _actionStatus = 200
         private var _requests: [URLRequest] = []
         var sessions: String { get { lock.withLock { _sessions } } set { lock.withLock { _sessions = newValue } } }
         var status: Int { get { lock.withLock { _status } } set { lock.withLock { _status = newValue } } }
         /// The sessions list's own answer, when it differs from `/self`'s (a 403 for a token without the right).
         var sessionsStatus: Int? { get { lock.withLock { _sessionsStatus } } set { lock.withLock { _sessionsStatus = newValue } } }
+        var actionStatus: Int { get { lock.withLock { _actionStatus } } set { lock.withLock { _actionStatus = newValue } } }
         var requests: [URLRequest] { lock.withLock { _requests } }
         private var isHeld = false
         private var waiting: [CheckedContinuation<Void, Never>] = []
@@ -76,6 +78,7 @@ struct DevinCloudTests {
                 }
                 let (status, body) = lock.withLock { () -> (Int, String) in
                     _requests.append(request)
+                    if request.httpMethod == "POST" { return (_actionStatus, "{}") }
                     let isSelf = request.url?.path().hasSuffix("/v3/self") == true
                     return (isSelf ? _status : (_sessionsStatus ?? _status),
                             isSelf ? #"{"user_id": "me", "user_name": "Sam", "org_id": "org-1", "principal_type": "pat_user"}"# : _sessions)
@@ -295,10 +298,12 @@ struct DevinCloudTests {
         #expect(cloud.problem?.contains("can't read your Devin sessions") == true)
     }
 
-    @Test func aRejectedKeyDisconnectsAndSaysSo() async {
+    @Test(arguments: [false, true])
+    func aRejectedKeyDisconnectsAndSaysSo(deleteFails: Bool) async {
         let fake = FakeDevin()
+        let store = MemoryStore()
         fake.status = 401
-        let cloud = cloud(fake)
+        let cloud = cloud(fake, store: store)
         #expect(await cloud.connect(token: "cog_secret123") != nil)
         #expect(cloud.phase == .notConnected)
 
@@ -306,12 +311,15 @@ struct DevinCloudTests {
         fake.status = 200
         _ = await cloud.connect(token: "cog_secret123")
         let agents = AgentsCenter(settings: settings())
+        store.isStuck = deleteFails
         fake.status = 401
         cloud.follow(agents: agents, usage: nil)
         cloud.check()
         await cloud.settle()
         #expect(cloud.phase == .notConnected)
         #expect(cloud.problem != nil)
+        #expect(store.read() == (deleteFails ? "cog_secret123" : nil))
+        if deleteFails { #expect(cloud.problem == DevinCloud.keyRemains("Devin cloud")) }
     }
 
     @Test func nothingIsAskedWhileNeitherModuleIsOn() async {

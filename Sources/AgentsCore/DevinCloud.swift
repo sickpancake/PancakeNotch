@@ -20,8 +20,10 @@ public final class DevinCloud {
     }
 
     public private(set) var phase: Phase
-    /// Something to tell the user in Settings (the key stopped working, Devin couldn't be reached).
-    public private(set) var problem: String?
+    /// Something to tell the user in Settings about the connection or a session action.
+    public var problem: String? { connectionProblem ?? actionProblem }
+    private var connectionProblem: String?
+    private var actionProblem: String?
     /// The account's name on Devin, once known.
     public private(set) var userName: String?
 
@@ -39,8 +41,7 @@ public final class DevinCloud {
     /// The cloud sessions that were waiting on the user, kept over relaunches so a session that
     /// fell asleep while waiting still shows "!".
     @ObservationIgnored private var waitingIDs: Set<String>
-    /// Sessions archived from here, until Devin's list stops naming them.
-    @ObservationIgnored private var archived: Set<String> = []
+    @ObservationIgnored private var actions: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var hasCheckedOnce = false
     @ObservationIgnored private var lastCheck: Date?
     @ObservationIgnored private var checking: Task<Void, Never>?
@@ -104,7 +105,8 @@ public final class DevinCloud {
             return String(localized: "That isn't a personal access token. It starts with cog_.", comment: "Devin cloud: the pasted key has the wrong form")
         }
         phase = .connecting
-        problem = nil
+        connectionProblem = nil
+        actionProblem = nil
         connecting += 1
         let attempt = connecting
         do throws(DevinCloudAPI.Failure) {
@@ -160,9 +162,11 @@ public final class DevinCloud {
         defaults.removeObject(forKey: Self.userNameKey)
         defaults.removeObject(forKey: Self.waitingKey)
         waitingIDs = []
-        archived = []
+        for task in actions.values { task.cancel() }
+        actions.removeAll()
         phase = .notConnected
-        problem = nil
+        connectionProblem = nil
+        actionProblem = nil
         userName = nil
         token = nil
         identity = nil
@@ -170,7 +174,7 @@ public final class DevinCloud {
         forgetShown()
         usage?.setDevinUsage(nil)
         // Not followed any more, but the key is still on this Mac: say so instead of "disconnected".
-        if !removed { problem = Self.keyRemains(String(localized: "Devin cloud", comment: "Devin's hosted agent service")) }
+        if !removed { connectionProblem = Self.keyRemains(String(localized: "Devin cloud", comment: "Devin's hosted agent service")) }
     }
 
     static let keyUnreadable = String(localized: "Couldn't read the Devin token from your Keychain. Unlock it, then open Agents to try again.", comment: "Devin cloud: the saved token can't be read right now")
@@ -261,24 +265,25 @@ public final class DevinCloud {
         }
     }
 
-    /// Waits for the check in progress (tests).
+    /// Waits for actions and checks in progress (tests).
     func settle() async {
-        while let task = checking { await task.value }
+        while let task = actions.values.first ?? checking { await task.value }
     }
 
     private func run() async {
+        guard !Task.isCancelled else { return }
         if token == nil {
             do {
                 token = try store.read()
             } catch {
                 // Not the same as no token: it stays where it is and connected, and is tried again.
-                problem = Self.keyUnreadable
+                connectionProblem = Self.keyUnreadable
                 schedule(after: Self.slowGap)
                 return
             }
         }
         guard let token else {
-            problem = String(localized: "The Devin token is missing from the Keychain. Connect again.", comment: "Devin cloud")
+            connectionProblem = String(localized: "The Devin token is missing from the Keychain. Connect again.", comment: "Devin cloud")
             disconnectKeepingProblem()
             return
         }
@@ -288,6 +293,7 @@ public final class DevinCloud {
         do throws(DevinCloudAPI.Failure) {
             if identity == nil {
                 let found = try await api.identity()
+                guard !Task.isCancelled else { return }
                 identity = found
                 userName = found.userName
                 defaults.set(found.userName, forKey: Self.userNameKey)
@@ -295,22 +301,22 @@ public final class DevinCloud {
             guard let org = identity?.sessionsOrg else { throw DevinCloudAPI.Failure.unavailable }
             let (items, complete) = try await api.sessions(org: org, user: identity?.userId, since: now.addingTimeInterval(-Self.history))
             guard !Task.isCancelled, isFollowing else { return }
-            problem = nil
+            connectionProblem = nil
             show(mine(items), complete: complete, now: Date())
         } catch {
             guard !Task.isCancelled else { return }
             switch error {
             case .rejected:
-                problem = String(localized: "Devin stopped accepting the token. Connect again with a new one.", comment: "Devin cloud")
+                connectionProblem = String(localized: "Devin stopped accepting the token. Connect again with a new one.", comment: "Devin cloud")
                 disconnectKeepingProblem()
             case .forbidden:
                 // The token still works, so it stays: a new one would hit the same wall.
-                problem = String(localized: "This token can't read your Devin sessions. In Devin, give it permission to view sessions, then open Agents to try again.",
+                connectionProblem = String(localized: "This token can't read your Devin sessions. In Devin, give it permission to view sessions, then open Agents to try again.",
                                  comment: "Devin cloud: the token works but lacks the right to list sessions")
             case .slowDown:
                 schedule(after: Self.slowGap)
             case .unavailable:
-                problem = String(localized: "Couldn't reach Devin. It tries again when you're back.", comment: "Devin cloud")
+                connectionProblem = String(localized: "Couldn't reach Devin. It tries again when you're back.", comment: "Devin cloud")
                 if shownIDs.contains(where: { agents?.thread($0)?.status.isFinished == false }) { schedule(after: Self.slowGap) }
             }
         }
@@ -327,9 +333,9 @@ public final class DevinCloud {
     }
 
     private func disconnectKeepingProblem() {
-        let reason = problem
+        let reason = connectionProblem
         disconnect()
-        problem = reason
+        if connectionProblem == nil { connectionProblem = reason }
     }
 
     /// Puts the sessions in the Agents list and AI Usage, then plans the next check.
@@ -343,7 +349,7 @@ public final class DevinCloud {
         if let agents {
             var seen: Set<String> = []
             for session in sessions {
-                guard let mapped = session.agentStatus, !archived.contains(session.sessionId) else { continue }
+                guard let mapped = session.agentStatus else { continue }
                 var (status, reason) = mapped
                 let id = Self.idPrefix + session.sessionId
                 let previous = agents.thread(id)
@@ -379,9 +385,8 @@ public final class DevinCloud {
                     project: Self.byline(session, reason: status.needsYou ? nil : reason),
                     hostName: String(localized: "the cloud", comment: "Where a cloud agent runs, after 'Devin in'"),
                     link: .some(session.link),
-                pullRequest: .some(status.isFinished ? session.pullRequest : nil),
-                // Stop while it runs, Archive once it's over.
-                quickReplies: status.isFinished ? [.archive] : [.stop],
+                    pullRequest: .some(status.isFinished ? session.pullRequest : nil),
+                    quickReplies: actions[id] == nil ? Self.replies(for: status) : [],
                     // The first look shows what's going on without popping up, except for what needs you.
                     quietly: !hasCheckedOnce && !status.needsYou
                 ))
@@ -389,7 +394,9 @@ public final class DevinCloud {
             // A session gone from the list (archived, deleted) while it still ran is over.
             if complete {
                 for id in shownIDs.subtracting(seen) {
-                    if agents.thread(id)?.status.isFinished == false { agents.ended(id, at: now) }
+                    if let thread = agents.thread(id), !thread.status.isFinished {
+                        agents.apply(.init(id: id, tool: thread.tool, at: now, status: .stopped, quickReplies: []))
+                    }
                 }
             }
             shownIDs.formUnion(seen)
@@ -400,35 +407,48 @@ public final class DevinCloud {
         else if stillGoing { schedule(after: Self.waitingGap) }
     }
 
-    /// Stop puts a running session to sleep (a message in Devin wakes it); Archive takes a finished one off the list.
-    /// The row moves on right away, and the next check shows where Devin really is.
+    private static func replies(for status: AgentStatus) -> [AgentQuickReply] {
+        status.isFinished ? [.archive] : [.stop]
+    }
+
+    /// Keep the current status while Devin handles the action, and hide its button until Devin answers.
     func send(_ reply: AgentQuickReply, to id: String) {
         guard phase == .connected, let token = token ?? (try? store.read()), let org = identity?.sessionsOrg,
-              id.hasPrefix(Self.idPrefix), let thread = agents?.thread(id) else { return }
+              id.hasPrefix(Self.idPrefix), actions[id] == nil, let thread = agents?.thread(id) else { return }
         let session = String(id.dropFirst(Self.idPrefix.count))
-        waitingIDs.remove(session)
-        defaults.set(waitingIDs.sorted(), forKey: Self.waitingKey)
-        switch reply {
-        case .stop:
-            agents?.apply(.init(id: id, tool: thread.tool, at: .now, status: .stopped,
-                                request: .some(nil), quickReplies: [.archive]))
-        case .archive:
-            // Left out of a check that's already on its way, too.
-            archived.insert(session)
-            agents?.forget(id)
-        }
+        actionProblem = nil
+        agents?.apply(.init(id: id, tool: thread.tool, at: .now, quickReplies: []))
         let api = DevinCloudAPI(token: token, send: send)
-        Task { [weak self] in
+        actions[id] = Task { [weak self] in
+            guard !Task.isCancelled else { return }
             do throws(DevinCloudAPI.Failure) {
                 switch reply {
                 case .stop: try await api.sleep(org: org, session: session)
                 case .archive: try await api.archive(org: org, session: session)
                 }
             } catch {
-                self?.archived.remove(session)
-                self?.problem = String(localized: "Couldn't send that to Devin. Open the session to answer there.", comment: "Devin cloud: a quick reply failed")
+                guard let self, !Task.isCancelled else { return }
+                self.actions[id] = nil
+                if let current = self.agents?.thread(id) {
+                    self.agents?.apply(.init(id: id, tool: current.tool, at: .now, quickReplies: Self.replies(for: current.status)))
+                }
+                self.actionProblem = switch error {
+                case .forbidden:
+                    String(localized: "Your token can't change this Devin session. Open it in Devin to stop or archive it.", comment: "Devin cloud: action permission denied")
+                default:
+                    String(localized: "Couldn't change that Devin session. Open it in Devin to see its state.", comment: "Devin cloud: a session action failed")
+                }
+                return
             }
-            self?.check()
+            guard let self, !Task.isCancelled else { return }
+            self.actions[id] = nil
+            self.waitingIDs.remove(session)
+            self.defaults.set(self.waitingIDs.sorted(), forKey: Self.waitingKey)
+            if reply == .archive { self.agents?.forget(id) }
+            // Discard a list fetched before the action succeeded. A fresh list can show an unarchived session again.
+            self.checking?.cancel()
+            self.checking = nil
+            self.check()
         }
     }
 
