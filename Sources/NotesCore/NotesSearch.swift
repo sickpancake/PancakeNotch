@@ -63,15 +63,53 @@ public struct NotesSearch: Equatable, Sendable {
     /// The same places as `ranges(in:)`, as `NSRange`s for AppKit text views. A titles-only search marks
     /// only the note's title, since that's all it looked at.
     public func nsRanges(in text: String) -> [NSRange] {
-        scopedRanges(in: text).map { NSRange($0, in: text) }
+        guard !isEmpty, !text.isEmpty else { return [] }
+        let source = text as NSString
+        let length = source.length
+        // Swift searches NSString-backed text through Foundation. Keep Swift's grapheme-aware
+        // search for native Unicode strings, where the two search engines can disagree.
+        if text.isContiguousUTF8,
+           text.utf8.count != length || !terms.allSatisfy({ $0.utf8.allSatisfy { $0 < 0x80 } }) {
+            return scopedRanges(in: text).map { NSRange($0, in: text) }
+        }
+        var found: [NSRange] = []
+        for term in terms {
+            var start = 0
+            while start < length {
+                let match = source.range(of: term, options: Self.options,
+                                         range: NSRange(location: start, length: length - start))
+                guard match.location != NSNotFound, match.length > 0 else { break }
+                found.append(match)
+                start = NSMaxRange(match)
+            }
+        }
+        guard !found.isEmpty else { return [] }
+
+        found.sort { $0.location < $1.location }
+        var merged: [NSRange] = []
+        for match in found {
+            if let last = merged.last, match.location <= NSMaxRange(last) {
+                merged[merged.count - 1] = NSUnionRange(last, match)
+            } else {
+                merged.append(match)
+            }
+        }
+        guard scope == .titlesOnly else { return merged }
+        guard let title = titleRange(in: text) else { return [] }
+        let line = NSRange(title, in: text)
+        return merged.filter { $0.location >= line.location && NSMaxRange($0) <= NSMaxRange(line) }
     }
 
     /// `ranges(in:)`, kept to the title (the first line with text) for a titles-only search.
     func scopedRanges(in text: String) -> [Range<String.Index>] {
         guard scope == .titlesOnly else { return ranges(in: text) }
-        let title = Note(text: text, created: .distantPast).title
-        guard !title.isEmpty, let line = text.range(of: title) else { return [] }
+        guard let line = titleRange(in: text) else { return [] }
         return ranges(in: text).filter { $0.lowerBound >= line.lowerBound && $0.upperBound <= line.upperBound }
+    }
+
+    private func titleRange(in text: String) -> Range<String.Index>? {
+        let title = Note(text: text, created: .distantPast).title
+        return title.isEmpty ? nil : text.range(of: title)
     }
 
     /// A one-line preview that starts just before the first match, so a word deep in a long note shows

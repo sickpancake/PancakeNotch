@@ -93,6 +93,31 @@ struct NotesSearchTests {
         #expect(ranges.map { (text as NSString).substring(with: $0) } == ["Café", "café"])
     }
 
+    @Test(arguments: [
+        ("\n  🥞 ＣＡＦÉ cafe\u{301}  \r\nCafe", "cafe"),
+        ("👩‍💻👩 💻", "👩 💻"),
+        ("🇨🇦🇨🇨🇨\n🇨", "🇨"),
+        ("👍🏽👍 👍🏽\n🏽", "👍"),
+        ("👍🏽👍 👍🏽\n🏽", "🏽"),
+        ("a\u{200c}a a\u{20dd}a", "a \u{20dd}"),
+        ("\u{0600}aa क्क क", "a क"),
+        ("क", "क्"),
+        ("aaa ABA theme\naaa", "a aa ab the them"),
+        ("cafe Cafe", "ＣＡＦÉ"),
+        ("🥞 café", "zebra"),
+        ("🥞 café", "  "),
+        ("", "cafe"),
+    ])
+    func utf16HighlightsMatchSwiftRanges(fixture: (text: String, query: String)) {
+        for text in [fixture.text, NSString(string: fixture.text) as String] {
+            for scope in [NotesSearchScope.titleAndText, .titlesOnly] {
+                let search = NotesSearch(fixture.query, scope: scope)
+                let expected = search.scopedRanges(in: text).map { NSRange($0, in: text) }
+                #expect(search.nsRanges(in: text) == expected)
+            }
+        }
+    }
+
     @Test func titlesOnlyHighlightsOnlyTheTitle() {
         let text = "\nPancake place\nThe best pancake in town"
         let ranges = NotesSearch("pancake", scope: .titlesOnly).nsRanges(in: text)
