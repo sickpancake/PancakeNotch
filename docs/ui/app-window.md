@@ -95,7 +95,7 @@ Each module has one card on the Modules page, built with `ModuleCard` (`AgentsMo
    Learn lesson.
 3. While the module is on: a hairline and a **Settings** row (48 high, chevron right), `ModuleSettingsButton`
    (`ModuleSettingsSheet.swift`). It opens the module's settings in a sheet over the window: its symbol, "<Module>
-   settings" (18 bold) and a prominent Done (Esc works too), a hairline, then the `SettingsRow`s inside
+   settings" (18 bold) and a prominent Done (Esc or a click on the window behind it also closes it), a hairline, then the `SettingsRow`s inside
    `HairlineRows`. The sheet is 680 wide (the page column) and scrolls past 470 pt of rows. One sheet at a time;
    the notch's Settings… item scrolls to the card and opens it. Off-screen snapshots set `settingsSheetInline`
    to draw the sheet under the row instead. A setting that shows something in the practice notch closes the

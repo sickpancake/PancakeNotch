@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// A module card's "Settings" row: opens the module's settings in a sheet over the window.
@@ -48,6 +49,8 @@ struct ModuleSettingsSheet<Rows: View>: View {
     let close: () -> Void
     @ViewBuilder let rows: Rows
     @State private var rowsHeight: CGFloat = 0
+    /// Watches for clicks outside the sheet while it's open.
+    @State private var clickOutside: Any?
     @Environment(\.settingsSheetInline) private var inline
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -84,6 +87,24 @@ struct ModuleSettingsSheet<Rows: View>: View {
         .background(AppPalette.background)
         .appControlStyle()
         .followsMotionSettings() // A sheet is its own window.
+        .onAppear {
+            guard !inline else { return }
+            clickOutside = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { event in
+                let window = event.window
+                let closed = MainActor.assumeIsolated {
+                    // A click on the window behind (the one holding the sheet) closes it and goes no further.
+                    // Not while a folder picker or alert is up: that click belongs to them.
+                    guard NSApp.modalWindow == nil, window?.attachedSheet != nil else { return false }
+                    close()
+                    return true
+                }
+                return closed ? nil : event
+            }
+        }
+        .onDisappear {
+            if let clickOutside { NSEvent.removeMonitor(clickOutside) }
+            clickOutside = nil
+        }
     }
 
     /// The rows at their own height, up to `tallestRows`, then they scroll.
