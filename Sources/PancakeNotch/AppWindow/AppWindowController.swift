@@ -184,7 +184,7 @@ extension AppWindowController {
         /// `then` runs once the page has settled, before a second wait (e.g. to open an item).
         func render(_ name: String, rootView: some View, size: CGSize = AppWindowView.defaultSize, settle: TimeInterval = 0.3,
                     then: (() -> Void)? = nil) throws {
-            let window = makeWindow(rootView: rootView, windowClass: SnapshotWindow.self, size: size)
+            let window = makeWindow(rootView: rootView.environment(\.settingsSheetInline, true), windowClass: SnapshotWindow.self, size: size)
             // The frame view also draws the traffic lights, so the image looks like the real window.
             guard let view = window.contentView?.superview ?? window.contentView else { return }
             view.layoutSubtreeIfNeeded()

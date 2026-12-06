@@ -93,8 +93,13 @@ Each module has one card on the Modules page, built with `ModuleCard` (`AgentsMo
    name (18 bold) and its on/off switch; a summary sentence or two (13.5, `secondaryText`); four short bullet
    points in two columns (12.5 medium, 4 pt dots); and a "Try it" button with `graduationcap` that opens its
    Learn lesson.
-3. While the module is on: a hairline and a **Settings** disclosure row (48 high, chevron turns 90°). Opened,
-   its settings show as `SettingsRow`s inside `HairlineRows`.
+3. While the module is on: a hairline and a **Settings** row (48 high, chevron right), `ModuleSettingsButton`
+   (`ModuleSettingsSheet.swift`). It opens the module's settings in a sheet over the window: its symbol, "<Module>
+   settings" (18 bold) and a prominent Done (Esc works too), a hairline, then the `SettingsRow`s inside
+   `HairlineRows`. The sheet is 680 wide (the page column) and scrolls past 470 pt of rows. One sheet at a time;
+   the notch's Settings… item scrolls to the card and opens it. Off-screen snapshots set `settingsSheetInline`
+   to draw the sheet under the row instead. A setting that shows something in the practice notch closes the
+   sheet first (AI Usage's "Show example").
 
 The whole card is clipped to 16 pt corners and wrapped in `.glassPanel()`. Writing for cards: the summary says
 what it's for in everyday terms, and the bullet points are things a person would notice ("A coffee cup beside
