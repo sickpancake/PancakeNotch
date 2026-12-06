@@ -191,7 +191,8 @@ struct UsageHubTests {
 
     @MainActor private func waitUntil(_ condition: () -> Bool) async throws {
         let clock = ContinuousClock()
-        let deadline = clock.now + .seconds(2)
+        // Generous: CI runs every suite at once and the main actor can wait seconds for a turn.
+        let deadline = clock.now + .seconds(10)
         while !condition() && clock.now < deadline { try await clock.sleep(for: .milliseconds(5)) }
         try #require(condition())
     }
