@@ -119,13 +119,18 @@ struct AppWindowView: View {
 extension View {
     /// The window's look: monochrome controls, white text, always dark, filling the window.
     func appWindowStyle() -> some View {
+        appControlStyle()
+            .ignoresSafeArea()
+            .frame(minWidth: AppWindowView.minimumSize.width, minHeight: AppWindowView.minimumSize.height)
+    }
+
+    /// The window's monochrome controls and white text, always dark; settings sheets use it too.
+    func appControlStyle() -> some View {
         toggleStyle(MonochromeSwitchStyle())
             .buttonStyle(PillButtonStyle())
             .tint(.white)
             .foregroundStyle(AppPalette.primaryText)
             .environment(\.colorScheme, .dark)
-            .ignoresSafeArea()
-            .frame(minWidth: AppWindowView.minimumSize.width, minHeight: AppWindowView.minimumSize.height)
     }
 }
 

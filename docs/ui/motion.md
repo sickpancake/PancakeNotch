@@ -84,7 +84,7 @@ In a module, reuse those statics instead of copying their numbers, so a later tw
 | `.snappy(duration: 0.22)` | Switches flipping, segments and chips changing (built into the controls) | `nil` |
 | `.snappy(duration: 0.2)`–`0.25` | Reordering modules, starring a favourite, a slider jumping to its recommended value | `nil` |
 | `.easeOut(duration: 0.15)` | Hover on rows, sidebar items and pills | `nil` |
-| `.easeInOut(duration: 0.25)` | Card sections opening (Settings disclosure), a module card's rows when it's switched on or off, dismissing a Home box, onboarding steps | `.easeInOut(duration: 0.15)` |
+| `.easeInOut(duration: 0.25)` | Card sections opening, a module card's rows when it's switched on or off, dismissing a Home box, onboarding steps | `.easeInOut(duration: 0.15)` |
 | `.easeInOut(duration: 0.3)` | The welcome handing over to the main window; the big Home switch | `0.15` or `nil` |
 | `.easeOut(duration: 0.3)` | Numbers and bars updating (Statistics, Home stat tiles) | `nil` |
 

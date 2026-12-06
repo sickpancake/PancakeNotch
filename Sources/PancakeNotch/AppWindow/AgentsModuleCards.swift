@@ -8,7 +8,6 @@ import SwiftUI
 struct AgentsModuleCard: View {
     let context: AppContext
     @Binding var showsSettings: Bool
-    let revealCloudKey: (CloudService) -> Void
     let learn: () -> Void
 
     private let points = [
@@ -31,7 +30,7 @@ struct AgentsModuleCard: View {
             showsSettings: $showsSettings,
             learn: learn
         ) {
-            AgentsSettingsRows(settings: context.agentsSettings, connector: context.connector, revealCloudKey: revealCloudKey)
+            AgentsSettingsRows(settings: context.agentsSettings, connector: context.connector)
         }
     }
 }
@@ -65,7 +64,8 @@ struct AIUsageModuleCard: View {
             learn: learn
         ) {
             AIUsageSettingsRows(settings: context.agentsSettings, usage: context.usage, connector: context.connector,
-                                showResetExample: { resetExampleRequest += 1 })
+                                // Closes the sheet so the pretend reset plays where you can see it.
+                                showResetExample: { showsSettings = false; resetExampleRequest += 1 })
         }
     }
 }
@@ -121,15 +121,7 @@ struct ModuleCard<Settings: View>: View {
 
             if isOn {
                 AppPalette.hairline.frame(height: 1)
-                SettingsDisclosure(isOpen: showsSettings, label: String(localized: "\(info.title) settings")) {
-                    withAnimation(animation) { showsSettings.toggle() }
-                }
-                .id(ModulesView.settingsAnchor(moduleID))
-                if showsSettings {
-                    AppPalette.hairline.frame(height: 1)
-                    settings
-                        .transition(.opacity)
-                }
+                ModuleSettingsButton(title: info.title, symbol: info.symbol, isPresented: $showsSettings) { settings }
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -167,7 +159,7 @@ struct HairlineRows<Content: View>: View {
 struct AgentsSettingsRows: View {
     @Bindable var settings: AgentsSettings
     let connector: AgentConnector
-    var revealCloudKey: (CloudService) -> Void = { _ in }
+    @Environment(\.revealInSettings) private var reveal
 
     var body: some View {
         HairlineRows {
@@ -189,7 +181,7 @@ struct AgentsSettingsRows: View {
             }
             if let cloud = connector.cloudAgents {
                 ForEach([CloudService.cursor, .github, .codex], id: \.self) { service in
-                    CloudServiceRow(service: service, cloud: cloud) { revealCloudKey(service) }
+                    CloudServiceRow(service: service, cloud: cloud) { reveal?(ModulesView.cloudKeyAnchor(service)) }
                 }
             }
             if let problem = connector.problem {
@@ -541,7 +533,7 @@ struct AIUsageSettingsRows: View {
                         Button(String(localized: "Show example"), action: showResetExample)
                             .buttonStyle(PillButtonStyle())
                             .disabled(!settings.usageEnabled)
-                            .help(String(localized: "Play a pretend reset in the practice notch above."))
+                            .help(String(localized: "Closes the settings and plays a pretend reset in the practice notch."))
                     }
                     Toggle(String(localized: "Pop up when a limit resets"), isOn: $settings.peeksOnReset)
                         .labelsHidden()

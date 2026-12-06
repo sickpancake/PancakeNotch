@@ -13,7 +13,7 @@ struct ModulesView: View {
     let context: AppContext
     /// Opens a module's lesson on Learn.
     let openLesson: (LessonID) -> Void
-    /// Modules whose "Settings" dropdown is open.
+    /// Modules whose settings sheet is open (several only in snapshots, which draw them inline).
     @State private var openSettings: Set<String>
     /// The AI tools found on this Mac, for the offer to switch on Agents and AI Usage.
     @State private var foundTools: [AgentTool] = []
@@ -50,14 +50,8 @@ struct ModulesView: View {
                     showsSettings: settingsBinding("shelf")
                 ) { openLesson(.shelf) }
                     .id(Self.cardAnchor("shelf"))
-                AgentsModuleCard(context: context, showsSettings: settingsBinding("agents")) { service in
-                    Task { @MainActor in
-                        withAnimation(reduceMotion ? nil : animation) { proxy.scrollTo(Self.cloudKeyAnchor(service), anchor: .center) }
-                    }
-                } learn: {
-                    openLesson(.agents)
-                }
-                .id(Self.cardAnchor("agents"))
+                AgentsModuleCard(context: context, showsSettings: settingsBinding("agents")) { openLesson(.agents) }
+                    .id(Self.cardAnchor("agents"))
                 AIUsageModuleCard(context: context, showsSettings: settingsBinding("aiUsage")) { openLesson(.aiUsage) }
                     .id(Self.cardAnchor("aiUsage"))
                 TimerModuleCard(context: context, showsSettings: settingsBinding("timer")) { openLesson(.timer) }
@@ -75,8 +69,6 @@ struct ModulesView: View {
         }
     }
 
-    /// The scroll target for a module's "Settings" dropdown.
-    static func settingsAnchor(_ moduleID: String) -> String { "settings-\(moduleID)" }
     /// The scroll target for a module's card.
     static func cardAnchor(_ moduleID: String) -> String { "card-\(moduleID)" }
     static func cloudKeyAnchor(_ service: CloudService) -> String { "cloud-key-\(service.rawValue)" }
@@ -108,13 +100,10 @@ struct ModulesView: View {
         )
     }
 
-    /// Opens a module's settings and scrolls them into view, past its preview.
+    /// Opens a module's settings sheet, with its card behind it so closing lands there.
     private func showSettings(_ moduleID: String, proxy: ScrollViewProxy) {
-        withAnimation(animation) { _ = openSettings.insert(moduleID) }
-        // Once the rows are in the layout, so the scroll lands on them.
-        Task { @MainActor in
-            withAnimation(animation) { proxy.scrollTo(Self.settingsAnchor(moduleID), anchor: .top) }
-        }
+        openSettings = [moduleID] // one sheet at a time
+        withAnimation(animation) { proxy.scrollTo(Self.cardAnchor(moduleID), anchor: .top) }
     }
 }
 
@@ -538,14 +527,8 @@ private struct NowPlayingModuleCard: View {
 
             if settings.isEnabled {
                 AppPalette.hairline.frame(height: 1)
-                SettingsDisclosure(isOpen: showsSettings, label: String(localized: "Now Playing settings")) {
-                    withAnimation(animation) { showsSettings.toggle() }
-                }
-                .id(ModulesView.settingsAnchor("nowPlaying"))
-                if showsSettings {
-                    AppPalette.hairline.frame(height: 1)
+                ModuleSettingsButton(title: String(localized: "Now Playing"), symbol: "music.note", isPresented: $showsSettings) {
                     NowPlayingSettingsRows(settings: settings, center: context.nowPlaying)
-                        .transition(.opacity)
                 }
             }
         }
@@ -959,34 +942,6 @@ struct ModuleAbout: View {
     }
 }
 
-/// A card's "Settings" dropdown header, with a chevron that turns when open.
-struct SettingsDisclosure: View {
-    let isOpen: Bool
-    let label: String
-    let toggle: () -> Void
-
-    var body: some View {
-        Button(action: toggle) {
-            HStack {
-                Text("Settings")
-                    .font(.app(size: 13.5, weight: .semibold))
-                Spacer(minLength: 8)
-                Image(systemName: "chevron.right")
-                    .font(.app(size: 12, weight: .semibold))
-                    .foregroundStyle(AppPalette.secondaryText)
-                    .rotationEffect(.degrees(isOpen ? 90 : 0))
-            }
-            .padding(.horizontal, AppMetrics.cardInset)
-            .frame(height: 48)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(label))
-        .accessibilityValue(Text(isOpen ? String(localized: "Shown") : String(localized: "Hidden")))
-        .accessibilityHint(Text("Shows or hides the settings."))
-    }
-}
-
 // MARK: Shelf
 
 /// The Shelf in one container: a working notch with example items to try, what the Shelf does with
@@ -1031,15 +986,11 @@ private struct ShelfModuleCard: View {
 
             if settings.isEnabled {
                 AppPalette.hairline.frame(height: 1)
-                settingsToggle
-                if showsSettings {
-                    AppPalette.hairline.frame(height: 1)
+                ModuleSettingsButton(title: String(localized: "Shelf"), symbol: "tray", isPresented: $showsSettings) {
                     ShelfSettingsRows(settings: settings, store: store, screenshots: screenshots)
-                        .transition(.opacity)
                 }
             }
         }
-        // While the dropdown closes, the card shrinks over the rows instead of them spilling out.
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .glassPanel()
     }
@@ -1091,13 +1042,6 @@ private struct ShelfModuleCard: View {
             .padding(.top, 18)
             .accessibilityHint(Text("Opens a hands-on Shelf lesson on the Learn page."))
         }
-    }
-
-    private var settingsToggle: some View {
-        SettingsDisclosure(isOpen: showsSettings, label: String(localized: "Shelf settings")) {
-            withAnimation(animation) { showsSettings.toggle() }
-        }
-        .id(ModulesView.settingsAnchor("shelf"))
     }
 }
 
