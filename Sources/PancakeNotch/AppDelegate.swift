@@ -210,7 +210,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if FakeBattery.path != nil { FakeBattery.watch { [weak self] in self?.keepAwake.powerChanged() } }
         #endif
-        NSApp.mainMenu = MainMenu.make(target: self, settingsAction: #selector(showSettings),
+        NSApp.mainMenu = MainMenu.make(target: self, settingsAction: #selector(showSettings), searchAction: #selector(toggleSearch),
                                        updatesAction: updates.isAvailable ? #selector(checkForUpdates) : nil)
         notchController.onOpen = { [weak self] in
             guard let self else { return }
@@ -325,6 +325,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Settings… (⌘,) and the notch's gear: the window on General.
     @objc private func showSettings() {
         appWindow.show(section: .general)
+    }
+
+    /// ⌘K: the search over the window. The menu bar only shows while the window is open.
+    @objc private func toggleSearch() {
+        appWindow.toggleSearch()
     }
 
     @objc private func checkForUpdates() {

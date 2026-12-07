@@ -84,7 +84,7 @@ struct AppWindowView: View {
     private var main: some View {
         @Bindable var navigation = navigation
         return HStack(spacing: 0) {
-            AppSidebar(selection: $navigation.section)
+            AppSidebar(selection: $navigation.section) { navigation.search.open() }
                 .frame(width: 232)
                 .background(AppPalette.sidebar)
 
@@ -113,6 +113,11 @@ struct AppWindowView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background(AppPalette.background)
         }
+        .overlay { AppSearchOverlay(context: context) }
+        // Rows a search result points at find it here (`searchTarget`).
+        .environment(navigation)
+        // ⌘1 … ⌘9 behind the search: the page changed, so the search has done its job.
+        .onChange(of: navigation.section) { _, _ in navigation.search.close() }
     }
 }
 
@@ -136,6 +141,7 @@ extension View {
 
 private struct AppSidebar: View {
     @Binding var selection: AppSection
+    let search: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -149,9 +155,12 @@ private struct AppSidebar: View {
                     .kerning(-0.2)
             }
             .padding(.horizontal, 10)
-            .padding(.bottom, 28)
+            .padding(.bottom, 22)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
+
+            SidebarSearchButton(open: search)
+                .padding(.bottom, 14)
 
             VStack(alignment: .leading, spacing: 2) {
                 row(.overview)

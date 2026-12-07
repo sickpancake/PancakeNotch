@@ -8,6 +8,7 @@ struct ModuleSettingsButton<Rows: View>: View {
     @Binding var isPresented: Bool
     @ViewBuilder let rows: Rows
     @Environment(\.settingsSheetInline) private var inline
+    @Environment(AppNavigation.self) private var navigation: AppNavigation?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -36,6 +37,8 @@ struct ModuleSettingsButton<Rows: View>: View {
         }
         .sheet(isPresented: inline ? .constant(false) : $isPresented) {
             ModuleSettingsSheet(title: title, symbol: symbol, close: { isPresented = false }) { rows }
+                // A sheet is its own window: hand it the navigation, so a searched-for row lights up there too.
+                .environment(navigation)
         }
         // Switched off from the notch while open: don't pop back up when it's switched on again.
         .onDisappear { isPresented = false }
@@ -147,7 +150,8 @@ extension EnvironmentValues {
         set { self[SettingsSheetInlineKey.self] = newValue }
     }
 
-    /// Scrolls the open settings sheet to the view with this id (a key field that just appeared).
+    /// Scrolls the page or settings sheet around a view to the view with this id (a key field that just
+    /// appeared, a search result).
     var revealInSettings: (@MainActor (String) -> Void)? {
         get { self[RevealInSettingsKey.self] }
         set { self[RevealInSettingsKey.self] = newValue }

@@ -3,8 +3,9 @@ import AppKit
 /// The app's menu bar menus, visible while the settings window is in front.
 @MainActor
 enum MainMenu {
-    /// `updatesAction` adds "Check for Updates…" (released builds only).
-    static func make(target: AnyObject, settingsAction: Selector, updatesAction: Selector?) -> NSMenu {
+    /// `updatesAction` adds "Check for Updates…" (released builds only). `searchAction` is ⌘K, the search over
+    /// the window (ADR-0047).
+    static func make(target: AnyObject, settingsAction: Selector, searchAction: Selector, updatesAction: Selector?) -> NSMenu {
         let main = NSMenu()
 
         let appMenu = NSMenu()
@@ -30,6 +31,9 @@ enum MainMenu {
         editMenu.addItem(withTitle: String(localized: "Copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
         editMenu.addItem(withTitle: String(localized: "Paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
         editMenu.addItem(withTitle: String(localized: "Select All"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editMenu.addItem(.separator())
+        let search = editMenu.addItem(withTitle: String(localized: "Search…"), action: searchAction, keyEquivalent: "k")
+        search.target = target
         main.addItem(submenu(editMenu))
 
         let windowMenu = NSMenu(title: String(localized: "Window"))

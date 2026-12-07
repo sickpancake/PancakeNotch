@@ -3,10 +3,11 @@
     {
       "slug": "getting-started",
       "title": "Getting started",
-      "blurb": "Install PancakeNotch, open it the first time, keep it up to date or remove it.",
+      "blurb": "Install PancakeNotch, open it the first time, find a setting, keep it up to date or remove it.",
       "pages": [
         { "slug": "install", "id": "first-launch", "title": "Install and open it the first time", "description": "What to do when macOS says it can't verify the developer." },
         { "slug": "launch-at-login", "id": "launch-at-login", "title": "Launch at login", "description": "Have the notch ready whenever you log in." },
+        { "slug": "find-a-setting", "id": "find-a-setting", "title": "Find a setting", "description": "Search the PancakeNotch window with ⌘K and go straight to any setting." },
         { "slug": "updates", "id": "updates", "title": "Updates", "description": "How PancakeNotch checks for new versions, and how to check now." },
         { "slug": "uninstall", "id": "uninstall", "title": "Uninstalling", "description": "Remove PancakeNotch, and its data if you like." }
       ]

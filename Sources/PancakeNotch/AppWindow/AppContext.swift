@@ -1,4 +1,5 @@
 import AgentsCore
+import Foundation
 import KeepAwakeCore
 import NotesCore
 import Learn
@@ -24,8 +25,25 @@ final class AppNavigation {
     /// A module whose card the Modules page shows next, with its settings open while it's on (the notch's
     /// Library and right-click menus, ADR-0045). The page clears it once it's there.
     var focusedModule: String?
+    /// Whether `focusedModule` opens its settings too; a search for the module itself shows just the card.
+    private(set) var focusShowsSettings = true
     /// Goes up on every request, so asking for the same card again scrolls to it again.
     private(set) var moduleFocusRequest = 0
+
+    /// The ⌘K search over the window (ADR-0047).
+    let search: AppSearch
+    /// The row a search result points at (`.searchTarget(id)`): it scrolls into view and lights up once.
+    private(set) var target: String?
+    /// Goes up on every pick, so picking the same row again lights it up again.
+    private(set) var targetRequest = 0
+    @ObservationIgnored private var targetClaimed = true
+    @ObservationIgnored private var targetExpiresAt: ContinuousClock.Instant = .now
+    /// How long a picked row may take to show (a sheet opening, a page scrolling) before it no longer lights up.
+    @ObservationIgnored var targetLifetime: Duration = .seconds(2)
+
+    init(defaults: UserDefaults = .standard) {
+        search = AppSearch(defaults: defaults)
+    }
 
     /// Opens a lesson on Learn.
     func open(_ lesson: LessonID) {
@@ -33,11 +51,28 @@ final class AppNavigation {
         section = .learn
     }
 
-    /// Opens Modules on one module's card.
-    func openModule(_ moduleID: String) {
+    /// Opens Modules on one module's card, with its settings while it's on unless `showingSettings` is false.
+    func openModule(_ moduleID: String, showingSettings: Bool = true) {
         focusedModule = moduleID
+        focusShowsSettings = showingSettings
         moduleFocusRequest &+= 1
         section = .modules
+    }
+
+    /// Points at a row, or at none (`nil`) so a row picked earlier that never showed can't light up later.
+    func point(at row: String?) {
+        target = row
+        targetClaimed = row == nil
+        targetExpiresAt = .now + targetLifetime
+        targetRequest &+= 1
+    }
+
+    /// True once per pick, for the row it points at, so it lights up when it first shows and not on every
+    /// later visit to the page.
+    func claim(_ row: String) -> Bool {
+        guard row == target, !targetClaimed, ContinuousClock.now <= targetExpiresAt else { return false }
+        targetClaimed = true
+        return true
     }
 }
 
@@ -79,7 +114,7 @@ final class AppContext {
     let keepAwake: KeepAwakeCenter
     let notesSettings: NotesSettings
     let notesStore: NotesStore
-    let navigation = AppNavigation()
+    let navigation: AppNavigation
     /// Whether the real notch's bar has room for another favorite (ADR-0045). `nil` (snapshots, a notch not
     /// made yet) never refuses.
     var canAddFavorite: (@MainActor () -> Bool)?
@@ -120,6 +155,7 @@ final class AppContext {
     ) {
         self.screenshots = screenshots
         self.preferences = preferences
+        navigation = AppNavigation(defaults: preferences.defaults)
         self.shortcuts = shortcuts
         self.stats = stats
         self.progress = progress

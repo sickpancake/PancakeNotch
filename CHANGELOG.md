@@ -5,6 +5,7 @@ so write them for people using the app: short, plain, no code talk.
 
 ## Unreleased
 
+- **Search the PancakeNotch window with ⌘K.** Click Search at the top of the sidebar, or press ⌘K, to find any setting, module, lesson or Help topic. Typos and other words work too, like "music" for Now Playing. Pick a result to go straight there, and the setting lights up for a moment. Your last few picks show first.
 - **Lower CPU in Now Playing, faster AI Usage imports and snappier Notes search.** Keeping the notch open while music plays uses far less CPU and battery, first-time AI Usage log imports finish much faster, and searching long notes highlights previews more quickly.
 - **Grok Build cloud agents and Copilot sign-in in Agents.** Agents settings now has a Cloud accounts section: connect Devin, Grok Build (Cursor's cloud agents, renamed) and GitHub Copilot there, and their cloud agents show up next to your other agents. Grok Build and Copilot take a key you paste, kept in your Keychain; Copilot still works with the GitHub CLI too. The open Agents list has a Cloud accounts button that takes you there.
 - **Cleared Devin cloud sessions stay cleared.** A session paused for a reply or approval counts as stopped. After you click Clear finished, it stays hidden until Devin starts working again.

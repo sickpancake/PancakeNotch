@@ -55,6 +55,7 @@ struct NotesSettingsRows: View {
                     selection: $settings.shelfText
                 )
             }
+            .searchTarget("notes.shelfText")
             SettingsRow(
                 title: String(localized: "Order"),
                 subtitle: String(localized: "How the list is sorted. Pinned notes always come first.")
@@ -69,6 +70,7 @@ struct NotesSettingsRows: View {
                     selection: $settings.sort
                 )
             }
+            .searchTarget("notes.order")
             SettingsRow(
                 title: String(localized: "Start a new note when Notes opens"),
                 subtitle: String(localized: "Opening Notes goes straight to an empty note, ready to type. Empty notes are removed when the notch closes.")
@@ -76,6 +78,7 @@ struct NotesSettingsRows: View {
                 Toggle(String(localized: "Start a new note when Notes opens"), isOn: $settings.opensNewNote)
                     .labelsHidden()
             }
+            .searchTarget("notes.newNote")
             SettingsRow(
                 title: String(localized: "Search field"),
                 subtitle: searchFieldSubtitle
@@ -89,6 +92,7 @@ struct NotesSettingsRows: View {
                     selection: $settings.searchField
                 )
             }
+            .searchTarget("notes.searchField")
             SettingsRow(
                 title: String(localized: "Search in"),
                 subtitle: settings.searchScope == .titleAndText
@@ -104,6 +108,7 @@ struct NotesSettingsRows: View {
                     selection: $settings.searchScope
                 )
             }
+            .searchTarget("notes.searchIn")
             SettingsRow(
                 title: String(localized: "Keep the search when the notch closes"),
                 subtitle: String(localized: "Notes opens on the same results next time. Off: every note shows again once the notch closes.")
@@ -111,6 +116,7 @@ struct NotesSettingsRows: View {
                 Toggle(String(localized: "Keep the search when the notch closes"), isOn: $settings.keepsSearch)
                     .labelsHidden()
             }
+            .searchTarget("notes.keepSearch")
             SettingsRow(
                 title: String(localized: "Show text counts"),
                 subtitle: String(localized: "See words, characters and list items while editing. Select text to count just the selection.")
@@ -118,6 +124,7 @@ struct NotesSettingsRows: View {
                 Toggle(String(localized: "Show text counts"), isOn: $settings.showsTextCounts)
                     .labelsHidden()
             }
+            .searchTarget("notes.counts")
         }
     }
 

@@ -53,6 +53,7 @@ struct KeepAwakeSettingsRows: View {
                     selection: $settings.screen
                 )
             }
+            .searchTarget("keepAwake.screen")
             SettingsRow(
                 title: String(localized: "Turn on while AI agents work"),
                 subtitle: agentsSubtitle
@@ -66,6 +67,7 @@ struct KeepAwakeSettingsRows: View {
                         .labelsHidden()
                 }
             }
+            .searchTarget("keepAwake.agents")
             SettingsRow(
                 title: String(localized: "Turn on while a file converts"),
                 subtitle: convertSubtitle
@@ -82,6 +84,7 @@ struct KeepAwakeSettingsRows: View {
                         .labelsHidden()
                 }
             }
+            .searchTarget("keepAwake.converts")
             SettingsRow(
                 title: String(localized: "Low battery level"),
                 subtitle: String(localized: "On battery, at or below this level Keep Awake stops or keeps going, as you choose below. Never: it doesn't look at the battery.")
@@ -92,6 +95,7 @@ struct KeepAwakeSettingsRows: View {
                     selection: $settings.batteryCutoff
                 )
             }
+            .searchTarget("keepAwake.battery")
             // Only while a level is set: with Never there's nothing to choose.
             if let cutoff = settings.batteryCutoff {
                 SettingsRow(
@@ -134,6 +138,7 @@ struct KeepAwakeSettingsRows: View {
                 Toggle(String(localized: "Warn me to plug in"), isOn: $settings.warnsLowCharge)
                     .labelsHidden()
             }
+            .searchTarget("keepAwake.warn")
             SettingsRow(
                 title: String(localized: "If PancakeNotch quits"),
                 subtitle: String(localized: "Whether a Keep Awake you turned on comes back when PancakeNotch opens again, after an update or if you quit it. Turn back on doesn't bring it back after your Mac restarts, so it's never left on from yesterday.")
@@ -148,6 +153,7 @@ struct KeepAwakeSettingsRows: View {
                     selection: $settings.reopen
                 )
             }
+            .searchTarget("keepAwake.reopen")
         }
     }
 

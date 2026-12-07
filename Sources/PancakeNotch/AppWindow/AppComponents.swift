@@ -138,22 +138,32 @@ extension AppPage where Accessory == EmptyView {
 /// The scrolling column every page sits in: same insets everywhere, capped width on big windows.
 struct PageScroll<Content: View>: View {
     @ViewBuilder let content: Content
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static var maxWidth: CGFloat { 760 }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                content
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    content
+                }
+                .frame(maxWidth: Self.maxWidth, alignment: .leading)
+                .padding(.horizontal, 40)
+                .padding(.top, 48)
+                .padding(.bottom, 40)
+                .frame(maxWidth: .infinity)
             }
-            .frame(maxWidth: Self.maxWidth, alignment: .leading)
-            .padding(.horizontal, 40)
-            .padding(.top, 48)
-            .padding(.bottom, 40)
-            .frame(maxWidth: .infinity)
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.automatic)
+            // A search result on this page scrolls into view (`searchTarget`).
+            .environment(\.revealInSettings) { id in
+                // Once the page is laid out, so the scroll lands on it.
+                Task { @MainActor in
+                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { proxy.scrollTo(id, anchor: .center) }
+                }
+            }
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .scrollIndicators(.automatic)
     }
 }
 
