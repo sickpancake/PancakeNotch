@@ -680,7 +680,6 @@ extension NowPlayingSettingsRows {
                     selection: $settings.soundBarsShow
                 )
             }
-            .searchTarget("nowPlaying.barsShow")
             SoundBarsAccessRow(settings: settings, center: center, isPractice: isPractice, audio: SoundBarsAudio.shared)
         }
     }
@@ -1228,7 +1227,6 @@ private struct ShelfSettingsRows: View {
                     selection: $settings.clipboardLength
                 )
             }
-            .searchTarget("shelf.copiesToKeep")
         }
         ShelfConvertSettingsRows(settings: settings)
     }
@@ -1315,7 +1313,6 @@ private struct ShelfConvertSettingsRows: View {
                     )
                 }
             }
-            .searchTarget("shelf.convertSave")
             SettingsRow(
                 title: String(localized: "Quality"),
                 subtitle: String(localized: "Smaller file shrinks big pictures to 2000 pixels and compresses more, so large photos can convert too.")
@@ -1326,7 +1323,6 @@ private struct ShelfConvertSettingsRows: View {
                     selection: $settings.convertQuality
                 )
             }
-            .searchTarget("shelf.convertQuality")
             SettingsRow(
                 title: String(localized: "Word to PDF (experimental)"),
                 subtitle: String(localized: "Word documents can become PDFs too. The text and its styles are kept; pictures are left out.")
@@ -1334,7 +1330,6 @@ private struct ShelfConvertSettingsRows: View {
                 Toggle(String(localized: "Word to PDF (experimental)"), isOn: $settings.convertWordToPDF)
                     .labelsHidden()
             }
-            .searchTarget("shelf.wordToPDF")
         }
     }
 

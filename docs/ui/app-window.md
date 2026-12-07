@@ -159,7 +159,9 @@ can try their settings right there.
 
 A new **page** needs a case in `AppSection` (title, SF Symbol, its place in the sidebar), its view in
 `AppWindowView`, and a picture in `AppWindowController.writeSnapshots`. A new **setting** needs an entry in
-`AppSearchCatalog` and `.searchTarget("id")` on its row (AppSearchTests fail when the two drift apart). Adding a case renumbers the ⌘ shortcuts
+`AppSearchCatalog` and `.searchTarget("id")` on its row (AppSearchTests fail when the two drift apart). A row
+that shows only while another setting is on lands on that setting's row instead (`landsOn:`, no marker of its
+own); one that needs a module on says Off and goes to the module's card (`needs:`). Adding a case renumbers the ⌘ shortcuts
 of the pages after it.
 
 A new **module** shows up in the window in several places. To be finished, it needs:

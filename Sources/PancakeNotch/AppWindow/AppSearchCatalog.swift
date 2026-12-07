@@ -61,7 +61,7 @@ enum AppSearchCatalog {
             statistics("statistics.usage", String(localized: "Usage"),
                        String(localized: "notch opens, files shelved, AirDropped, most-used modules", comment: "Search words")),
             statistics("statistics.aiUsage", String(localized: "AI usage"),
-                       String(localized: "tokens, models, top models", comment: "Search words")),
+                       String(localized: "tokens, models, top models", comment: "Search words"), needs: "aiUsage"),
             statistics("statistics.health", String(localized: "App health"),
                        String(localized: "memory, CPU, performance, RAM, speed", comment: "Search words")),
         ]
@@ -189,7 +189,7 @@ enum AppSearchCatalog {
             moduleSetting("nowPlaying.soundBars", String(localized: "Sound bars"),
                           String(localized: "visualizer, equalizer, follow the music, gentle motion", comment: "Search words")),
             moduleSetting("nowPlaying.barsShow", String(localized: "Bars show"),
-                          String(localized: "bass, treble, loudness, frequency, spectrum", comment: "Search words")),
+                          String(localized: "bass, treble, loudness, frequency, spectrum", comment: "Search words"), landsOn: "nowPlaying.soundBars"),
             moduleSetting("nowPlaying.audioRecording", String(localized: "System Audio Recording"),
                           String(localized: "permission, privacy, purple dot, listen", comment: "Search words")),
             moduleSetting("nowPlaying.peek", String(localized: "Show each new song for a moment"),
@@ -226,15 +226,15 @@ enum AppSearchCatalog {
             moduleSetting("shelf.clipboard", String(localized: "Remember what I copy"),
                           String(localized: "clipboard history, copies, copy history", comment: "Search words")),
             moduleSetting("shelf.copiesToKeep", String(localized: "Copies to keep"),
-                          String(localized: "clipboard, history length", comment: "Search words")),
+                          String(localized: "clipboard, history length", comment: "Search words"), landsOn: "shelf.clipboard"),
             moduleSetting("shelf.convert", String(localized: "Convert files"),
                           String(localized: "convert, PDF, JPEG, PNG, MP4, HEIC, format, export", comment: "Search words")),
             moduleSetting("shelf.convertSave", String(localized: "Save converted files"),
-                          String(localized: "convert, folder, destination", comment: "Search words")),
+                          String(localized: "convert, folder, destination", comment: "Search words"), landsOn: "shelf.convert"),
             moduleSetting("shelf.convertQuality", String(localized: "Quality"),
-                          String(localized: "convert, compression, file size, smaller", comment: "Search words")),
+                          String(localized: "convert, compression, file size, smaller", comment: "Search words"), landsOn: "shelf.convert"),
             moduleSetting("shelf.wordToPDF", String(localized: "Word to PDF (experimental)"),
-                          String(localized: "convert, docx, Word, PDF", comment: "Search words")),
+                          String(localized: "convert, docx, Word, PDF", comment: "Search words"), landsOn: "shelf.convert"),
 
             moduleSetting("agents.connect", String(localized: "Connect your tools"),
                           String(localized: "hooks, Claude Code, Codex, Cursor, Devin, connect, disconnect", comment: "Search words")),
@@ -300,9 +300,9 @@ enum AppSearchCatalog {
             moduleSetting("keepAwake.battery", String(localized: "Low battery level"),
                           String(localized: "percent, cutoff", comment: "Search words")),
             moduleSetting("keepAwake.lowBattery", String(localized: "At the low battery level"),
-                          String(localized: "stop, keep going", comment: "Search words")),
+                          String(localized: "stop, keep going", comment: "Search words"), landsOn: "keepAwake.battery"),
             moduleSetting("keepAwake.plugIn", String(localized: "When you plug in"),
-                          String(localized: "charger, turn back on", comment: "Search words")),
+                          String(localized: "charger, turn back on", comment: "Search words"), landsOn: "keepAwake.battery"),
             moduleSetting("keepAwake.warn", String(localized: "Warn me to plug in"),
                           String(localized: "low battery, warning", comment: "Search words")),
             moduleSetting("keepAwake.reopen", String(localized: "If PancakeNotch quits"),
@@ -407,16 +407,17 @@ enum AppSearchCatalog {
     }
 
     /// A row in a module's settings; the ID starts with the module's ("timer.sound").
-    private static func moduleSetting(_ id: String, _ title: String, _ keywords: String) -> AppSearchItem {
+    /// `landsOn`: for a row that shows only while another setting is on, that setting's row, which always shows.
+    private static func moduleSetting(_ id: String, _ title: String, _ keywords: String, landsOn row: String? = nil) -> AppSearchItem {
         let moduleID = String(id.prefix { $0 != "." })
         let info = ModuleCatalog.info(moduleID)
         return AppSearchItem(id: id, kind: .setting, title: title, place: info.title, symbol: info.symbol,
-                             keywords: words(keywords), destination: .module(moduleID, row: id))
+                             keywords: words(keywords), destination: .module(moduleID, row: row ?? id))
     }
 
-    private static func statistics(_ id: String, _ title: String, _ keywords: String) -> AppSearchItem {
+    private static func statistics(_ id: String, _ title: String, _ keywords: String, needs moduleID: String? = nil) -> AppSearchItem {
         AppSearchItem(id: id, kind: .page, title: title, place: AppSection.statistics.title, symbol: AppSection.statistics.symbol,
-                      keywords: words(keywords), destination: .page(.statistics, row: id))
+                      keywords: words(keywords), destination: .page(.statistics, row: id), needsModule: moduleID)
     }
 
     private static func shortcut(_ id: String, _ title: String, keys: String?, _ keywords: String) -> AppSearchItem {

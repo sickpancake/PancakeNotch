@@ -282,8 +282,8 @@ struct AppSearchPanel: View {
     }
 
     private func choose(_ item: AppSearchItem) {
-        let destination = search.choose(item)
-        context.navigation.go(to: destination, isOn: context.isEnabled)
+        _ = search.choose(item)
+        context.navigation.go(to: item.landing(isOn: context.isEnabled), isOn: context.isEnabled)
     }
 }
 

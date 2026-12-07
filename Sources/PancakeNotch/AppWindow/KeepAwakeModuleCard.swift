@@ -113,7 +113,6 @@ struct KeepAwakeSettingsRows: View {
                         selection: $settings.lowBattery
                     )
                 }
-                .searchTarget("keepAwake.lowBattery")
                 if settings.lowBattery == .stop {
                     SettingsRow(
                         title: String(localized: "When you plug in"),
@@ -130,7 +129,6 @@ struct KeepAwakeSettingsRows: View {
                             selection: $settings.plugIn
                         )
                     }
-                    .searchTarget("keepAwake.plugIn")
                 }
             }
             SettingsRow(

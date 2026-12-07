@@ -44,8 +44,8 @@ struct SearchRankingTests {
         if query == "timer" { #expect(hits.first?.id == "timer") }
     }
 
-    @Test func shortWholeWordsRequireAnExactMatch() {
-        #expect(ranking.search("ai").map(\.id) == ["aiUsage"])
+    @Test func shortWholeWordsRankExactMatchesFirst() {
+        #expect(ranking.search("ai").map(\.id) == ["aiUsage", "shelf"])
         #expect(ranking.search("mu").map(\.id) == ["nowPlaying"])
         #expect(ranking.search("air").map(\.id) == ["shelf"])
     }

@@ -89,6 +89,7 @@ final class AppWindowController: NSObject, NSWindowDelegate {
         // Closing the window during the welcome pauses it: it carries on at the same step next time
         // the window opens, but doesn't open by itself again (ADR-0020).
         NSApp.setActivationPolicy(.accessory)
+        context.navigation.search.close()
         // Release after AppKit finishes closing, so the SwiftUI view tree is freed (unless it was
         // opened again straight away).
         let closing = notification.object as? NSWindow

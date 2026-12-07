@@ -87,7 +87,8 @@ public struct SearchRanking: Sendable {
 
     private func strengths(for term: String) -> [String: Int] {
         let typed = Array(term)
-        let allowsPrefix = typed.count > 3 || !vocabulary.contains(term)
+        // A short whole word ("ai", "key") still finds longer words, below its exact matches ("AirDrop" after "AI Usage").
+        let prefixStrength = typed.count > 3 || !vocabulary.contains(term) ? 85 : 50
         var alternatives: Set<String> = []
         for group in synonyms {
             for member in group where member == term || (typed.count >= 4 && member.hasPrefix(term)) {
@@ -98,7 +99,7 @@ public struct SearchRanking: Sendable {
         var matches: [String: Int] = [:]
         for word in vocabulary {
             if word == term { matches[word] = 100 }
-            else if allowsPrefix && word.hasPrefix(term) { matches[word] = 85 }
+            else if word.hasPrefix(term) { matches[word] = prefixStrength }
             else if alternatives.contains(word) { matches[word] = 80 }
             // Only a short ending ("songs" for "song"), so "track" doesn't find "trackpad".
             else if alternatives.contains(where: { word.hasPrefix($0) && word.count - $0.count <= 2 }) { matches[word] = 68 }

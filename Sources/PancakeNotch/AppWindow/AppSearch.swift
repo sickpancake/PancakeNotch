@@ -45,6 +45,14 @@ struct AppSearchItem: Identifiable, Hashable, Sendable {
     /// Its keys, shown instead of the place ("⌘K").
     var keys: String?
     let destination: AppSearchDestination
+    /// A module it shows only while on (Statistics' AI usage): while that's off, it says Off and goes to the card.
+    var needsModule: String?
+
+    /// Where picking it goes: the module's card while a module it needs is off.
+    func landing(isOn: (String) -> Bool) -> AppSearchDestination {
+        if let needsModule, !isOn(needsModule) { return .module(needsModule) }
+        return destination
+    }
 
     /// The way there, shown under the title ("Modules › Now Playing › Settings"), as the sidebar names it.
     var breadcrumb: [String] {
@@ -67,7 +75,7 @@ struct AppSearchItem: Identifiable, Hashable, Sendable {
 
     /// The module it belongs to, so a result can say the module is off.
     var moduleID: String? {
-        if case .module(let id, _) = destination { id } else { nil }
+        if case .module(let id, _) = destination { id } else { needsModule }
     }
 }
 

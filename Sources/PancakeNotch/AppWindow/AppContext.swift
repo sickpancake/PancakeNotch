@@ -37,6 +37,8 @@ final class AppNavigation {
     /// Goes up on every pick, so picking the same row again lights it up again.
     private(set) var targetRequest = 0
     @ObservationIgnored private var targetClaimed = true
+    /// How long a picked row may take to show (a sheet opening, a page scrolling) before it no longer lights up.
+    @ObservationIgnored var targetLifetime: Duration = .seconds(2)
 
     init(defaults: UserDefaults = .standard) {
         search = AppSearch(defaults: defaults)
@@ -61,6 +63,12 @@ final class AppNavigation {
         target = row
         targetClaimed = row == nil
         targetRequest &+= 1
+        // A row that isn't there (hidden by another setting) mustn't light up much later, when it shows.
+        let request = targetRequest
+        Task { @MainActor [weak self, lifetime = targetLifetime] in
+            try? await Task.sleep(for: lifetime)
+            if let self, self.targetRequest == request { self.targetClaimed = true }
+        }
     }
 
     /// True once per pick, for the row it points at, so it lights up when it first shows and not on every

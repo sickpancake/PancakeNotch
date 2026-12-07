@@ -1,5 +1,4 @@
 import AppKit
-import Carbon.HIToolbox
 import ModuleShelf
 import NotchCore
 import SwiftUI
@@ -608,7 +607,7 @@ struct KeyboardSettingsView: View {
 extension KeyboardSettingsView {
     /// What ⌘K does, or why it doesn't: a notch shortcut of ⌘K is taken by macOS before this window sees it.
     var searchSubtitle: String {
-        if let shortcut = shortcuts.shortcut, shortcut.keyCode == UInt32(kVK_ANSI_K), shortcut.modifierFlags == .command {
+        if let shortcut = shortcuts.shortcut, shortcut.keyLabel.uppercased() == "K", shortcut.modifierFlags == .command {
             return String(localized: "Your notch shortcut is ⌘K too, so ⌘K opens the notch. Click Search at the top of the sidebar, or pick another notch shortcut above.")
         }
         return String(localized: "Find any page, module, setting, lesson or Help topic, and go straight there. The search box at the top of the sidebar does the same.")

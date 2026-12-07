@@ -456,4 +456,37 @@ struct AppSearchTests {
         #expect(try #require(byID["help.notch"]).breadcrumb == ["Help"])
         #expect(AppSearchCatalog.items.allSatisfy { !$0.breadcrumb.isEmpty && !$0.breadcrumb.contains("") })
     }
+
+    @Test func shortWholeWordsStillFindLongerWords() throws {
+        try withDefaults { defaults in
+            let search = AppSearch(defaults: defaults)
+            search.query = "key"
+            #expect(search.results.contains { $0.id == "page.keyboard" })
+            search.query = "bar"
+            #expect(search.results.contains { $0.id == "nowPlaying.soundBars" })
+        }
+    }
+
+    @Test func rowsThatShowOnlySometimesLandSomewhereThatAlwaysShows() throws {
+        let byID = Dictionary(uniqueKeysWithValues: AppSearchCatalog.items.map { ($0.id, $0) })
+        #expect(try #require(byID["nowPlaying.barsShow"]).destination == .module("nowPlaying", row: "nowPlaying.soundBars"))
+        #expect(try #require(byID["shelf.copiesToKeep"]).destination == .module("shelf", row: "shelf.clipboard"))
+        #expect(try #require(byID["keepAwake.plugIn"]).destination == .module("keepAwake", row: "keepAwake.battery"))
+
+        let aiUsage = try #require(byID["statistics.aiUsage"])
+        #expect(aiUsage.moduleID == "aiUsage")
+        #expect(aiUsage.landing(isOn: { _ in false }) == .module("aiUsage"))
+        #expect(aiUsage.landing(isOn: { _ in true }) == .page(.statistics, row: "statistics.aiUsage"))
+    }
+
+    @Test func aPickedRowThatNeverShowsExpires() async throws {
+        let suite = "PancakeNotch.AppSearchTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let navigation = AppNavigation(defaults: defaults)
+        navigation.targetLifetime = .milliseconds(10)
+        navigation.go(to: .module("shelf", row: "shelf.clipboard"), isOn: { _ in true })
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(!navigation.claim("shelf.clipboard"))
+    }
 }
