@@ -62,8 +62,12 @@ public final class NotchLibrary {
     /// A short note under the tiles, shown for a moment (a refused favorite).
     public internal(set) var note: LibraryNote?
     @ObservationIgnored var noteTask: Task<Void, Never>?
+    /// The ranking from before a star click in the Library: tiles keep these places until it goes away, so a
+    /// favorite moving up doesn't slide another tile under the pointer.
+    public internal(set) var tileOrder: [String]?
 
     func reset() {
+        tileOrder = nil
         query = ""
         highlight = nil
         isTyping = false
