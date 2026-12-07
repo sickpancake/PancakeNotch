@@ -37,6 +37,7 @@ final class AppNavigation {
     /// Goes up on every pick, so picking the same row again lights it up again.
     private(set) var targetRequest = 0
     @ObservationIgnored private var targetClaimed = true
+    @ObservationIgnored private var targetExpiresAt: ContinuousClock.Instant = .now
     /// How long a picked row may take to show (a sheet opening, a page scrolling) before it no longer lights up.
     @ObservationIgnored var targetLifetime: Duration = .seconds(2)
 
@@ -62,19 +63,14 @@ final class AppNavigation {
     func point(at row: String?) {
         target = row
         targetClaimed = row == nil
+        targetExpiresAt = .now + targetLifetime
         targetRequest &+= 1
-        // A row that isn't there (hidden by another setting) mustn't light up much later, when it shows.
-        let request = targetRequest
-        Task { @MainActor [weak self, lifetime = targetLifetime] in
-            try? await Task.sleep(for: lifetime)
-            if let self, self.targetRequest == request { self.targetClaimed = true }
-        }
     }
 
     /// True once per pick, for the row it points at, so it lights up when it first shows and not on every
     /// later visit to the page.
     func claim(_ row: String) -> Bool {
-        guard row == target, !targetClaimed else { return false }
+        guard row == target, !targetClaimed, ContinuousClock.now <= targetExpiresAt else { return false }
         targetClaimed = true
         return true
     }
