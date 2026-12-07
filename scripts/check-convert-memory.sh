@@ -14,18 +14,32 @@ echo "Making test files…"
 xcrun swiftc -O "$ROOT/scripts/convert-fixtures.swift" -o "$WORK/fixtures"
 "$WORK/fixtures" "$WORK/in"
 IN="$WORK/in"
+RESULTS="$WORK/results"
+mkdir -p "$RESULTS"
 FAILED=0
 CHECKED=0
+JOB_INDEX=0
+
+# Run independent helper subprocesses in parallel (each measures its own peak memory via time -l).
+JOBS="${CONVERT_JOBS:-$(sysctl -n hw.ncpu 2>/dev/null || echo 4)}"
+(( JOBS > 4 )) && JOBS=4
+(( JOBS < 1 )) && JOBS=1
 
 # Each run of the helper gets a time limit: a single stuck conversion on a CI machine once held this check
-# for 6 hours. A normal one takes seconds (the whole check about 4 minutes). Exit 142 means the limit hit.
+# for 6 hours. A normal one takes seconds. Exit 142 means the limit hit.
 LIMIT="${CONVERT_TIME_LIMIT:-120}"
 TIMED_OUT=142
 limited() { perl -e 'alarm shift; exec @ARGV or die "cannot run $ARGV[0]: $!\n"' "$LIMIT" "$@"; }
 
-# check <format> <quality> <file>…
-check() {
-    local format="$1" quality="$2"; shift 2
+throttle() {
+    while (( $(jobs -rp | wc -l) >= JOBS )); do
+        sleep 0.1
+    done
+}
+
+# run_one <result-file> <format> <quality> <file>…
+run_one() {
+    local resfile="$1" format="$2" quality="$3"; shift 3
     local out; out="$(mktemp -d "$WORK/out.XXXX")"
     local request
     request="$(python3 -c 'import json, sys; print(json.dumps({"sources": sys.argv[4:], "format": sys.argv[1], "quality": sys.argv[2], "outputFolder": sys.argv[3], "pageName": "Page"}))' "$format" "$quality" "$out" "$@")"
@@ -33,19 +47,18 @@ check() {
     local estimate budget
     read -r estimate budget < <(limited "$HELPER" estimate "$request" | python3 -c 'import json, sys; e = json.load(sys.stdin); print(e.get("peak") or "-", e["budget"])') || true
     if [[ -z "${budget:-}" ]]; then
-        printf '  %-48s FAILED: no estimate (stuck for %ss or broken)\n' "$label" "$LIMIT"
-        FAILED=$((FAILED + 1)); return
+        printf 'FAIL\t  %-48s FAILED: no estimate (stuck for %ss or broken)\n' "$label" "$LIMIT" > "$resfile"
+        return
     fi
     if [[ "$estimate" != "-" ]] && python3 -c "import sys; sys.exit(0 if $estimate > $budget else 1)"; then
-        printf '  %-48s Too big (estimate %.0f MiB): not offered\n' "$label" "$estimate"
+        printf 'SKIP\t  %-48s Too big (estimate %.0f MiB): not offered\n' "$label" "$estimate" > "$resfile"
         return
     fi
     local code=0
     /usr/bin/time -l perl -e 'alarm shift; exec @ARGV or die' "$LIMIT" "$HELPER" convert "$request" > "$out.log" 2> "$out.time" || code=$?
-    CHECKED=$((CHECKED + 1))
     if (( code == TIMED_OUT )); then
-        printf '  %-48s TIMED OUT after %ss\n' "$label" "$LIMIT"
-        FAILED=$((FAILED + 1)); return
+        printf 'FAIL\t  %-48s TIMED OUT after %ss\n' "$label" "$LIMIT" > "$resfile"
+        return
     fi
     local result; result="$(tail -1 "$out.log")"
     local peak; peak="$(awk '/peak memory footprint/ { printf "%.1f", $1 / 1048576 }' "$out.time")"
@@ -57,9 +70,46 @@ check() {
     elif [[ "$estimate" != "-" ]] && python3 -c "import sys; sys.exit(0 if $peak > $estimate + 1 else 1)"; then
         status="OVER ESTIMATE"
     fi
-    printf '  %-48s %6.1f MiB (estimate %s) %s\n' "$label" "$peak" "$estimate" "$status"
-    [[ "$status" == "ok" ]] || FAILED=$((FAILED + 1))
+    local tag="OK"
+    [[ "$status" == "ok" ]] || tag="FAIL"
+    printf '%s\t  %-48s %6.1f MiB (estimate %s) %s\n' "$tag" "$label" "$peak" "$estimate" "$status" > "$resfile"
 }
+
+# check <format> <quality> <file>…
+check() {
+    JOB_INDEX=$((JOB_INDEX + 1))
+    local resfile
+    resfile="$(printf '%s/%04d' "$RESULTS" "$JOB_INDEX")"
+    throttle
+    run_one "$resfile" "$@" &
+}
+
+flush_section() {
+    wait
+    for f in "$RESULTS"/*; do
+        [[ -f "$f" ]] || continue
+        local tag line
+        IFS=$'\t' read -r tag line < "$f"
+        printf '%s\n' "$line"
+        case "$tag" in
+            OK) CHECKED=$((CHECKED + 1)) ;;
+            FAIL) CHECKED=$((CHECKED + 1)); FAILED=$((FAILED + 1)) ;;
+        esac
+        rm -f "$f"
+    done
+    JOB_INDEX=0
+}
+
+# Run the slowest section (200-page PDF renders) alongside the others by starting it first.
+echo "PDF pages and text"
+for q in best balanced smaller; do
+    for f in text200.pdf annotated200.pdf photo6.pdf scan.pdf; do
+        check pagePNG "$q" "$IN/$f"
+        check pageJPEG "$q" "$IN/$f"
+    done
+done
+check text balanced "$IN/text200.pdf"
+flush_section
 
 echo "Pictures"
 for q in best balanced smaller; do
@@ -77,6 +127,7 @@ for q in best balanced smaller; do
     check png "$q" "$IN/print4.jpg"; check pdf "$q" "$IN/print4.jpg"
     check tiff "$q" "$IN/photo3.heic"; check tiff "$q" "$IN/photo6.jpg"
 done
+flush_section
 
 echo "Combine"
 for q in best balanced smaller; do
@@ -87,15 +138,7 @@ for q in best balanced smaller; do
     check combinedPDF "$q" "$IN/scan.pdf" "$IN/text200.pdf"
     check combinedPDF "$q" "$IN/annotated200.pdf" "$IN/text200.pdf"
 done
-
-echo "PDF pages and text"
-for q in best balanced smaller; do
-    for f in text200.pdf annotated200.pdf photo6.pdf scan.pdf; do
-        check pagePNG "$q" "$IN/$f"
-        check pageJPEG "$q" "$IN/$f"
-    done
-done
-check text balanced "$IN/text200.pdf"
+flush_section
 
 echo "Audio and video"
 for f in stereo10min.wav speech.aiff; do
@@ -105,12 +148,14 @@ check aiff balanced "$IN/stereo10min.wav"; check wav balanced "$IN/speech.aiff"
 check mp4 balanced "$IN/clip1080sound.mov"
 check audioOnly balanced "$IN/clip1080sound.mov"
 for q in best balanced smaller; do check gif "$q" "$IN/clip1080.mov"; done
+flush_section
 
 echo "Documents"
 check pdf balanced "$IN/long.txt"; check rtf balanced "$IN/long.txt"
 check pdf balanced "$IN/long.rtf"; check text balanced "$IN/long.docx"
 check pdf balanced "$IN/short.rtf"; check text balanced "$IN/short.rtf"
 check pdf balanced "$IN/short.docx"; check text balanced "$IN/short.docx"
+flush_section
 
 # Refusal must stay small even when the source is huge or highly compressed.
 python3 - "$IN" <<'PYFIXTURES'

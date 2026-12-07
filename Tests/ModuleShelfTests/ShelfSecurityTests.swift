@@ -80,7 +80,7 @@ struct ShelfSecurityTests {
         let executable = try fixture.file("helper")
         try Data("#!/bin/sh\nexec /bin/sleep 600\n".utf8).write(to: executable)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable.path)
-        let runner = ShelfConvertHelper(executable: executable)
+        let runner = ShelfConvertHelper(executable: executable, probeTimeout: 0.4)
         let start = Date()
         await #expect(throws: ConvertFailure.failed) { try await runner.probe([executable]) }
         // Killed by the watchdog (seconds), long before the helper's own ten minutes are up.
