@@ -407,10 +407,9 @@ struct DevinCloudTests {
 
     @Test(arguments: ["running", "exit", "error"])
     func aClearedSessionCanFinishBeforeTheNextCheck(terminalStatus: String) async {
-        let now = Date()
         let fake = FakeDevin()
         fake.sessions = page(session("devin-idle", status: "running", detail: "waiting_for_user",
-                                     created: now.addingTimeInterval(-60)))
+                                     created: Date().addingTimeInterval(-60)))
         let agents = AgentsCenter(settings: settings())
         let cloud = cloud(fake)
         let id = "devin-cloud:devin-idle"
@@ -420,20 +419,21 @@ struct DevinCloudTests {
         #expect(agents.thread(id)?.status == .stopped)
         agents.clearFinished()
 
-        let nextCheck = now.addingTimeInterval(60)
+        let clearedAt = Date()
+        let nextCheck = clearedAt.addingTimeInterval(60)
         let pr = DevinCloudSession.PullRequest(prUrl: "https://github.com/o/r/pull/7", prState: "open")
         var finished = DevinCloudSession(sessionId: "devin-idle", status: terminalStatus,
                                          statusDetail: terminalStatus == "running" ? "finished" : nil,
-                                         updatedAt: now.addingTimeInterval(-30), pullRequests: [pr])
+                                         updatedAt: clearedAt.addingTimeInterval(-30), pullRequests: [pr])
         cloud.show([finished], complete: true, now: nextCheck)
         #expect(agents.thread(id) == nil)
 
         let asleep = DevinCloudSession(sessionId: "devin-idle", status: "suspended", statusDetail: "inactivity",
-                                       updatedAt: now.addingTimeInterval(10))
+                                       updatedAt: clearedAt.addingTimeInterval(10))
         cloud.show([asleep], complete: true, now: nextCheck)
         #expect(agents.thread(id) == nil)
 
-        finished.updatedAt = now.addingTimeInterval(20)
+        finished.updatedAt = clearedAt.addingTimeInterval(20)
         cloud.show([finished], complete: true, now: nextCheck)
         #expect(agents.thread(id)?.status == (terminalStatus == "error" ? .failed : .done))
         #expect(agents.thread(id)?.pullRequest?.absoluteString == pr.prUrl)
