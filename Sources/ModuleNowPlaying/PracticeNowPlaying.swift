@@ -46,6 +46,11 @@ public enum NowPlayingSnapshot {
         row(.compact, module(playing: false))
         row(.expanded, module(playing: true))
         row(.expanded, module(playing: false, elapsed: 151))
+        // A very long video (hours of three digits): both times must show in full.
+        let long = NowPlayingModule(center: NowPlayingCenter.practiceSnapshot(playing: true, elapsed: 360_000 + 11 * 60 + 42,
+                                                                              duration: 720_000))
+        long.isSnapshot = true
+        row(.expanded, long)
         // Nothing playing: a practice center that has been stopped.
         let empty = NowPlayingModule(center: NowPlayingCenter.practiceSnapshot(playing: false, elapsed: 0, empty: true))
         empty.isSnapshot = true
