@@ -262,8 +262,10 @@ private struct ProgressRow: View {
 
     private func row(elapsed: TimeInterval) -> some View {
         HStack(spacing: 10) {
+            // Grow past the usual width for hour-long videos (up to "100:00:00"); the bar gives up the room.
             Text(NowPlayingTime.format(elapsed))
-                .frame(width: 40, alignment: .leading)
+                .fixedSize()
+                .frame(minWidth: 40, alignment: .leading)
             if let duration = track.duration, duration > 0 {
                 let abilities = module.center.abilities
                 ProgressScrubber(module: module, elapsed: elapsed, duration: duration, rate: track.playbackRate,
@@ -274,7 +276,8 @@ private struct ProgressRow: View {
                     Text(module.settings.showsRemainingTime
                         ? NowPlayingTime.format(duration - elapsed, negative: true)
                         : NowPlayingTime.format(duration))
-                        .frame(width: 44, alignment: .trailing)
+                        .fixedSize()
+                        .frame(minWidth: 44, alignment: .trailing)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
