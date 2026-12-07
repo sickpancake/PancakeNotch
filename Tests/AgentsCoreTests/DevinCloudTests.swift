@@ -405,6 +405,41 @@ struct DevinCloudTests {
         #expect(!fake.requests.contains { $0.httpMethod == "POST" })
     }
 
+    @Test(arguments: ["running", "exit", "error"])
+    func aClearedSessionCanFinishBeforeTheNextCheck(terminalStatus: String) async {
+        let now = Date()
+        let fake = FakeDevin()
+        fake.sessions = page(session("devin-idle", status: "running", detail: "waiting_for_user",
+                                     created: now.addingTimeInterval(-60)))
+        let agents = AgentsCenter(settings: settings())
+        let cloud = cloud(fake)
+        let id = "devin-cloud:devin-idle"
+        cloud.follow(agents: agents, usage: nil)
+        _ = await cloud.connect(token: "cog_secret123")
+        await cloud.settle()
+        #expect(agents.thread(id)?.status == .stopped)
+        agents.clearFinished()
+
+        let nextCheck = now.addingTimeInterval(60)
+        let pr = DevinCloudSession.PullRequest(prUrl: "https://github.com/o/r/pull/7", prState: "open")
+        var finished = DevinCloudSession(sessionId: "devin-idle", status: terminalStatus,
+                                         statusDetail: terminalStatus == "running" ? "finished" : nil,
+                                         updatedAt: now.addingTimeInterval(-30), pullRequests: [pr])
+        cloud.show([finished], complete: true, now: nextCheck)
+        #expect(agents.thread(id) == nil)
+
+        let asleep = DevinCloudSession(sessionId: "devin-idle", status: "suspended", statusDetail: "inactivity",
+                                       updatedAt: now.addingTimeInterval(10))
+        cloud.show([asleep], complete: true, now: nextCheck)
+        #expect(agents.thread(id) == nil)
+
+        finished.updatedAt = now.addingTimeInterval(20)
+        cloud.show([finished], complete: true, now: nextCheck)
+        #expect(agents.thread(id)?.status == (terminalStatus == "error" ? .failed : .done))
+        #expect(agents.thread(id)?.pullRequest?.absoluteString == pr.prUrl)
+        #expect(!cloud.hasScheduledCheck)
+    }
+
     @Test func cloudSessionsShowInAgentsAndOpenTheirPage() async throws {
         let now = Date()
         let fake = FakeDevin()

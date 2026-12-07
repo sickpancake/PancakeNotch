@@ -38,7 +38,7 @@ public final class DevinCloud {
     @ObservationIgnored private var identity: DevinCloudIdentity?
     /// The threads it put in the Agents list.
     @ObservationIgnored private var shownIDs: Set<String> = []
-    /// Local dismissals, kept across relaunches until the session works again or ages out.
+    /// Local dismissal times, kept across relaunches to recognize later results.
     @ObservationIgnored private var clearedIDs: [String: Date]
     @ObservationIgnored private var actions: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var hasCheckedOnce = false
@@ -356,11 +356,13 @@ public final class DevinCloud {
                 let previous = agents.thread(id)
                 let changed = min(now, session.updatedAt ?? now)
                 if session.isAsleep, previous?.status == .done { (status, reason) = (.done, nil) }
-                if status == .working {
-                    working = true
+                if status == .working { working = true }
+                if let clearedAt = cleared[id] {
+                    // Devin can resume and finish entirely between checks.
+                    let finishedSinceClear = (status == .done || status == .failed)
+                        && session.updatedAt != nil && changed > clearedAt
+                    guard status == .working || finishedSinceClear else { continue }
                     cleared.removeValue(forKey: id)
-                } else if cleared[id] != nil {
-                    continue
                 }
                 // A session that finished a while before it was first seen isn't news.
                 if previous == nil, status.isFinished, now.timeIntervalSince(changed) > AgentsCenter.keepAfterSeen { continue }
