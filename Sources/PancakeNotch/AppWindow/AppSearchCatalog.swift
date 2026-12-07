@@ -191,7 +191,7 @@ enum AppSearchCatalog {
             moduleSetting("nowPlaying.barsShow", String(localized: "Bars show"),
                           String(localized: "bass, treble, loudness, frequency, spectrum", comment: "Search words"), landsOn: "nowPlaying.soundBars"),
             moduleSetting("nowPlaying.audioRecording", String(localized: "System Audio Recording"),
-                          String(localized: "permission, privacy, purple dot, listen", comment: "Search words")),
+                          String(localized: "permission, privacy, purple dot, listen", comment: "Search words"), landsOn: "nowPlaying.soundBars"),
             moduleSetting("nowPlaying.peek", String(localized: "Show each new song for a moment"),
                           String(localized: "song change, title, artist, popup", comment: "Search words")),
             moduleSetting("nowPlaying.time", String(localized: "Time on the right"),

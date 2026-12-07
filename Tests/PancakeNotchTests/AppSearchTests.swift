@@ -470,6 +470,7 @@ struct AppSearchTests {
     @Test func rowsThatShowOnlySometimesLandSomewhereThatAlwaysShows() throws {
         let byID = Dictionary(uniqueKeysWithValues: AppSearchCatalog.items.map { ($0.id, $0) })
         #expect(try #require(byID["nowPlaying.barsShow"]).destination == .module("nowPlaying", row: "nowPlaying.soundBars"))
+        #expect(try #require(byID["nowPlaying.audioRecording"]).destination == .module("nowPlaying", row: "nowPlaying.soundBars"))
         #expect(try #require(byID["shelf.copiesToKeep"]).destination == .module("shelf", row: "shelf.clipboard"))
         #expect(try #require(byID["keepAwake.plugIn"]).destination == .module("keepAwake", row: "keepAwake.battery"))
 

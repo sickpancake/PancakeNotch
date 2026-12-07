@@ -721,7 +721,6 @@ private struct SoundBarsAccessRow: View {
                 controls
                     .fixedSize()
             }
-            .searchTarget("nowPlaying.audioRecording")
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Image(systemName: statusSymbol)
                     .font(.app(size: 11, weight: .bold))
