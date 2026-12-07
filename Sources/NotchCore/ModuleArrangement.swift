@@ -73,14 +73,17 @@ public final class ModuleArrangement {
 
     public func isFavorite(_ moduleID: String) -> Bool { favorites.contains(moduleID) }
 
-    /// Adding a favorite also ranks it just below the other favorites, unless it already ranks above the
-    /// last of them, so favorites rise to the top. Removing one leaves the order alone.
-    public func toggleFavorite(_ moduleID: String) {
+    /// Adding a favorite also ranks it just below the other favorites, so favorites rise to the top. It never
+    /// moves down, and never into #1 or #2, which hold the spots beside the notch. Removing one leaves the order alone.
+    /// - Parameter switchedOn: the modules that are on; only these count when placing it (`nil`: all of them).
+    public func toggleFavorite(_ moduleID: String, switchedOn: Set<String>? = nil) {
         if favorites.contains(moduleID) { favorites.remove(moduleID); return }
-        let others = order.filter { $0 != moduleID }
-        let target = others.lastIndex(where: favorites.contains).map { $0 + 1 } ?? 0
         favorites.insert(moduleID)
-        if target < rank(of: moduleID) { move(moduleID, to: target) }
+        let counted = order.filter { $0 != moduleID && switchedOn?.contains($0) != false }
+        let slot = max(counted.lastIndex(where: favorites.contains).map { $0 + 1 } ?? 0, 2)
+        // Goes just above the module that holds that slot now, if that's higher than where it is.
+        guard slot < counted.count, rank(of: counted[slot]) < rank(of: moduleID) else { return }
+        move(moduleID, to: rank(of: counted[slot]))
     }
 
     /// A module's page came up in the open notch: it moves to the front of `recent`.

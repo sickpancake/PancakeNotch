@@ -162,7 +162,7 @@ private struct YourModulesCard: View {
         let order = String(localized: "Drag a module or use its arrows to reorder. Usually the first two that are active get the spots beside the notch; some modules have a set spot.")
         let favorites = switch navigation {
         case .tabsAndMenu:
-            String(localized: "Favorites (★) get a tab in the open notch's bar, as many as fit, and a new one moves up below the others. Every module is in the Library.")
+            String(localized: "Favorites (★) get a tab in the open notch's bar, as many as fit, and a new one moves up below the others (never into the first two spots). Every module is in the Library.")
         case .menu:
             String(localized: "Favorites (★) get a tab when the open notch shows Home and tabs (Notch settings). Every module is in the Library.")
         case .tabs:
@@ -237,7 +237,13 @@ private struct ModuleListRow: View {
             .accessibilityLabel(Text("\(info.title) settings"))
             .accessibilityHint(Text("Opens the settings further down this page."))
             Button {
-                withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { arrangement.toggleFavorite(moduleID) }
+                let before = arrangement.rank(of: moduleID)
+                withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { arrangement.toggleFavorite(moduleID, switchedOn: Set(ModuleArrangement.knownModules.filter(context.isEnabled))) }
+                // A new favorite can move up the list: say where it went, like the arrows do.
+                let after = arrangement.rank(of: moduleID)
+                if after != before {
+                    AccessibilityNotification.Announcement(String(localized: "\(info.title), now number \(after + 1)")).post()
+                }
             } label: {
                 Image(systemName: isFavorite ? "star.fill" : "star")
                     .font(.app(size: 13, weight: .semibold))

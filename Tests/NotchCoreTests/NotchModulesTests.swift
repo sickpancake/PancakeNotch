@@ -532,10 +532,18 @@ struct ModuleArrangementTests {
         // Removing a favorite leaves the order alone.
         arrangement.toggleFavorite("shelf")
         #expect(arrangement.order == ["nowPlaying", "shelf", "agents", "keepAwake", "aiUsage", "timer", "notes"])
-        // No favorites yet: the first one goes to #1.
+        // Never into #1 or #2 (the spots beside the notch): with no favorites yet it goes to #3.
         arrangement.favorites = []
         arrangement.toggleFavorite("timer")
-        #expect(arrangement.order.first == "timer")
+        #expect(arrangement.order == ["nowPlaying", "shelf", "timer", "agents", "keepAwake", "aiUsage", "notes"])
+    }
+
+    @Test func switchedOffFavoritesDontHoldANewFavoriteDown() {
+        let arrangement = ModuleArrangement()
+        arrangement.favorites = ["nowPlaying", "shelf", "notes"]
+        let on: Set = ["nowPlaying", "shelf", "agents", "aiUsage", "timer", "keepAwake"]
+        arrangement.toggleFavorite("timer", switchedOn: on)
+        #expect(arrangement.order == ["nowPlaying", "shelf", "timer", "agents", "aiUsage", "keepAwake", "notes"])
     }
 
     @Test func moveByOneIsClamped() {
