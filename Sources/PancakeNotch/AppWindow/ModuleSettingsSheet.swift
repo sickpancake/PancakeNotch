@@ -113,10 +113,14 @@ struct ModuleSettingsSheet<Rows: View>: View {
             ScrollView {
                 rows
                     .padding(.vertical, 4)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowsHeight = $0 }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                        // The first reading only sizes the sheet: animating it from 0 swept the rows in from blank.
+                        withAnimation(rowsHeight == 0 ? nil : .easeInOut(duration: reduceMotion ? 0.15 : 0.25)) {
+                            rowsHeight = height
+                        }
+                    }
             }
             .frame(height: min(rowsHeight, Self.tallestRows))
-            .animation(.easeInOut(duration: reduceMotion ? 0.15 : 0.25), value: rowsHeight)
             .environment(\.revealInSettings) { id in
                 // Once the new row is in the layout, so the scroll lands on it.
                 Task { @MainActor in
