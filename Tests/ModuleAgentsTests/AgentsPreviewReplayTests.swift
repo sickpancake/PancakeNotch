@@ -15,7 +15,7 @@ struct AgentsPreviewReplayTests {
     let asking = PracticeAgents.askingID
     let done = PracticeAgents.doneID
 
-    static let testPreviewDelay: Duration = .milliseconds(60)
+    static let testPreviewDelay: Duration = .milliseconds(100)
 
     func module(_ center: AgentsCenter = .practice()) -> AgentsModule {
         let agents = AgentsModule(center: center, peeks: false)
@@ -31,7 +31,7 @@ struct AgentsPreviewReplayTests {
     /// Longer than the delay, so a wait that was going to fire has. On a busy machine (CI) the wait can
     /// get its turn after the test does, so it's also awaited: the check sees what the wait left.
     func pastTheDelay(_ agents: AgentsModule) async throws {
-        try await Task.sleep(for: agents.previewDelay + .milliseconds(80))
+        try await Task.sleep(for: agents.previewDelay + .milliseconds(100))
         await agents.previewWait?.value
     }
 

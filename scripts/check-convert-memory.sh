@@ -100,7 +100,7 @@ flush_section() {
     JOB_INDEX=0
 }
 
-# Run the slowest section (200-page PDF renders) alongside the others by starting it first.
+# Run the slowest section (200-page PDF renders) first so stragglers surface early.
 echo "PDF pages and text"
 for q in best balanced smaller; do
     for f in text200.pdf annotated200.pdf photo6.pdf scan.pdf; do
