@@ -323,11 +323,11 @@ struct CloudAgentsTests {
     @Test func practiceLessonHasCloudAgentsThatAnswerQuickReplies() async throws {
         let center = AgentsCenter.practice()
         let ids = Set(center.threads.map(\.id))
-        #expect(ids.isSuperset(of: [PracticeAgents.cloudAskingID, PracticeAgents.codexCloudID,
+        #expect(ids.isSuperset(of: [PracticeAgents.cloudWorkingID, PracticeAgents.codexCloudID,
                                     PracticeAgents.copilotID, PracticeAgents.cloudID]))
-        let asking = try #require(center.thread(PracticeAgents.cloudAskingID))
-        center.quickReply(.stop, to: asking)
-        #expect(center.thread(PracticeAgents.cloudAskingID)?.status == .stopped)
-        #expect(center.thread(PracticeAgents.cloudAskingID)?.quickReplies == [])
+        let working = try #require(center.thread(PracticeAgents.cloudWorkingID))
+        center.quickReply(.stop, to: working)
+        #expect(center.thread(PracticeAgents.cloudWorkingID)?.status == .stopped)
+        #expect(center.thread(PracticeAgents.cloudWorkingID)?.quickReplies == [])
     }
 }
