@@ -12,12 +12,12 @@ cd "$ROOT"
     ./scripts/swift.sh test --skip-build --no-parallel --filter CloudKeyFieldTests
 ) &
 tests=$!
-for ((second = 0; second < LIMIT_MINUTES * 60; second += 5)); do
+for ((second = 0; second < LIMIT_MINUTES * 60; second += 1)); do
   if ! kill -0 "$tests" 2>/dev/null; then
     wait "$tests"
     exit $?
   fi
-  sleep 5
+  sleep 1
 done
 echo "::error::Tests still running after $LIMIT_MINUTES minutes. Thread stacks of the test process:"
 for pid in $(pgrep -f "PancakeNotchPackageTests|swiftpm-testing-helper"); do

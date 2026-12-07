@@ -49,6 +49,18 @@ read_bytes() {
     echo "$total"
 }
 
+import_complete() {
+    python3 - "$WORK/statistics.sqlite" 2>/dev/null <<'PY'
+import sqlite3, sys
+try:
+    with sqlite3.connect(sys.argv[1], timeout=0.5) as db:
+        rows = db.execute('SELECT COUNT(*), COUNT(DISTINCT account) FROM ai_usage').fetchone()
+        sys.exit(0 if rows == (30000, 3) else 1)
+except Exception:
+    sys.exit(1)
+PY
+}
+
 for state in closed expanded; do
     PANCAKENOTCH_SIMULATE_NOTCH=1 PANCAKENOTCH_SKIP_ONBOARDING=1 \
     PANCAKENOTCH_DEBUG_STATE="$state" PANCAKENOTCH_STATS_FILE="$WORK/statistics.sqlite" \
@@ -58,12 +70,17 @@ for state in closed expanded; do
         -modules.order '("aiUsage","agents","nowPlaying","shelf")' &
     PID=$!
     peak=0
+    settled_samples=0
     for sample in $(seq 1 30); do
         sleep 1
         kill -0 "$PID" 2>/dev/null || { echo "App exited early"; exit 1; }
         bytes="$(read_bytes)"
         (( bytes > peak )) && peak=$bytes
         (( bytes < 100 * 1024 * 1024 )) || { echo "AI $state exceeded 100 MiB: $bytes bytes"; exit 1; }
+        if (( sample >= 5 )) && import_complete; then
+            settled_samples=$((settled_samples + 1))
+            (( settled_samples >= 5 )) && break
+        fi
     done
     echo "AI $state: sampled peak $((peak / 1024 / 1024)) MiB; settled $((bytes / 1024 / 1024)) MiB (app + helper)"
     if [[ "$state" == closed ]]; then

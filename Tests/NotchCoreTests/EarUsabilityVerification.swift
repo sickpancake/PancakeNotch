@@ -35,8 +35,8 @@ struct EarUsabilityVerification {
                 let normal = EarAllocator.allocate(candidates, swapsSides: false)
                 for swapped in [false, true] {
                     let result = EarAllocator.allocate(candidates, swapsSides: swapped)
-                    let context = "order=\(order), state=\(state), brief=\(brief), swapped=\(swapped)"
                     if let failure = violation(result, candidates: candidates, normal: normal, swapped: swapped) {
+                        let context = "order=\(order), state=\(state), brief=\(brief), swapped=\(swapped)"
                         Issue.record("\(failure): \(context); slots=\(result)")
                         return
                     }
