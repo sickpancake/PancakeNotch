@@ -266,26 +266,33 @@ enum JSONLines {
         while !stopped, shouldContinue() {
             let more: Bool = autoreleasepool {
                 guard let chunk = try? handle.read(upToCount: 256 * 1024), !chunk.isEmpty else { return false }
-                var start = chunk.startIndex
-                while let newline = chunk[start...].firstIndex(of: UInt8(ascii: "\n")) {
+                let count = chunk.count
+                var start = 0
+                while start < count {
+                    let newlineOffset = chunk.withUnsafeBytes { raw -> Int? in
+                        guard let base = raw.baseAddress else { return nil }
+                        guard let found = memchr(base.advanced(by: start), Int32(UInt8(ascii: "\n")), count - start) else { return nil }
+                        return UnsafeRawPointer(found) - base
+                    }
+                    guard let offset = newlineOffset else { break }
+                    let newline = chunk.startIndex + offset
+                    let lineStart = chunk.startIndex + start
                     guard shouldContinue() else { stopped = true; return false }
-                    if !skipping, pending.count + newline - start <= maxLine {
+                    if !skipping, pending.count + (offset - start) <= maxLine {
                         // The line starts just after the previous complete one.
-                        autoreleasepool {
-                            if pending.isEmpty {
-                                lineAt(Data(chunk[start..<newline]), position)
-                            } else if !rejectsPrefix(with: chunk[start..<newline]) {
-                                pending.append(chunk[start..<newline])
-                                lineAt(pending, position)
-                            }
+                        if pending.isEmpty {
+                            lineAt(chunk[lineStart..<newline], position)
+                        } else if !rejectsPrefix(with: chunk[lineStart..<newline]) {
+                            pending.append(chunk[lineStart..<newline])
+                            lineAt(pending, position)
                         }
                     }
                     pending.removeAll(keepingCapacity: true)
                     skipping = false
-                    position = chunkOffset + UInt64(newline + 1)
-                    start = chunk.index(after: newline)
+                    position = chunkOffset + UInt64(offset + 1)
+                    start = offset + 1
                 }
-                let rest = chunk[start...]
+                let rest = chunk[(chunk.startIndex + start)...]
                 if skipping {
                     // Keep the last complete-line offset until the skipped line ends.
                 } else if pending.count + rest.count > maxLine || rejectsPrefix(with: rest) {

@@ -300,10 +300,6 @@ private struct ProgressRow: View {
 
 /// A slim bar that thickens under the pointer; drag or click anywhere on it to jump there. When the
 /// player refuses jumps (an ad), it only shows the progress.
-///
-/// It glides between the once-a-second steps of a playing song, but snaps for anything else: a jump
-/// back, or the player correcting itself (e.g. after refusing a skip). Sliding there would show the
-/// position running ahead and back.
 private struct ProgressScrubber: View {
     let module: NowPlayingModule
     let elapsed: TimeInterval
@@ -312,18 +308,8 @@ private struct ProgressScrubber: View {
     let canSeek: Bool
     let blockedReason: String
     @State private var isHovered = false
-    /// The position drawn last, to tell a normal step from a jump.
-    @State private var lastElapsed: TimeInterval?
     /// Lets go of the dropped position shortly after a release; a new press cancels it.
     @State private var release: Task<Void, Never>?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    /// A normal step forward: no more than a second and a half of playing (at the song's speed).
-    static func glides(from previous: TimeInterval?, to elapsed: TimeInterval, rate: Double) -> Bool {
-        guard let previous else { return false }
-        let step = elapsed - previous
-        return step >= 0 && step <= 1.5 * max(1, rate)
-    }
 
     var body: some View {
         GeometryReader { proxy in
@@ -331,8 +317,6 @@ private struct ProgressScrubber: View {
             let fraction = min(max(elapsed / duration, 0), 1)
             let isActive = canSeek && (isHovered || module.scrubTime != nil)
             let height: CGFloat = isActive ? 6 : 4
-            let glide: Animation? = module.scrubTime == nil && !reduceMotion && Self.glides(from: lastElapsed, to: elapsed, rate: rate)
-                ? .linear(duration: 1) : nil
             ZStack(alignment: .leading) {
                 Capsule()
                     .fill(.white.opacity(0.18))
@@ -340,15 +324,14 @@ private struct ProgressScrubber: View {
                 Capsule()
                     .fill(.white.opacity(0.92))
                     .frame(width: max(height, width * fraction), height: height)
-                    // Glides between the once-a-second ticks while playing.
-                    .animation(glide, value: fraction)
-                Circle()
-                    .fill(.white)
-                    .frame(width: 12, height: 12)
-                    .shadow(color: .black.opacity(0.4), radius: 2)
-                    .offset(x: width * fraction - 6)
-                    .opacity(isActive ? 1 : 0)
-                    .animation(glide, value: fraction)
+                if isActive {
+                    Circle()
+                        .fill(.white)
+                        .frame(width: 12, height: 12)
+                        .shadow(color: .black.opacity(0.4), radius: 2)
+                        .offset(x: width * fraction - 6)
+                        .transition(.opacity)
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .contentShape(Rectangle())
@@ -375,8 +358,6 @@ private struct ProgressScrubber: View {
         }
         .frame(height: 16)
         .onHover { isHovered = $0 }
-        .onAppear { lastElapsed = elapsed }
-        .onChange(of: elapsed) { _, value in lastElapsed = value }
         // A drag cut short (the bar goes away or seeking stops being possible) never ends: let go of
         // its position, or the clock would stay stopped there.
         .onChange(of: canSeek) { _, canSeek in if !canSeek { module.scrubTime = nil } }

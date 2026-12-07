@@ -155,6 +155,39 @@ struct UsageLogTests {
         #expect(ClaudeUsageLog.record(synthetic, account: "a") == nil)
     }
 
+    @Test func iso8601ParserMatchesFoundationFormatter() throws {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let whole = ISO8601DateFormatter()
+        for text in [
+            "2026-10-17T19:41:48.372Z",
+            "2026-10-21T19:38:11Z",
+            "2024-02-29T23:59:59.500+02:30",
+            "2026-01-01T00:00:00-05:00"
+        ] {
+            let expected = try #require(formatter.date(from: text) ?? whole.date(from: text))
+            let parsed = try #require(CodexRollout.date(text))
+            #expect(abs(parsed.timeIntervalSince(expected)) < 0.001)
+        }
+        #expect(CodexRollout.date("not-a-date") == nil)
+    }
+
+    @Test func mismatchedOptionalFieldTypesDoNotDropUsageRecords() throws {
+        let claude = Data(#"{"type":"assistant","timestamp":"2026-10-21T19:38:11Z","requestId":"req-1","message":{"id":false,"model":"claude-sonnet-4-5-20250929","usage":{"input_tokens":1000,"output_tokens":500,"speed":false,"cache_creation":[]}}}"#.utf8)
+        let claudeRecord = try #require(ClaudeUsageLog.record(claude, account: "a"))
+        #expect(claudeRecord.id == "req-1")
+        #expect(claudeRecord.input == 1000 && claudeRecord.output == 500)
+
+        var codex = CodexUsageLog()
+        let meta = Data(#"{"timestamp":"2026-10-17T19:41:40.000Z","type":"session_meta","payload":{"id":false,"session_id":"sess-42"}}"#.utf8)
+        let tokens = Data(#"{"timestamp":"2026-10-17T19:41:48.372Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":4000,"cached_input_tokens":0,"output_tokens":1000,"total_tokens":5000},"last_token_usage":false}}}"#.utf8)
+        #expect(codex.record(meta, account: "x", fallbackThread: "file") == nil)
+        let rawCodex = codex.record(tokens, account: "x", fallbackThread: "file")
+        let codexRecord = try #require(rawCodex)
+        #expect(codexRecord.id == "sess-42:5000")
+        #expect(codexRecord.input == 4000 && codexRecord.output == 1000)
+    }
+
     @Test func codexRecordsWhatEachRequestAdded() throws {
         var log = CodexUsageLog()
         let meta = Data(#"{"timestamp":"2026-10-17T19:41:40.000Z","type":"session_meta","payload":{"id":"thread-1"}}"#.utf8)

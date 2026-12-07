@@ -124,6 +124,21 @@ struct NotesSearchTests {
         #expect(ranges == [NSRange(location: 1, length: 7)])
     }
 
+    @Test func snippetCapsLengthWhilePreservingDeepMatch() {
+        let preview = String(repeating: "alpha beta ", count: 10) + "target " + String(repeating: "tail ", count: 60)
+        let capped = NotesSearch("target").snippet(of: preview, maxLength: 40)
+        #expect(capped.hasPrefix("…"))
+        #expect(capped.contains("target"))
+        #expect(capped.count == 41)
+
+        // A single long token crossing the cap is kept whole so its visible prefix still highlights.
+        let longToken = "benchmark" + String(repeating: "abcdefghijk0123456789", count: 8) + "suffix"
+        let longPreview = "A preceding phrase. " + longToken + " trailing words."
+        let search = NotesSearch(longToken)
+        let snippet = search.snippet(of: longPreview, maxLength: 160)
+        #expect(search.runs(in: snippet).contains { $0.isMatch })
+    }
+
     // MARK: The module
 
     @Test func searchingNarrowsTheListAndKeepsPinnedFirst() {
