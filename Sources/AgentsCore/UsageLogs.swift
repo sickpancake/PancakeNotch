@@ -4,7 +4,7 @@ import Stats
 
 /// A token count from decoded JSON: 0 when it's missing, -1 when it isn't a whole number from 0 to a
 /// trillion. No real message comes near that, and the cap keeps every sum of counts far from overflowing.
-private struct TokenCount: Decodable {
+private struct TokenCount: Decodable, Sendable {
     let value: Int64
     init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
@@ -29,49 +29,50 @@ enum ClaudeUsageLog {
     private static let assistantMark = Array(#""type":"assistant""#.utf8)
     private static let decoder = JSONDecoder()
 
-    private struct Line: Decodable {
-        struct Split: Decodable {
+    private struct Line: Decodable, Sendable {
+        struct Split: Decodable, Sendable {
             let ephemeral_1h_input_tokens: TokenCount?
             let ephemeral_5m_input_tokens: TokenCount?
         }
-        struct Usage: Decodable {
+        struct Usage: Decodable, Sendable {
             let input_tokens: TokenCount?
             let output_tokens: TokenCount?
             let cache_read_input_tokens: TokenCount?
             let cache_creation_input_tokens: TokenCount?
-            let cache_creation: Split?
-            let speed: String?
+            let cache_creation: Lossy<Split>?
+            let speed: Lossy<String>?
         }
-        struct Message: Decodable {
-            let id: String?
-            let model: String?
-            let usage: Usage?
+        struct Message: Decodable, Sendable {
+            let id: Lossy<String>?
+            let model: Lossy<String>?
+            let usage: Lossy<Usage>?
         }
-        let type: String?
-        let timestamp: String?
-        let requestId: String?
-        let message: Message?
+        let type: Lossy<String>?
+        let timestamp: Lossy<String>?
+        let requestId: Lossy<String>?
+        let message: Lossy<Message>?
     }
 
     static func record(_ line: Data, account: String) -> AIUsageRecord? {
         guard line.contains(usageMark), line.contains(assistantMark),
               let decoded = try? decoder.decode(Line.self, from: line),
-              decoded.type == "assistant",
-              let message = decoded.message,
-              let usage = message.usage,
+              decoded.type?.value == "assistant",
+              let message = decoded.message?.value,
+              let usage = message.usage?.value,
               // "<synthetic>": a message Claude Code wrote itself, not the model.
-              let model = message.model, !model.hasPrefix("<"),
-              let id = message.id ?? decoded.requestId,
-              let date = decoded.timestamp.flatMap(CodexRollout.date) else { return nil }
+              let model = message.model?.value, !model.hasPrefix("<"),
+              let id = message.id?.value ?? decoded.requestId?.value,
+              let date = decoded.timestamp?.value.flatMap(CodexRollout.date) else { return nil }
         let input = usage.input_tokens?.value ?? 0, output = usage.output_tokens?.value ?? 0
         let read = usage.cache_read_input_tokens?.value ?? 0, written = usage.cache_creation_input_tokens?.value ?? 0
         guard input >= 0, output >= 0, read >= 0, written >= 0, (input | output | read | written) > 0 else { return nil }
         // Writes kept for an hour cost more than the usual five minutes.
-        let hour = usage.cache_creation.map { $0.ephemeral_1h_input_tokens?.value ?? 0 } ?? 0
-        let fiveMinutes = usage.cache_creation.map { $0.ephemeral_5m_input_tokens?.value ?? 0 } ?? written
+        let split = usage.cache_creation?.value
+        let hour = split.map { $0.ephemeral_1h_input_tokens?.value ?? 0 } ?? 0
+        let fiveMinutes = split.map { $0.ephemeral_5m_input_tokens?.value ?? 0 } ?? written
         guard hour >= 0, fiveMinutes >= 0 else { return nil }
         let cost = ModelPrices.claudeCost(model: model, input: input, output: output, cacheWrite5m: fiveMinutes,
-                                          cacheWrite1h: hour, cacheRead: read, fast: usage.speed == "fast")
+                                          cacheWrite1h: hour, cacheRead: read, fast: usage.speed?.value == "fast")
         return AIUsageRecord(account: account, id: id, date: date, model: ModelPrices.normalized(model), input: input,
                              output: output, cacheWrite: written, cacheRead: read, cost: cost)
     }
@@ -110,31 +111,31 @@ struct CodexUsageLog: Codable, Equatable {
     private static let tokenCountMark = Array(#""token_count""#.utf8)
     private static let decoder = JSONDecoder()
 
-    private struct SessionLine: Decodable {
-        struct Payload: Decodable { let id: String?; let session_id: String? }
-        let payload: Payload?
+    private struct SessionLine: Decodable, Sendable {
+        struct Payload: Decodable, Sendable { let id: Lossy<String>?; let session_id: Lossy<String>? }
+        let payload: Lossy<Payload>?
     }
 
-    private struct ContextLine: Decodable {
-        struct Payload: Decodable { let model: String? }
-        let payload: Payload?
+    private struct ContextLine: Decodable, Sendable {
+        struct Payload: Decodable, Sendable { let model: Lossy<String>? }
+        let payload: Lossy<Payload>?
     }
 
-    private struct TokenLine: Decodable {
-        struct Totals: Decodable {
+    private struct TokenLine: Decodable, Sendable {
+        struct Totals: Decodable, Sendable {
             let input_tokens: TokenCount?
             let cached_input_tokens: TokenCount?
             let output_tokens: TokenCount?
             let total_tokens: TokenCount?
         }
-        struct Last: Decodable { let input_tokens: TokenCount? }
-        struct Info: Decodable {
-            let total_token_usage: Totals?
-            let last_token_usage: Last?
+        struct Last: Decodable, Sendable { let input_tokens: TokenCount? }
+        struct Info: Decodable, Sendable {
+            let total_token_usage: Lossy<Totals>?
+            let last_token_usage: Lossy<Last>?
         }
-        struct Payload: Decodable { let info: Info? }
-        let timestamp: String?
-        let payload: Payload?
+        struct Payload: Decodable, Sendable { let info: Lossy<Info>? }
+        let timestamp: Lossy<String>?
+        let payload: Lossy<Payload>?
     }
 
     static var spanningLineFilter: (length: Int, accepts: (Data) -> Bool) {
@@ -152,30 +153,30 @@ struct CodexUsageLog: Codable, Equatable {
     mutating func record(_ line: Data, account: String, fallbackThread: String) -> AIUsageRecord? {
         switch Self.lineKind(line.prefix(Self.prefixLength)) {
         case .session:
-            if thread == nil, let payload = (try? Self.decoder.decode(SessionLine.self, from: line))?.payload {
-                thread = payload.id ?? payload.session_id
+            if thread == nil, let payload = (try? Self.decoder.decode(SessionLine.self, from: line))?.payload?.value {
+                thread = payload.id?.value ?? payload.session_id?.value
             }
             return nil
         case .context:
-            if let name = (try? Self.decoder.decode(ContextLine.self, from: line))?.payload?.model { model = name }
+            if let name = (try? Self.decoder.decode(ContextLine.self, from: line))?.payload?.value?.model?.value { model = name }
             return nil
         case .tokens: break
         case nil: return nil
         }
         guard let decoded = try? Self.decoder.decode(TokenLine.self, from: line),
-              let info = decoded.payload?.info,
-              let totals = info.total_token_usage else { return nil }
+              let info = decoded.payload?.value?.info?.value,
+              let totals = info.total_token_usage?.value else { return nil }
         let new = (input: totals.input_tokens?.value ?? 0, cached: totals.cached_input_tokens?.value ?? 0,
                    output: totals.output_tokens?.value ?? 0, total: totals.total_tokens?.value ?? 0)
         guard new.input >= 0, new.cached >= 0, new.output >= 0, new.total >= 0,
               input >= 0, cached >= 0, output >= 0, total >= 0 else { return nil }
         defer { (input, cached, output, total) = (new.input, new.cached, new.output, new.total) }
         // The same total again (a limits-only update), or a total that went down (start over from it).
-        guard new.total > total, let date = decoded.timestamp.flatMap(CodexRollout.date) else { return nil }
+        guard new.total > total, let date = decoded.timestamp?.value.flatMap(CodexRollout.date) else { return nil }
         let addedInput = max(0, new.input - input), addedCached = min(addedInput, max(0, new.cached - cached))
         let addedOutput = max(0, new.output - output)
         let fresh = addedInput - addedCached
-        let prompt = info.last_token_usage?.input_tokens?.value ?? 0
+        let prompt = info.last_token_usage?.value?.input_tokens?.value ?? 0
         let cost = model.flatMap { ModelPrices.codexCost(model: $0, input: fresh, cached: addedCached, output: addedOutput, prompt: prompt) }
         return AIUsageRecord(account: account, id: "\(thread ?? fallbackThread):\(new.total)", date: date,
                              model: model.map(ModelPrices.normalized) ?? "codex", input: fresh, output: addedOutput,

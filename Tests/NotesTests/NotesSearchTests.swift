@@ -130,6 +130,13 @@ struct NotesSearchTests {
         #expect(capped.hasPrefix("…"))
         #expect(capped.contains("target"))
         #expect(capped.count == 41)
+
+        // A single long token crossing the cap is kept whole so its visible prefix still highlights.
+        let longToken = "benchmark" + String(repeating: "abcdefghijk0123456789", count: 8) + "suffix"
+        let longPreview = "A preceding phrase. " + longToken + " trailing words."
+        let search = NotesSearch(longToken)
+        let snippet = search.snippet(of: longPreview, maxLength: 160)
+        #expect(search.runs(in: snippet).contains { $0.isMatch })
     }
 
     // MARK: The module
