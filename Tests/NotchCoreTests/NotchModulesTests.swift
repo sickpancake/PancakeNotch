@@ -520,6 +520,24 @@ struct ModuleArrangementTests {
         #expect(ModuleArrangement(defaults: defaults).order == ["shelf", "nowPlaying", "agents", "aiUsage", "timer", "keepAwake", "notes"])
     }
 
+    @Test func aNewFavoriteRanksJustBelowTheOtherFavorites() {
+        let arrangement = ModuleArrangement()
+        arrangement.favorites = ["nowPlaying", "shelf", "agents"]
+        arrangement.toggleFavorite("keepAwake")
+        #expect(arrangement.order == ["nowPlaying", "shelf", "agents", "keepAwake", "aiUsage", "timer", "notes"])
+        // Already above the last favorite: it stays put rather than dropping down.
+        arrangement.favorites = ["nowPlaying", "notes"]
+        arrangement.toggleFavorite("shelf")
+        #expect(arrangement.order == ["nowPlaying", "shelf", "agents", "keepAwake", "aiUsage", "timer", "notes"])
+        // Removing a favorite leaves the order alone.
+        arrangement.toggleFavorite("shelf")
+        #expect(arrangement.order == ["nowPlaying", "shelf", "agents", "keepAwake", "aiUsage", "timer", "notes"])
+        // No favorites yet: the first one goes to #1.
+        arrangement.favorites = []
+        arrangement.toggleFavorite("timer")
+        #expect(arrangement.order.first == "timer")
+    }
+
     @Test func moveByOneIsClamped() {
         let arrangement = ModuleArrangement()
         arrangement.move("nowPlaying", by: -1)

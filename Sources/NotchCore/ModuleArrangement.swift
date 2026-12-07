@@ -73,8 +73,14 @@ public final class ModuleArrangement {
 
     public func isFavorite(_ moduleID: String) -> Bool { favorites.contains(moduleID) }
 
+    /// Adding a favorite also ranks it just below the other favorites, unless it already ranks above the
+    /// last of them, so favorites rise to the top. Removing one leaves the order alone.
     public func toggleFavorite(_ moduleID: String) {
-        if favorites.contains(moduleID) { favorites.remove(moduleID) } else { favorites.insert(moduleID) }
+        if favorites.contains(moduleID) { favorites.remove(moduleID); return }
+        let others = order.filter { $0 != moduleID }
+        let target = others.lastIndex(where: favorites.contains).map { $0 + 1 } ?? 0
+        favorites.insert(moduleID)
+        if target < rank(of: moduleID) { move(moduleID, to: target) }
     }
 
     /// A module's page came up in the open notch: it moves to the front of `recent`.

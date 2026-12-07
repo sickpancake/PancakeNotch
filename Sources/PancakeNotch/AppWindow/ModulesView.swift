@@ -162,7 +162,7 @@ private struct YourModulesCard: View {
         let order = String(localized: "Drag a module or use its arrows to reorder. Usually the first two that are active get the spots beside the notch; some modules have a set spot.")
         let favorites = switch navigation {
         case .tabsAndMenu:
-            String(localized: "Favorites (★) get a tab in the open notch's bar, as many as fit. Every module is in the Library.")
+            String(localized: "Favorites (★) get a tab in the open notch's bar, as many as fit, and a new one moves up below the others. Every module is in the Library.")
         case .menu:
             String(localized: "Favorites (★) get a tab when the open notch shows Home and tabs (Notch settings). Every module is in the Library.")
         case .tabs:
