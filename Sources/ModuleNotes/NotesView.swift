@@ -298,9 +298,10 @@ private struct NotesRow: View {
 
     /// The text after the title, starting near the first match while searching, or when it was edited.
     private var previewText: AttributedString {
-        guard !note.preview.isEmpty else { return AttributedString(NotesText.when(note.modified, now: module.store.now)) }
-        guard search.scope == .titleAndText else { return AttributedString(note.preview) }
-        return NotesText.highlighted(search.snippet(of: note.preview), search: search)
+        let preview = note.preview
+        guard !preview.isEmpty else { return AttributedString(NotesText.when(note.modified, now: module.store.now)) }
+        guard search.scope == .titleAndText else { return AttributedString(preview) }
+        return NotesText.highlighted(search.snippet(of: preview, maxLength: 160), search: search)
     }
 }
 

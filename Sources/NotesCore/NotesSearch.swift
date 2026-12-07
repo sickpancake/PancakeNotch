@@ -114,15 +114,27 @@ public struct NotesSearch: Equatable, Sendable {
 
     /// A one-line preview that starts just before the first match, so a word deep in a long note shows
     /// in its row instead of being cut off at the end. Starts at a word, with "…" in front.
-    public func snippet(of preview: String, lead: Int = 24) -> String {
-        guard scope == .titleAndText, let first = ranges(in: preview).first else { return preview }
-        let offset = preview.distance(from: preview.startIndex, to: first.lowerBound)
-        guard offset > lead else { return preview }
-        var start = preview.index(first.lowerBound, offsetBy: -20)
-        if let space = preview[start..<first.lowerBound].firstIndex(where: \.isWhitespace) {
+    /// When `maxLength` is given, caps the returned prefix so off-screen tail text isn't scanned or highlighted.
+    public func snippet(of preview: String, lead: Int = 24, maxLength: Int? = nil) -> String {
+        guard scope == .titleAndText, !isEmpty, !preview.isEmpty else {
+            return Self.capped(preview, to: maxLength)
+        }
+        let first = terms.compactMap { preview.range(of: $0, options: Self.options)?.lowerBound }.min()
+        guard let first else { return Self.capped(preview, to: maxLength) }
+        let offset = preview.distance(from: preview.startIndex, to: first)
+        guard offset > lead else { return Self.capped(preview, to: maxLength) }
+        var start = preview.index(first, offsetBy: -20)
+        if let space = preview[start..<first].firstIndex(where: \.isWhitespace) {
             start = preview.index(after: space)
         }
-        return "…" + preview[start...]
+        return "…" + Self.capped(preview[start...], to: maxLength)
+    }
+
+    private static func capped<S: StringProtocol>(_ text: S, to maxLength: Int?) -> String {
+        guard let maxLength, let end = text.index(text.startIndex, offsetBy: maxLength, limitedBy: text.endIndex) else {
+            return String(text)
+        }
+        return String(text[..<end])
     }
 
     /// Splits text into runs, each marked as a match or not, for drawing highlights.

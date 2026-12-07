@@ -155,6 +155,23 @@ struct UsageLogTests {
         #expect(ClaudeUsageLog.record(synthetic, account: "a") == nil)
     }
 
+    @Test func iso8601ParserMatchesFoundationFormatter() throws {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let whole = ISO8601DateFormatter()
+        for text in [
+            "2026-10-17T19:41:48.372Z",
+            "2026-10-21T19:38:11Z",
+            "2024-02-29T23:59:59.500+02:30",
+            "2026-01-01T00:00:00-05:00"
+        ] {
+            let expected = try #require(formatter.date(from: text) ?? whole.date(from: text))
+            let parsed = try #require(CodexRollout.date(text))
+            #expect(abs(parsed.timeIntervalSince(expected)) < 0.001)
+        }
+        #expect(CodexRollout.date("not-a-date") == nil)
+    }
+
     @Test func codexRecordsWhatEachRequestAdded() throws {
         var log = CodexUsageLog()
         let meta = Data(#"{"timestamp":"2026-10-17T19:41:40.000Z","type":"session_meta","payload":{"id":"thread-1"}}"#.utf8)

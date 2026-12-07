@@ -124,6 +124,14 @@ struct NotesSearchTests {
         #expect(ranges == [NSRange(location: 1, length: 7)])
     }
 
+    @Test func snippetCapsLengthWhilePreservingDeepMatch() {
+        let preview = String(repeating: "alpha beta ", count: 10) + "target " + String(repeating: "tail ", count: 60)
+        let capped = NotesSearch("target").snippet(of: preview, maxLength: 40)
+        #expect(capped.hasPrefix("…"))
+        #expect(capped.contains("target"))
+        #expect(capped.count == 41)
+    }
+
     // MARK: The module
 
     @Test func searchingNarrowsTheListAndKeepsPinnedFirst() {
