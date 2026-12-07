@@ -29,6 +29,8 @@ struct HomeEditorView: View {
     /// What's typed in the gallery's search field; cleared when you leave the page.
     @State private var search = ""
     @FocusState private var isSearching: Bool
+    /// Typing in the gallery's search or in ⌘K's, which sits over this page.
+    private var typing: Bool { isSearching || context.navigation.search.isOpen }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.appearsActive) private var appearsActive
 
@@ -115,14 +117,14 @@ struct HomeEditorView: View {
             Button { focusedWidget = nil; undo() } label: {
                 Label(String(localized: "Undo"), systemImage: "arrow.uturn.backward")
             }
-            // While you type a search, ⌘Z and ⇧⌘Z undo the typing instead of a Home change.
-            .keyboardShortcut(isSearching ? nil : KeyboardShortcut("z", modifiers: .command))
+            // While you type a search (here or in ⌘K's), ⌘Z and ⇧⌘Z undo the typing instead of a Home change.
+            .keyboardShortcut(typing ? nil : KeyboardShortcut("z", modifiers: .command))
             .disabled(!home.history.canUndo)
             .help(Text("Undo (⌘Z)"))
             Button { focusedWidget = nil; redo() } label: {
                 Label(String(localized: "Redo"), systemImage: "arrow.uturn.forward")
             }
-            .keyboardShortcut(isSearching ? nil : KeyboardShortcut("z", modifiers: [.command, .shift]))
+            .keyboardShortcut(typing ? nil : KeyboardShortcut("z", modifiers: [.command, .shift]))
             .disabled(!home.history.canRedo)
             .help(Text("Redo (⇧⌘Z)"))
             Menu {

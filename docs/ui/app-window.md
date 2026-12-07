@@ -17,11 +17,27 @@ in `Sources/PancakeNotch/AppWindow/AppComponents.swift` unless noted.
 `AppWindowView` puts a 232 pt sidebar (`AppPalette.sidebar`) and a 1 pt hairline beside the page
 (`AppPalette.background`). Until the welcome is done, `OnboardingView` fills the window instead.
 
-- **Sidebar:** the logo glyph and "PancakeNotch" (15 bold) at the top; Overview, Modules, Home, Learn, Statistics; a
+- **Sidebar:** the logo glyph and "PancakeNotch" (15 bold) at the top, then the Search box; Overview, Modules, Home, Learn, Statistics; a
   "SETTINGS" `SectionLabel` over General, Notch, Keyboard; Help, About and Quit at the bottom with the version
   in `tertiaryText`. Rows are 32 high, 9 pt corners, icon 13 medium in an 18 pt column, title 13.5
   (semibold when selected). Selected: `selection` fill plus a hairline border; hover: `hover` fill. The first nine
   pages have ⌘1 … ⌘9 in sidebar order (there is no ⌘10, so About has none).
+- **Search (⌘K, ADR-0047):** the sidebar's Search box (30 tall, `hover` fill on hover, 8 pt corners, a hairline
+  that turns `hairlineStrong` on hover, a magnifying glass, "Search" and a quiet "⌘K") and Edit › Search… (⌘K, only
+  while the window is in front; ignored during the welcome and while a sheet is up) open one popup over the page:
+  580 wide, a little above the middle of the window, the page dimmed to 50% black behind it (a click there
+  closes it). The panel is matte black (`Color.black`, no glass) with a `hairlineStrong` edge, 16 pt corners. It
+  fades and scales in from 0.96 (fade only with Reduce Motion). A 16 pt field on top, a list of at most 372 pt
+  grouped under `SectionLabel`-style headings (Recent, Pages, Modules, Settings, Keyboard Shortcuts, Lessons,
+  Help), rows 46 high: the icon, the title (13.5 medium) with an "Off" pill for a setting of a module that's off,
+  a breadcrumb under it in `tertiaryText` 11.5 ("Modules › Now Playing › Settings", `AppSearchItem.breadcrumb`),
+  and keys on the right when it has some. A footer of keycaps says what the keys do now (↑↓ Move and ↩ Open
+  only with results; esc Clear while there's text, else Close). Before anything is typed it
+  shows the last 5 picks (this Mac only) and the pages. ↑/↓ stop at the ends, Return opens, Esc clears and then
+  closes. Everything it finds is listed in `AppSearchCatalog`. Picking one goes to its page (or the module's
+  settings sheet, or the module card while it's off). The row there is marked `.searchTarget("id")`: it scrolls
+  into view through `revealInSettings` and lights up once (a `selection` fill and `hairlineStrong` border that
+  fades out).
 - **`.appWindowStyle()`** is applied once at the root. It makes every `Toggle` a `MonochromeSwitchStyle`, every
   `Button` a `PillButtonStyle`, tints white, forces dark mode and sets the minimum size. Don't override these per
   view unless you need the prominent variant.
@@ -142,7 +158,8 @@ can try their settings right there.
 ## Adding a page or a module
 
 A new **page** needs a case in `AppSection` (title, SF Symbol, its place in the sidebar), its view in
-`AppWindowView`, and a picture in `AppWindowController.writeSnapshots`. Adding a case renumbers the ⌘ shortcuts
+`AppWindowView`, and a picture in `AppWindowController.writeSnapshots`. A new **setting** needs an entry in
+`AppSearchCatalog` and `.searchTarget("id")` on its row (AppSearchTests fail when the two drift apart). Adding a case renumbers the ⌘ shortcuts
 of the pages after it.
 
 A new **module** shows up in the window in several places. To be finished, it needs:

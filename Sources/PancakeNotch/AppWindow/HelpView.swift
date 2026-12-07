@@ -19,21 +19,37 @@ struct HelpView: View {
             subtitle: String(localized: "Quick fixes for the common problems. Each one checks how things are right now.")
         ) {
             notchCard
+                .searchTarget("help.notch", cornerRadius: 24, inset: -8)
             besideNotchCard
+                .searchTarget("help.beside", cornerRadius: 24, inset: -8)
             homeCard
+                .searchTarget("help.home", cornerRadius: 24, inset: -8)
             libraryCard
+                .searchTarget("help.library", cornerRadius: 24, inset: -8)
             musicCard
+                .searchTarget("help.music", cornerRadius: 24, inset: -8)
             shelfCard
+                .searchTarget("help.shelf", cornerRadius: 24, inset: -8)
             agentsCard
+                .searchTarget("help.agents", cornerRadius: 24, inset: -8)
             connectCard
+                .searchTarget("help.connect", cornerRadius: 24, inset: -8)
             aiUsageCard
+                .searchTarget("help.aiUsage", cornerRadius: 24, inset: -8)
             timerCard
+                .searchTarget("help.timer", cornerRadius: 24, inset: -8)
             keepAwakeCard
+                .searchTarget("help.keepAwake", cornerRadius: 24, inset: -8)
             notesCard
+                .searchTarget("help.notes", cornerRadius: 24, inset: -8)
             shortcutCard
+                .searchTarget("help.shortcut", cornerRadius: 24, inset: -8)
             updatesCard
+                .searchTarget("help.updates", cornerRadius: 24, inset: -8)
             startOverCard
+                .searchTarget("help.startOver", cornerRadius: 24, inset: -8)
             stillStuckCard
+                .searchTarget("help.stillStuck", cornerRadius: 24, inset: -8)
         }
     }
 
@@ -604,6 +620,13 @@ struct HelpView: View {
             header: String(localized: "Still stuck?"),
             footer: String(localized: "The report opens in your browser with your app version, macOS version and Mac model filled in. Nothing is sent until you submit it.")
         ) {
+            SettingsRow(
+                title: String(localized: "Can't find a setting?"),
+                subtitle: String(localized: "Search for it: type a word like music or battery and go straight there. ⌘K works on every page.")
+            ) {
+                Button(String(localized: "Search")) { navigation.search.open() }
+                    .accessibilityHint(Text("Opens the search over this window."))
+            }
             SettingsRow(
                 title: String(localized: "Online help"),
                 subtitle: String(localized: "Step-by-step answers for everything above, and more.")

@@ -57,6 +57,7 @@ struct StatsView: View {
                     .id(media)
                     .transition(.opacity)
             }
+            .searchTarget("statistics.media", cornerRadius: 24, inset: -8)
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: media)
             .opacity(isShown ? 1 : 0)
             .accessibilityHidden(!isShown)
@@ -64,6 +65,7 @@ struct StatsView: View {
             StatsSection(title: String(localized: "Usage")) {
                 UsageContent(summary: data, range: range)
             }
+            .searchTarget("statistics.usage", cornerRadius: 24, inset: -8)
             .opacity(isShown ? 1 : 0)
             .accessibilityHidden(!isShown)
 
@@ -71,11 +73,13 @@ struct StatsView: View {
                 StatsSection(title: String(localized: "AI usage")) {
                     AIUsageContent(usage: usage, range: range)
                 }
+                .searchTarget("statistics.aiUsage", cornerRadius: 24, inset: -8)
             }
 
             StatsSection(title: String(localized: "App health")) {
                 HealthContent(samples: data.health, range: range, helperPID: helperPID)
             }
+            .searchTarget("statistics.health", cornerRadius: 24, inset: -8)
 
             SettingsCard {
                 SettingsRow(
@@ -100,6 +104,7 @@ struct StatsView: View {
                         ? String(localized: "Click again to delete all statistics.")
                         : String(localized: "Deletes everything on this page. Asks once more first.")))
                 }
+                .searchTarget("statistics.clear")
             }
         }
         .task(id: LoadKey(range: range, generation: generation)) {

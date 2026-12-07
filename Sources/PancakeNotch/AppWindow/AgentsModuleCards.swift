@@ -168,6 +168,7 @@ struct AgentsSettingsRows: View {
                 subtitle: String(localized: "Without Connect, PancakeNotch follows Claude Code and Codex from their own files. Connect adds a small helper to the tool's hooks: instant alerts, and Allow once / Deny right in the notch. Cursor and Devin show up only after Connect.")
             )
             .settingsRowPadding()
+            .searchTarget("agents.connect")
             ForEach(AgentTool.allCases, id: \.self) { tool in
                 ConnectRow(tool: tool, connector: connector)
             }
@@ -176,6 +177,7 @@ struct AgentsSettingsRows: View {
                 subtitle: String(localized: "Sign in to follow the agents that run on a service's own servers. PancakeNotch only asks how they're doing; the one thing it can change is a Devin session, when you click Stop or Archive on it. A key you paste is kept in your Keychain and only ever sent to the service it's for.")
             )
             .settingsRowPadding()
+            .searchTarget("agents.cloud")
             if let cloud = connector.devinCloud {
                 DevinCloudRow(cloud: cloud)
             }
@@ -201,6 +203,7 @@ struct AgentsSettingsRows: View {
                     selection: $settings.nameStyle
                 )
             }
+            .searchTarget("agents.nameBy")
             SettingsRow(
                 title: String(localized: "Under the name"),
                 subtitle: detailSubtitle
@@ -211,6 +214,7 @@ struct AgentsSettingsRows: View {
                     selection: $settings.detailStyle
                 )
             }
+            .searchTarget("agents.underName")
             SettingsRow(
                 title: String(localized: "Show agents from"),
                 subtitle: String(localized: "Agents from the others are left out of the list, the closed notch and pop-ups.")
@@ -221,6 +225,7 @@ struct AgentsSettingsRows: View {
                     selection: shownTools
                 )
             }
+            .searchTarget("agents.showFrom")
             SettingsRow(
                 title: String(localized: "Keep finished agents"),
                 subtitle: String(localized: "How long a finished agent stays in the list after you've seen it.")
@@ -231,6 +236,7 @@ struct AgentsSettingsRows: View {
                     selection: $settings.keepFinished
                 )
             }
+            .searchTarget("agents.keepFinished")
             SettingsRow(
                 title: String(localized: "Show what each agent is doing"),
                 subtitle: String(localized: "A line like \"Editing NotchView.swift\" under a working agent.")
@@ -238,6 +244,7 @@ struct AgentsSettingsRows: View {
                 Toggle(String(localized: "Show what each agent is doing"), isOn: $settings.showsSteps)
                     .labelsHidden()
             }
+            .searchTarget("agents.steps")
             SettingsRow(
                 title: String(localized: "Show subagents"),
                 subtitle: String(localized: "The helpers an agent starts, behind a small button under it.")
@@ -245,6 +252,7 @@ struct AgentsSettingsRows: View {
                 Toggle(String(localized: "Show subagents"), isOn: $settings.showsSubagents)
                     .labelsHidden()
             }
+            .searchTarget("agents.subagents")
             SettingsRow(
                 title: String(localized: "Pop up when an agent needs you"),
                 subtitle: String(localized: "A short note slides out under the notch when a request is waiting.")
@@ -252,6 +260,7 @@ struct AgentsSettingsRows: View {
                 Toggle(String(localized: "Pop up when an agent needs you"), isOn: $settings.peeksOnNeedsYou)
                     .labelsHidden()
             }
+            .searchTarget("agents.peekNeedsYou")
             SettingsRow(
                 title: String(localized: "Pop up when an agent finishes"),
                 subtitle: String(localized: "Only after 30 seconds of work or more.")
@@ -259,6 +268,7 @@ struct AgentsSettingsRows: View {
                 Toggle(String(localized: "Pop up when an agent finishes"), isOn: $settings.peeksOnFinish)
                     .labelsHidden()
             }
+            .searchTarget("agents.peekFinished")
         }
         .onAppear { connector.refresh() }
     }
@@ -475,6 +485,7 @@ struct AIUsageSettingsRows: View {
             ) {
                 Button(String(localized: "Add Account Folder…"), action: addFolder)
             }
+            .searchTarget("aiUsage.addFolder")
             if let hubs = usage.hubs {
                 UsageHubSettings(hubs: hubs)
                     .onAppear { hubs.refreshAll() }
@@ -489,6 +500,7 @@ struct AIUsageSettingsRows: View {
                     selection: $settings.earMode
                 )
             }
+            .searchTarget("aiUsage.ears")
             SettingsRow(
                 title: String(localized: "Account"),
                 subtitle: String(localized: "Which account the closed notch and the close-to-limit pop-up follow.")
@@ -505,6 +517,7 @@ struct AIUsageSettingsRows: View {
                 .buttonStyle(PillButtonStyle())
                 .accessibilityLabel(Text("Account: \(earAccountLabel)"))
             }
+            .searchTarget("aiUsage.account")
             .disabled(settings.earMode == .never && !settings.warnsNearLimit)
             SettingsRow(
                 title: String(localized: "Limit"),
@@ -516,6 +529,7 @@ struct AIUsageSettingsRows: View {
                     selection: $settings.earLimit
                 )
             }
+            .searchTarget("aiUsage.limit")
             .disabled(settings.earMode == .never && !settings.warnsNearLimit)
             SettingsRow(
                 title: String(localized: "Pop up when an account is close to its limit"),
@@ -524,6 +538,7 @@ struct AIUsageSettingsRows: View {
                 Toggle(String(localized: "Pop up when an account is close to its limit"), isOn: $settings.warnsNearLimit)
                     .labelsHidden()
             }
+            .searchTarget("aiUsage.warn")
             SettingsRow(
                 title: String(localized: "Pop up when a limit resets"),
                 subtitle: String(localized: "For any account and limit you used. A short strip shows the account, plan and what reset, even over full-screen apps. Recent resets catch up within 30 minutes.")
@@ -539,6 +554,7 @@ struct AIUsageSettingsRows: View {
                         .labelsHidden()
                 }
             }
+            .searchTarget("aiUsage.reset")
             Label(String(localized: "Local history stores token counts and model names on this Mac. Connected hubs are asked for linked accounts and quotas using the credentials you supply."), systemImage: "lock")
                 .font(.app(size: 12.5))
                 .foregroundStyle(AppPalette.secondaryText)

@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import ModuleShelf
 import NotchCore
 import SwiftUI
@@ -24,6 +25,7 @@ struct GeneralSettingsView: View {
                     Toggle(String(localized: "Launch at login"), isOn: $launchAtLogin)
                         .labelsHidden()
                 }
+                .searchTarget("general.launchAtLogin")
                 if needsApproval {
                     SettingsRow(
                         title: String(localized: "Waiting for your approval"),
@@ -39,6 +41,7 @@ struct GeneralSettingsView: View {
                     Toggle(String(localized: "Show menu bar icon"), isOn: $preferences.showMenuBarIcon)
                         .labelsHidden()
                 }
+                .searchTarget("general.menuBarIcon")
             }
             .onChange(of: launchAtLogin) { _, enabled in
                 guard enabled != LaunchAtLogin.isEnabled else { return }
@@ -55,6 +58,7 @@ struct GeneralSettingsView: View {
             MotionCard(motion: motion)
 
             UpdatesCard(updates: updates)
+                .searchTarget("general.updates", cornerRadius: 24, inset: -8)
         }
     }
 
@@ -89,6 +93,7 @@ struct MotionCard: View {
                     ? Text("On because Reduce motion is on for your Mac.")
                     : Text("Turn calmer motion on or off for PancakeNotch."))
             }
+            .searchTarget("general.reduceMotion")
             if motion.macReducesMotion {
                 SettingsRow(
                     title: String(localized: "On for your whole Mac"),
@@ -204,6 +209,7 @@ struct NotchSettingsView: View {
                     Toggle(String(localized: "Open on click only"), isOn: $preferences.openOnClickOnly)
                         .labelsHidden()
                 }
+                .searchTarget("notch.clickOnly")
                 DelayRow(
                     title: String(localized: "Open after hovering for"),
                     subtitle: String(localized: "How long the pointer rests on the notch before it opens."),
@@ -211,6 +217,7 @@ struct NotchSettingsView: View {
                     range: 0...1000,
                     recommended: Preferences.defaultOpenDelay
                 )
+                .searchTarget("notch.openDelay")
                 .disabled(preferences.openOnClickOnly)
                 .opacity(preferences.openOnClickOnly ? 0.4 : 1)
                 DelayRow(
@@ -220,6 +227,7 @@ struct NotchSettingsView: View {
                     range: 100...1500,
                     recommended: Preferences.defaultCloseDelay
                 )
+                .searchTarget("notch.closeDelay")
             }
 
             SettingsCard(
@@ -240,6 +248,7 @@ struct NotchSettingsView: View {
                         selection: $arrangement.navigation
                     )
                 }
+                .searchTarget("notch.navigation")
                 SettingsRow(
                     title: String(localized: "Library"),
                     subtitle: librarySideHint(arrangement.librarySide, navigation: arrangement.navigation)
@@ -252,6 +261,7 @@ struct NotchSettingsView: View {
                         selection: $arrangement.librarySide
                     )
                 }
+                .searchTarget("notch.library")
                 SettingsRow(
                     title: String(localized: "When the notch opens, show"),
                     subtitle: openingHint(home.opening, homeIsOff: arrangement.navigation == .tabs)
@@ -264,12 +274,14 @@ struct NotchSettingsView: View {
                     .disabled(arrangement.navigation == .tabs)
                     .opacity(arrangement.navigation == .tabs ? 0.4 : 1)
                 }
+                .searchTarget("notch.opening")
                 SettingsRow(
                     title: String(localized: "Order and favorites"),
                     subtitle: String(localized: "Which modules come first, which are tabs, and which are on.")
                 ) {
                     Button(String(localized: "Open Modules"), action: openModules)
                 }
+                .searchTarget("notch.order")
             }
 
             SettingsCard(header: String(localized: "Full screen"), footer: fullScreenFooter) {
@@ -287,6 +299,7 @@ struct NotchSettingsView: View {
                         selection: $preferences.fullScreenHiding
                     )
                 }
+                .searchTarget("notch.fullScreen")
                 HiddenAppsRows()
             }
 
@@ -298,6 +311,7 @@ struct NotchSettingsView: View {
                     Toggle(String(localized: "Feel a light tap when the notch opens"), isOn: $preferences.hapticOnOpen)
                         .labelsHidden()
                 }
+                .searchTarget("notch.haptic")
             }
         }
     }
@@ -315,6 +329,7 @@ private struct HiddenAppsRows: View {
         ) {
             Button(String(localized: "Add App…"), action: addApp)
         }
+        .searchTarget("notch.hiddenApps")
         ForEach(bundleIDs, id: \.self) { bundleID in
             HiddenAppRow(bundleID: bundleID) { remove(bundleID) }
         }
@@ -511,6 +526,7 @@ struct KeyboardSettingsView: View {
                 ) {
                     ShortcutRecorder(controller: shortcuts, hint: $hint)
                 }
+                .searchTarget("keyboard.notch")
             }
 
             SettingsCard(
@@ -523,53 +539,79 @@ struct KeyboardSettingsView: View {
                 ) {
                     KeyCombo(keys: [String(localized: "Return", comment: "Key name, as printed on the keyboard")])
                 }
+                .searchTarget("keyboard.shelfPreview")
                 SettingsRow(
                     title: String(localized: "Open files in their default apps"),
                     subtitle: String(localized: "Opens the selected files or the file you’re previewing.")
                 ) {
                     KeyCombo(keys: ["⌘", "O"])
                 }
+                .searchTarget("keyboard.shelfOpen")
                 SettingsRow(
                     title: String(localized: "Move the selection"),
                     subtitle: String(localized: "Hold Shift to select more than one.")
                 ) {
                     KeyCombo(keys: ["←", "→"])
                 }
+                .searchTarget("keyboard.shelfMove")
                 SettingsRow(
                     title: String(localized: "Select everything"),
                     subtitle: String(localized: "Then drag them out together, or remove them.")
                 ) {
                     KeyCombo(keys: ["⌘", "A"])
                 }
+                .searchTarget("keyboard.shelfSelectAll")
                 SettingsRow(
                     title: String(localized: "Remove from the Shelf"),
                     subtitle: String(localized: "The files themselves stay where they are.")
                 ) {
                     KeyCombo(keys: [String(localized: "Delete", comment: "Key name, as printed on the keyboard")])
                 }
+                .searchTarget("keyboard.shelfRemove")
                 SettingsRow(
                     title: String(localized: "Go back, then close"),
                     subtitle: String(localized: "Leaves an open item, then closes the notch.")
                 ) {
                     KeyCombo(keys: [String(localized: "Esc", comment: "Key name, as printed on the keyboard")])
                 }
+                .searchTarget("keyboard.shelfBack")
             }
 
             SettingsCard(header: String(localized: "In this window")) {
                 SettingsRow(
-                    title: String(localized: "Jump to a page"),
-                    subtitle: String(localized: "Overview, Modules, Home, Learn, Statistics, General, Notch, Keyboard, Help, About, in sidebar order.")
+                    title: String(localized: "Search PancakeNotch"),
+                    subtitle: searchSubtitle
                 ) {
-                    KeyCombo(keys: ["⌘", "1 – \(AppSection.allCases.count)"])
+                    KeyCombo(keys: ["⌘", "K"])
                 }
+                .searchTarget("keyboard.search")
+                SettingsRow(
+                    title: String(localized: "Jump to a page"),
+                    subtitle: String(localized: "Overview, Modules, Home, Learn, Statistics, General, Notch, Keyboard, Help, in sidebar order.")
+                ) {
+                    // There is no ⌘10, so About has none.
+                    KeyCombo(keys: ["⌘", "1 – \(min(AppSection.allCases.count, 9))"])
+                }
+                .searchTarget("keyboard.pages")
                 SettingsRow(
                     title: String(localized: "Close the window"),
                     subtitle: String(localized: "PancakeNotch keeps running in the background.")
                 ) {
                     KeyCombo(keys: ["⌘", "W"])
                 }
+                .searchTarget("keyboard.close")
             }
         }
+    }
+}
+
+extension KeyboardSettingsView {
+    /// What ⌘K does, or why it doesn't: a notch shortcut of ⌘K is taken by macOS before this window sees it.
+    var searchSubtitle: String {
+        if let shortcut = shortcuts.shortcut, shortcut.keyCode == UInt32(kVK_ANSI_K), shortcut.modifierFlags == .command {
+            return String(localized: "Your notch shortcut is ⌘K too, so ⌘K opens the notch. Click Search at the top of the sidebar, or pick another notch shortcut above.")
+        }
+        return String(localized: "Find any page, module, setting, lesson or Help topic, and go straight there. The search box at the top of the sidebar does the same.")
     }
 }
 

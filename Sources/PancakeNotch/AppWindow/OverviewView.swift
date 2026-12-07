@@ -36,6 +36,7 @@ struct OverviewView: View {
                     .transition(.opacity)
             }
             NotchHero(context: context)
+                .searchTarget("overview.notch", cornerRadius: 24, inset: -8)
                 .padding(.top, 26)
             StatsRow(stats: context.stats, shelfSettings: context.shelfSettings, shelfStore: context.shelfStore)
                 .padding(.top, 14)

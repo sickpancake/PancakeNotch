@@ -43,6 +43,14 @@ final class AppWindowController: NSObject, NSWindowDelegate {
         window.makeKeyAndOrderFront(nil)
     }
 
+    /// Opens or closes the search over the window (⌘K). Not during the welcome, which has no sidebar, nor
+    /// while a module's settings sheet covers the window.
+    func toggleSearch() {
+        guard context.progress.onboardingDone, window?.attachedSheet == nil else { return }
+        if window?.isVisible != true { show() }
+        context.navigation.search.toggle()
+    }
+
     private func makeWindow() -> NSWindow {
         let window = Self.makeWindow(
             rootView: AppWindowView(context: context),
@@ -202,6 +210,16 @@ extension AppWindowController {
         for section in AppSection.allCases {
             try render(section.rawValue, section: section)
         }
+        // The ⌘K search: before anything is typed (recent picks, then the pages), with results, a typo, and nothing found.
+        let search = context.navigation.search
+        for id in ["module.nowPlaying", "page.notch", "keepAwake.battery"] { search.remember(id) }
+        context.navigation.section = .overview
+        for (name, query) in [("search", ""), ("search-music", "music"), ("search-typo", "batery"), ("search-none", "zzqx")] {
+            search.open()
+            search.query = query
+            try render(name, rootView: AppWindowView(context: context))
+        }
+        search.close()
         try render("overview-small", section: .overview, size: AppWindowView.minimumSize)
         try render("home-long", section: .home, size: CGSize(width: 1000, height: 1700))
         try render("learn-shelf", section: .learn, lesson: .shelf)
