@@ -111,9 +111,13 @@ void main() {
 type Props = {
   /** 0 shows nothing; as it rises the cloth switches on from the top down, and at 1 it covers the screen. */
   cover: MotionValue<number>
+  /** Scroll progress through the opening journey; WebGL setup waits until this nears the transition. */
+  approach?: MotionValue<number>
 }
 
-export function FabricGrid({ cover }: Props) {
+const APPROACH_AT = 0.65
+
+export function FabricGrid({ cover, approach }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const reduce = useReducedMotion() ?? false
   const reduceRef = useRef(reduce)
@@ -127,9 +131,10 @@ export function FabricGrid({ cover }: Props) {
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    const gl = canvas.getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: true, powerPreference: 'low-power' })
-    if (!gl) return // No WebGL 2: the page stays plain black.
 
+    let gl: WebGL2RenderingContext | null = null
+    let attempted = false
+    let sizes: ResizeObserver | null = null
     let program: WebGLProgram | null = null
     let buffer: WebGLBuffer | null = null
     let uniforms: Record<string, WebGLUniformLocation | null> = {}
@@ -144,10 +149,11 @@ export function FabricGrid({ cover }: Props) {
     const gusts: { x: number; y: number; strength: number; age: number }[] = [] // newest first
 
     const setUp = () => {
+      if (!gl) return
       program = link(gl)
       if (!program) return
       uniforms = Object.fromEntries(
-        ['res', 'scale', 'time', 'cover', 'still', 'gusts', 'ages'].map((name) => [name, gl.getUniformLocation(program!, `u_${name}`)]),
+        ['res', 'scale', 'time', 'cover', 'still', 'gusts', 'ages'].map((name) => [name, gl!.getUniformLocation(program!, `u_${name}`)]),
       )
       buffer = gl.createBuffer()
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
@@ -158,7 +164,7 @@ export function FabricGrid({ cover }: Props) {
     }
 
     const draw = () => {
-      if (!program || gl.isContextLost()) return
+      if (!gl || !program || gl.isContextLost()) return
       const amount = cover.get()
       gl.viewport(0, 0, canvas.width, canvas.height)
       if (amount <= 0.0005) {
@@ -254,15 +260,6 @@ export function FabricGrid({ cover }: Props) {
       dent(event.clientX, event.clientY, 1)
     }
 
-    setUp()
-    resize()
-    const unfollow = cover.on('change', wake)
-    const sizes = new ResizeObserver(resize)
-    sizes.observe(canvas)
-    document.addEventListener('visibilitychange', wake)
-    window.addEventListener('pointermove', move, { passive: true })
-    window.addEventListener('pointerdown', press, { passive: true })
-
     const lost = (event: Event) => {
       event.preventDefault()
       cancelAnimationFrame(frame)
@@ -274,25 +271,48 @@ export function FabricGrid({ cover }: Props) {
       draw()
       wake()
     }
-    canvas.addEventListener('webglcontextlost', lost)
-    canvas.addEventListener('webglcontextrestored', restored)
 
-    wake()
+    const ensureInit = () => {
+      if (attempted) return
+      if (cover.get() <= 0.0005 && (approach ? approach.get() < APPROACH_AT : false)) return
+      attempted = true
+      gl = canvas.getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: true, powerPreference: 'low-power' })
+      if (!gl) return // No WebGL 2: the page stays plain black.
+      setUp()
+      resize()
+      sizes = new ResizeObserver(resize)
+      sizes.observe(canvas)
+      document.addEventListener('visibilitychange', wake)
+      window.addEventListener('pointermove', move, { passive: true })
+      window.addEventListener('pointerdown', press, { passive: true })
+      canvas.addEventListener('webglcontextlost', lost)
+      canvas.addEventListener('webglcontextrestored', restored)
+    }
+
+    const onProgress = () => {
+      ensureInit()
+      wake()
+    }
+
+    const unfollowCover = cover.on('change', onProgress)
+    const unfollowApproach = approach?.on('change', onProgress)
+    onProgress()
 
     return () => {
-      unfollow()
+      unfollowCover()
+      unfollowApproach?.()
       cancelAnimationFrame(frame)
       wakeRef.current = () => {}
-      sizes.disconnect()
+      sizes?.disconnect()
       document.removeEventListener('visibilitychange', wake)
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerdown', press)
       canvas.removeEventListener('webglcontextlost', lost)
       canvas.removeEventListener('webglcontextrestored', restored)
-      if (program) gl.deleteProgram(program)
-      if (buffer) gl.deleteBuffer(buffer)
+      if (gl && program) gl.deleteProgram(program)
+      if (gl && buffer) gl.deleteBuffer(buffer)
     }
-  }, [cover])
+  }, [cover, approach])
 
   return <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none fixed inset-0 size-full" />
 }
