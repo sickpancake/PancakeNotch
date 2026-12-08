@@ -57,6 +57,22 @@ import Testing
         let rep = try #require(NSBitmapImageRep(data: png))
         #expect(rep.pixelsWide == 2048)
         #expect(rep.pixelsHigh == 512)
+        #expect(rep.hasAlpha)
+    }
+
+    @Test func downsamplesTIFFRejectsMalformedAndDedupesRepeats() throws {
+        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 3000, pixelsHigh: 1500, bitsPerSample: 8,
+                                   samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                                   bytesPerRow: 0, bitsPerPixel: 0)!
+        let tiff = try #require(rep.tiffRepresentation)
+        let first = try #require(ShelfClipboardReader.compressedImage(tiff))
+        let second = try #require(ShelfClipboardReader.compressedImage(tiff))
+        #expect(first == second)
+        let decoded = try #require(NSBitmapImageRep(data: first))
+        #expect(decoded.pixelsWide == 2048)
+        #expect(decoded.pixelsHigh == 1024)
+        #expect(decoded.hasAlpha)
+        #expect(ShelfClipboardReader.compressedImage(Data("not an image".utf8)) == nil)
     }
 
     @Test func tooLongTextIsTooLarge() {

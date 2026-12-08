@@ -1,7 +1,9 @@
 import AppKit
 import CryptoKit
+import ImageIO
 import Observation
 import os
+import UniformTypeIdentifiers
 
 /// Something copied that the Clipboard section can keep: text, a link, or an image (as PNG data).
 public enum ShelfClipboardInput: Equatable, Sendable {
@@ -62,27 +64,32 @@ public enum ShelfClipboardReader {
 
     /// PNG data no bigger than `maxImageBytes`, scaled down if it's very large; nil if it still won't fit.
     static func compressedImage(_ data: Data) -> Data? {
-        guard let image = NSImage(data: data), let rep = NSBitmapImageRep(data: data) else { return nil }
-        let pixels = CGSize(width: rep.pixelsWide, height: rep.pixelsHigh)
-        let scale = min(1, maxImageSide / max(pixels.width, pixels.height, 1))
-        var png: Data?
-        if scale >= 1 {
-            png = rep.representation(using: .png, properties: [:])
+        guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+              CGImageSourceGetCount(source) > 0,
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight] as? Int,
+              width > 0, height > 0 else { return nil }
+        let maxSide = Int(maxImageSide)
+        let orientation = properties[kCGImagePropertyOrientation] as? Int ?? 1
+        let cgImage: CGImage?
+        if max(width, height) > maxSide || orientation != 1 {
+            let options: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceThumbnailMaxPixelSize: min(max(width, height), maxSide),
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceShouldCacheImmediately: true,
+            ]
+            cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
         } else {
-            let size = CGSize(width: (pixels.width * scale).rounded(), height: (pixels.height * scale).rounded())
-            guard let scaled = NSBitmapImageRep(
-                bitmapDataPlanes: nil, pixelsWide: Int(size.width), pixelsHigh: Int(size.height),
-                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
-            ) else { return nil }
-            NSGraphicsContext.saveGraphicsState()
-            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: scaled)
-            image.draw(in: CGRect(origin: .zero, size: size))
-            NSGraphicsContext.restoreGraphicsState()
-            png = scaled.representation(using: .png, properties: [:])
+            cgImage = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCache: false] as CFDictionary)
         }
-        guard let png, png.count <= maxImageBytes else { return nil }
-        return png
+        guard let cgImage else { return nil }
+        let out = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(out, UTType.png.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(destination, cgImage, nil)
+        guard CGImageDestinationFinalize(destination), out.length <= maxImageBytes else { return nil }
+        return out as Data
     }
 }
 
