@@ -39,7 +39,9 @@ final class DelegatedHelpers: @unchecked Sendable {
     /// Streams each file once, then only new complete lines. Changing the candidates rereads just the
     /// delegation records found so far, by position. Retains at most two distinct matches per query/file:
     /// enough to prove ambiguity, without retaining the transcript or every historical task body.
-    func resolve(_ prompts: [String: String], among parents: [(id: String, url: URL)]) -> [String: Delegation] {
+    /// When `changedPaths` is provided, unchanged previously indexed parents skip filesystem `stat` calls.
+    func resolve(_ prompts: [String: String], among parents: [(id: String, url: URL)],
+                 changedPaths: Set<String>? = nil) -> [String: Delegation] {
         let fingerprints = prompts.mapValues { Self.digest($0) }
         let changed = fingerprints != queries
         queries = fingerprints
@@ -48,18 +50,32 @@ final class DelegatedHelpers: @unchecked Sendable {
         }
         let paths = Set(parents.map { $0.url.path })
         files = files.filter { paths.contains($0.key) }
+        let normalizedChanged: Set<String>? = changedPaths.map { paths in
+            var expanded = paths
+            for path in paths { expanded.insert(Self.canonicalPath(path)) }
+            return expanded
+        }
         var matches: [String: [Evidence]] = [:]
         for parent in parents {
-            let attributes = (try? FileManager.default.attributesOfItem(atPath: parent.url.path)) ?? [:]
-            let size = attributes[.size] as? UInt64 ?? 0
-            let inode = attributes[.systemFileNumber] as? UInt64 ?? 0
-            let modified = attributes[.modificationDate] as? Date
-            var state = files[parent.url.path] ?? FileState()
-            if state.offset > size || state.inode != inode || (size <= state.offset && state.modified != modified) {
-                state = FileState()
+            let path = parent.url.path
+            var state: FileState
+            let needsDiskCheck: Bool
+            if let existing = files[path], let normalizedChanged, !normalizedChanged.contains(path) {
+                state = existing
+                needsDiskCheck = false
+            } else {
+                let attributes = (try? FileManager.default.attributesOfItem(atPath: path)) ?? [:]
+                let size = attributes[.size] as? UInt64 ?? 0
+                let inode = attributes[.systemFileNumber] as? UInt64 ?? 0
+                let modified = attributes[.modificationDate] as? Date
+                state = files[path] ?? FileState()
+                if state.offset > size || state.inode != inode || (size <= state.offset && state.modified != modified) {
+                    state = FileState()
+                }
+                state.inode = inode
+                state.modified = modified
+                needsDiskCheck = size > state.offset
             }
-            state.inode = inode
-            state.modified = modified
             func consume(_ line: Data, at offset: UInt64?) {
                 guard line.range(of: Data("delegate_task".utf8)) != nil || line.range(of: Data("custom_tool_call_output".utf8)) != nil else { return }
                 let wrapper = Self.wrapper(line)
@@ -99,11 +115,11 @@ final class DelegatedHelpers: @unchecked Sendable {
                 }
                 try? handle.close()
             }
-            if size > state.offset {
+            if needsDiskCheck {
                 let offset = state.offset
                 state.offset = JSONLines.read(parent.url, from: offset) { line, at in consume(line, at: at) }
             }
-            files[parent.url.path] = state
+            files[path] = state
             for (id, values) in state.matches {
                 for value in values where !(matches[id] ?? []).contains(value) {
                     if matches[id, default: []].count < 2 { matches[id, default: []].append(value) }
@@ -126,7 +142,7 @@ final class DelegatedHelpers: @unchecked Sendable {
 
     func keep(only ids: Set<String>) {
         // File caches are reconciled by path on every resolve; never persist prompt text.
-        if ids.isEmpty { files = [:]; queries = [:] }
+        if ids.isEmpty { files = [:]; queries = [:]; historyFiles = [:]; notParents = []; primedRoots = nil }
     }
 
     private struct Task {
@@ -200,37 +216,95 @@ final class DelegatedHelpers: @unchecked Sendable {
     private var historyFiles: [String: (id: String, url: URL)] = [:]
     /// Files whose complete first line names no conversation (or a native helper): not read again.
     private var notParents: Set<String> = []
+    /// Account roots that `historyFiles` is currently primed for; any change forces a full walk.
+    private var primedRoots: [String]?
 
-    /// Enumerates tool-owned JSONL history; only previously unseen files need a metadata read.
-    /// No database and no task text is written. Large histories are streamed by JSONLines.read.
-    func history(in accounts: [AccountFinder.Found]) -> [(id: String, url: URL)] {
+    /// Enumerates tool-owned JSONL history on first run, account change, or watcher gap; reconciles only
+    /// `changedPaths` on routine updates. No database and no task text is written.
+    func history(in accounts: [AccountFinder.Found], changedPaths: Set<String>? = nil) -> [(id: String, url: URL)] {
+        let roots = accounts.map { account -> (tool: AgentTool, url: URL, canonicalPrefix: String) in
+            let url = account.folder.appending(path: account.tool == .codex ? "sessions" : "projects")
+            let canonical = Self.canonicalPath(url.path)
+            let prefix = canonical.hasSuffix("/") ? canonical : canonical + "/"
+            return (account.tool, url, prefix)
+        }
+        let rootKeys = roots.map(\.canonicalPrefix)
+        if let changedPaths, primedRoots == rootKeys {
+            for rawPath in changedPaths {
+                let path = Self.canonicalPath(rawPath)
+                let url = URL(fileURLWithPath: path)
+                guard url.pathExtension == "jsonl" else { continue }
+                guard FileManager.default.fileExists(atPath: path) else {
+                    historyFiles[path] = nil
+                    notParents.remove(path)
+                    files[path] = nil
+                    continue
+                }
+                guard let root = roots.first(where: { path.hasPrefix($0.canonicalPrefix) }),
+                      !path.contains("/subagents/") else { continue }
+                // Re-classify if unseen or if the file was replaced/truncated (inode or size changed).
+                let replaced: Bool = {
+                    guard let prev = files[path],
+                          let attrs = try? FileManager.default.attributesOfItem(atPath: path) else { return false }
+                    let size = attrs[.size] as? UInt64 ?? 0
+                    let inode = attrs[.systemFileNumber] as? UInt64 ?? 0
+                    return prev.offset > size || prev.inode != inode
+                }()
+                if replaced {
+                    historyFiles[path] = nil
+                    notParents.remove(path)
+                }
+                guard historyFiles[path] == nil, !notParents.contains(path) else { continue }
+                indexHistoryFile(url, tool: root.tool)
+            }
+            return Array(historyFiles.values)
+        }
+
         var present: Set<String> = []
-        for account in accounts {
-            let root = account.folder.appending(path: account.tool == .codex ? "sessions" : "projects")
-            guard let entries = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil,
+        for root in roots {
+            guard let entries = FileManager.default.enumerator(at: root.url, includingPropertiesForKeys: nil,
                                                                options: [.skipsHiddenFiles]) else { continue }
             for case let url as URL in entries where url.pathExtension == "jsonl" {
                 present.insert(url.path)
                 guard historyFiles[url.path] == nil, !notParents.contains(url.path), !url.path.contains("/subagents/") else { continue }
-                // Codex's first line can be megabytes: let each one go before the next file.
-                autoreleasepool {
-                    guard let first = JSONLines.firstLine(of: url),
-                          let object = try? JSONSerialization.jsonObject(with: Data(first.utf8)) as? [String: Any] else { return }
-                    let raw: String?
-                    if account.tool == .codex {
-                        let payload = object["payload"] as? [String: Any]
-                        // Native helpers and reviewers belong to the provider-native path only.
-                        if let source = payload?["source"] as? [String: Any], source["subagent"] != nil { notParents.insert(url.path); return }
-                        raw = payload?["id"] as? String
-                    } else { raw = object["sessionId"] as? String }
-                    if let raw, !raw.isEmpty { historyFiles[url.path] = ("\(account.tool.rawValue):\(raw)", url) }
-                    else { notParents.insert(url.path) }
-                }
+                indexHistoryFile(url, tool: root.tool)
             }
         }
         historyFiles = historyFiles.filter { present.contains($0.key) }
         notParents = notParents.filter(present.contains)
+        primedRoots = rootKeys
         return Array(historyFiles.values)
+    }
+
+    private func indexHistoryFile(_ url: URL, tool: AgentTool) {
+        // Codex's first line can be megabytes: let each one go before the next file.
+        autoreleasepool {
+            guard let first = JSONLines.firstLine(of: url),
+                  let object = try? JSONSerialization.jsonObject(with: Data(first.utf8)) as? [String: Any] else { return }
+            let raw: String?
+            if tool == .codex {
+                let payload = object["payload"] as? [String: Any]
+                // Native helpers and reviewers belong to the provider-native path only.
+                if let source = payload?["source"] as? [String: Any], source["subagent"] != nil { notParents.insert(url.path); return }
+                raw = payload?["id"] as? String
+            } else { raw = object["sessionId"] as? String }
+            if let raw, !raw.isEmpty { historyFiles[url.path] = ("\(tool.rawValue):\(raw)", url) }
+            else { notParents.insert(url.path) }
+        }
+    }
+
+    private static func canonicalPath(_ path: String) -> String {
+        if let resolved = realpath(path, nil) {
+            defer { free(resolved) }
+            return String(cString: resolved)
+        }
+        let url = URL(fileURLWithPath: path).standardizedFileURL
+        let parent = url.deletingLastPathComponent().path
+        if let resolvedParent = realpath(parent, nil) {
+            defer { free(resolvedParent) }
+            return URL(fileURLWithPath: String(cString: resolvedParent)).appending(path: url.lastPathComponent).path
+        }
+        return url.path
     }
 
     static func parentDetails(_ url: URL, codex: Bool) -> (cwd: String?, title: String?) {

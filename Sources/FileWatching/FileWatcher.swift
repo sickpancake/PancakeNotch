@@ -1,18 +1,45 @@
 import CoreServices
 import Foundation
 
+/// One FSEvents delivery from `FolderWatcher`.
+public struct FolderEventBatch: Sendable {
+    public let paths: [String]
+    /// True when FSEvents dropped events, wrapped, or a watched root changed: fall back to a full scan.
+    public let needsFullScan: Bool
+
+    public init(paths: [String], needsFullScan: Bool = false) {
+        self.paths = paths
+        self.needsFullScan = needsFullScan
+    }
+}
+
 /// Calls back when files change under some folders (FSEvents). macOS gathers changes for `latency`
 /// seconds and reports them in one batch, so a busy agent writing its log many times a second wakes
 /// PancakeNotch at most once per `latency`. Nothing runs while nothing changes. The stream keeps the
 /// watcher alive until `stop()`.
 public final class FolderWatcher: @unchecked Sendable {
+    private static let fullScanFlags: FSEventStreamEventFlags = FSEventStreamEventFlags(
+        kFSEventStreamEventFlagMustScanSubDirs
+        | kFSEventStreamEventFlagUserDropped
+        | kFSEventStreamEventFlagKernelDropped
+        | kFSEventStreamEventFlagEventIdsWrapped
+        | kFSEventStreamEventFlagRootChanged
+        | kFSEventStreamEventFlagMount
+        | kFSEventStreamEventFlagUnmount
+    )
+
     private var stream: FSEventStreamRef?
     private var info: UnsafeMutableRawPointer?
     private let queue: DispatchQueue
-    private let onChange: @Sendable ([String]) -> Void
+    private let onBatch: @Sendable (FolderEventBatch) -> Void
 
     /// - Parameter onChange: the changed paths, on `queue`.
-    public init?(paths: [String], latency: TimeInterval, queue: DispatchQueue, onChange: @escaping @Sendable ([String]) -> Void) {
+    public convenience init?(paths: [String], latency: TimeInterval, queue: DispatchQueue, onChange: @escaping @Sendable ([String]) -> Void) {
+        self.init(paths: paths, latency: latency, queue: queue, onBatch: { onChange($0.paths) })
+    }
+
+    /// - Parameter onBatch: the changed paths and whether FSEvents signaled a rescan, on `queue`.
+    public init?(paths: [String], latency: TimeInterval, queue: DispatchQueue, onBatch: @escaping @Sendable (FolderEventBatch) -> Void) {
         // A new account may not have its sessions/projects directory yet. Watch its nearest existing
         // parent so creating the directory and the first log still reaches the same stream.
         let existing = Array(Set(paths.map { path in
@@ -24,15 +51,20 @@ public final class FolderWatcher: @unchecked Sendable {
         }.filter { $0 != "/" }))
         guard !existing.isEmpty else { return nil }
         self.queue = queue
-        self.onChange = onChange
+        self.onBatch = onBatch
         let info = Unmanaged.passRetained(self).toOpaque()
         var context = FSEventStreamContext(version: 0, info: info,
                                            retain: nil, release: nil, copyDescription: nil)
-        let callback: FSEventStreamCallback = { _, info, count, paths, _, _ in
+        let callback: FSEventStreamCallback = { _, info, count, paths, eventFlags, _ in
             guard let info else { return }
             let watcher = Unmanaged<FolderWatcher>.fromOpaque(info).takeUnretainedValue()
             let list = unsafeBitCast(paths, to: NSArray.self) as? [String] ?? []
-            watcher.onChange(Array(list.prefix(count)))
+            var needsFullScan = false
+            for index in 0..<count where (eventFlags[index] & FolderWatcher.fullScanFlags) != 0 {
+                needsFullScan = true
+                break
+            }
+            watcher.onBatch(FolderEventBatch(paths: Array(list.prefix(count)), needsFullScan: needsFullScan))
         }
         let flags = UInt32(kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagUseCFTypes | kFSEventStreamCreateFlagNoDefer)
         guard let stream = FSEventStreamCreate(nil, callback, &context, existing as CFArray,
