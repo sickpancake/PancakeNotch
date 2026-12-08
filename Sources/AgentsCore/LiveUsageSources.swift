@@ -237,9 +237,10 @@ final class LiveUsageSources {
             let total = files.reduce(0) { $0 + $1.unread }
             var done: UInt64 = 0
             var reported = -1
+            var historyChanged = false
             for file in files {
                 guard !ledger.cancelled.withLock({ $0 }) else { break }
-                ledger.read(file)
+                if ledger.read(file) { historyChanged = true }
                 done += file.unread
                 // Every 2%, for a read big enough to take a moment.
                 let percent = Int(Double(done) / Double(max(total, 1)) * 50)
@@ -252,16 +253,19 @@ final class LiveUsageSources {
                     }
                 }
             }
-            Task { @MainActor [weak self] in self?.scanned() }
+            let changed = historyChanged
+            Task { @MainActor [weak self] in self?.scanned(historyChanged: changed) }
         }
     }
 
-    private func scanned() {
+    private func scanned(historyChanged: Bool) {
         scanning = false
         guard !stopped else { return }
         center.setFirstReadProgress(nil)
-        center.historyChanged()
-        center.refreshTotals()
+        if historyChanged {
+            center.historyChanged()
+            center.refreshTotals()
+        }
         if scanAgain, visible {
             scanAgain = false
             scan()

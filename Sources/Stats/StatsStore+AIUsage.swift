@@ -60,6 +60,13 @@ public struct AIDayTotal: Sendable, Equatable {
     public let cost: Double
 }
 
+/// Outcome of saving a log batch's usage rows and file checkpoint.
+public enum AIUsageWriteResult: Sendable, Equatable {
+    case failed
+    case unchanged
+    case changed
+}
+
 extension StatsStore {
     package static let aiFileProgressBatchSize = 256
 
@@ -78,13 +85,14 @@ extension StatsStore {
 
     /// Saves a file's records and where its reading stopped, together.
     public func recordAIUsage(_ records: [AIUsageRecord], file path: String, progress: AIFileProgress,
-                              completion: @escaping @Sendable (Bool) -> Void = { _ in }) {
+                              completion: @escaping @Sendable (AIUsageWriteResult) -> Void = { _ in }) {
         let keyed = records.map { ($0, dayKey($0.date)) }
         queue.async { [database] in
             guard database.execute("BEGIN") else {
-                completion(false)
+                completion(.failed)
                 return
             }
+            let before = database.totalChanges
             let written = keyed.isEmpty || database.runBatch("""
                 INSERT INTO ai_usage (account, id, day, model, input, output, cache_write, cache_read, cost)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -97,14 +105,19 @@ extension StatsStore {
                      .integer(record.input), .integer(record.output), .integer(record.cacheWrite), .integer(record.cacheRead),
                      record.cost.map(SQLValue.real) ?? .null]
                 })
+            let usageChanged = database.totalChanges > before
             guard written, database.run("INSERT OR REPLACE INTO ai_files (path, size, offset, state) VALUES (?, ?, ?, ?)", [
                 .text(path), .integer(Int64(clamping: progress.size)), .integer(Int64(clamping: progress.offset)), .text(progress.state),
             ]) else {
                 database.execute("ROLLBACK")
-                completion(false)
+                completion(.failed)
                 return
             }
-            completion(database.execute("COMMIT"))
+            guard database.execute("COMMIT") else {
+                completion(.failed)
+                return
+            }
+            completion(usageChanged ? .changed : .unchanged)
         }
     }
 
