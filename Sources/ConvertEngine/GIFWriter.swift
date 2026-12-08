@@ -312,7 +312,10 @@ final class GIFQuantizer {
             let dg = gVec &- paletteG[chunk]
             let db = bVec &- paletteB[chunk]
             // Eyes are most sensitive to green, least to blue.
-            let dist = dr &* dr &* 3 &+ dg &* dg &* 4 &+ db &* db &* 2
+            let rDist = (dr &* dr) &* 3
+            let gDist = (dg &* dg) &* 4
+            let bDist = (db &* db) &* 2
+            let dist = rDist &+ gDist &+ bDist
             if dist.min() < bestDistance {
                 let base = chunk << 3
                 for lane in 0..<8 where dist[lane] < bestDistance {
