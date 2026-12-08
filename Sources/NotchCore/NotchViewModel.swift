@@ -1527,11 +1527,11 @@ public final class NotchViewModel {
     /// `duration`, not by opening the notch. Shown where the notch can show, like `requestAttention`; not
     /// while Mission Control is up (the ear tells instead). Hovering holds the strip; clicking opens it.
     public func requestPeek(from module: any NotchModule, for duration: Duration, revealsInFullScreen: Bool) {
-        guard modules.contains(where: { $0 === module }), !isMissionControlActive() else { return }
         if let presentPeek {
+            guard modules.contains(where: { $0 === module }), !isMissionControlActive() else { return }
             presentPeek(module.moduleID, duration, revealsInFullScreen)
         } else {
-            peek(module, for: duration)
+            peek(module, for: duration, revealOverFullScreen: revealsInFullScreen)
         }
     }
 
