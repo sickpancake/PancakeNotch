@@ -38,15 +38,43 @@ public final class ShelfStore {
     /// preview on the app window's Home), keyed by the Shelf.
     @ObservationIgnored private var observers: [ObjectIdentifier: () -> Void] = [:]
     @ObservationIgnored private let now: @Sendable () -> Date
+    @ObservationIgnored private let resolveBookmark: @Sendable (Data) -> ShelfBookmark.Resolution
+    @ObservationIgnored private var inFlightResolve: InFlightResolve?
     /// The index couldn't be read nor set aside: its items' files would look orphaned.
     @ObservationIgnored private var keepsOrphanedFiles = false
     @ObservationIgnored private let logger = Logger(subsystem: "io.github.sickpancake.PancakeNotch", category: "shelf")
+
+    private struct BookmarkInput: Equatable, Sendable {
+        let id: UUID
+        let bookmark: Data
+    }
+
+    private struct InFlightResolve {
+        let inputs: [BookmarkInput]
+        let task: Task<[(UUID, ShelfBookmark.Resolution)], Never>
+    }
 
     /// Loads the saved items. Only reads our own JSON: no bookmark is resolved at launch, so macOS
     /// doesn't ask about Desktop/Documents access and unplugged drives can't stall startup.
     public init(directory: URL = ShelfStore.defaultDirectory, now: @escaping @Sendable () -> Date = Date.init) {
         self.directory = directory
         self.now = now
+        self.resolveBookmark = ShelfBookmark.resolve
+        loadIndex()
+    }
+
+    init(
+        directory: URL,
+        now: @escaping @Sendable () -> Date = Date.init,
+        resolveBookmark: @escaping @Sendable (Data) -> ShelfBookmark.Resolution
+    ) {
+        self.directory = directory
+        self.now = now
+        self.resolveBookmark = resolveBookmark
+        loadIndex()
+    }
+
+    private func loadIndex() {
         do {
             let data = try Data(contentsOf: indexURL)
             items = Self.pinnedFirst(try JSONDecoder().decode([ShelfItem].self, from: data))
@@ -243,17 +271,34 @@ public final class ShelfStore {
     /// Follows moved and renamed files, removes items whose file is gone, and clears items older than
     /// `maxAge` (auto-clear). Runs when the notch opens; bookmarks are resolved off the main thread.
     public func prune(maxAge: TimeInterval?) async {
-        let cutoff = maxAge.map { now().addingTimeInterval(-$0) }
-        let bookmarks: [(UUID, Data)] = items.compactMap { item in
+        let inputs: [BookmarkInput] = items.compactMap { item in
             guard case .file(let bookmark, _) = item.kind else { return nil }
-            return (item.id, bookmark)
+            return BookmarkInput(id: item.id, bookmark: bookmark)
         }
-        let resolved = await Task.detached(priority: .utility) {
-            bookmarks.map { ($0.0, ShelfBookmark.resolve($0.1)) }
-        }.value
+        let resolved: [(UUID, ShelfBookmark.Resolution)]
+        if inputs.isEmpty {
+            resolved = []
+        } else {
+            let task: Task<[(UUID, ShelfBookmark.Resolution)], Never>
+            if let existing = inFlightResolve, existing.inputs == inputs {
+                task = existing.task
+            } else {
+                let resolve = resolveBookmark
+                let newTask = Task.detached(priority: .utility) {
+                    inputs.map { ($0.id, resolve($0.bookmark)) }
+                }
+                inFlightResolve = InFlightResolve(inputs: inputs, task: newTask)
+                task = newTask
+            }
+            resolved = await task.value
+            if inFlightResolve?.task == task {
+                inFlightResolve = nil
+            }
+        }
 
         // Checked after the await, so an item pinned (or unpinned) meanwhile isn't cleared by mistake.
         // Pinned items never expire.
+        let cutoff = maxAge.map { now().addingTimeInterval(-$0) }
         let expired = items.filter { item in !item.isPinned && (cutoff.map { item.addedAt < $0 } ?? false) }.map(\.id)
         var missing: [UUID] = []
         var changed = false
@@ -269,7 +314,7 @@ public final class ShelfStore {
                     items[index].path = path
                     changed = true
                 }
-                if let refreshed, case .file(_, let owned) = items[index].kind {
+                if let refreshed, case .file(let current, let owned) = items[index].kind, current != refreshed {
                     items[index].kind = .file(bookmark: refreshed, owned: owned)
                     changed = true
                 }

@@ -1,5 +1,6 @@
 import Foundation
 import AppKit
+import os
 import Testing
 @testable import ModuleShelf
 
@@ -231,6 +232,70 @@ struct ShelfStoreTests {
         store.add([.text("a")], duplicates: .ask)
         store.clear()
         #expect(changes == 2)
+    }
+
+    @Test func pruneSharesInFlightBatchAndRefreshesWhenItemsChange() async throws {
+        let fixture = try ShelfFixture()
+        let fileA = try fixture.file("a.txt")
+        let fileB = try fixture.file("b.txt")
+        let fileC = try fixture.file("c.txt")
+        let release = DispatchSemaphore(value: 0)
+        let state = OSAllocatedUnfairLock(initialState: (calls: 0, shouldBlock: true))
+        let clock = OSAllocatedUnfairLock(initialState: fixture.clock)
+        let store = ShelfStore(
+            directory: fixture.shelfDirectory,
+            now: { clock.withLock { $0 } },
+            resolveBookmark: { data in
+                let shouldBlock = state.withLock { s -> Bool in
+                    s.calls += 1
+                    if s.shouldBlock {
+                        s.shouldBlock = false
+                        return true
+                    }
+                    return false
+                }
+                if shouldBlock { release.wait() }
+                let resolved = ShelfBookmark.resolve(data)
+                if case .found(let path, _) = resolved, path == fileB.path {
+                    return .unavailable
+                }
+                return resolved
+            }
+        )
+        store.add([.file(fileA, owned: false), .file(fileB, owned: false)], duplicates: .ask)
+        let idA = try #require(store.items.first { $0.path == fileA.path }?.id)
+        clock.withLock { $0 += 2 * 86_400 }
+
+        // Two rapid prunes over the same bookmarks share one resolution pass.
+        let first = Task { await store.prune(maxAge: 86_400) }
+        for _ in 0..<200 where state.withLock({ $0.calls }) < 1 {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        let second = Task { await store.prune(maxAge: 86_400) }
+        await Task.yield()
+        // Pin fileA while the batch is in flight so it must survive expiry.
+        store.setPinned([idA], true)
+        release.signal()
+        await first.value
+        await second.value
+
+        #expect(state.withLock { $0.calls } == 2)
+        #expect(store.items.map(\.id) == [idA])
+
+        // Adding a new file while a batch is in flight launches a fresh pass for the changed set.
+        state.withLock { $0.shouldBlock = true }
+        let third = Task { await store.prune(maxAge: nil) }
+        for _ in 0..<200 where state.withLock({ $0.calls }) < 3 {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        store.add([.file(fileC, owned: false)], duplicates: .ask)
+        let fourth = Task { await store.prune(maxAge: nil) }
+        release.signal()
+        await third.value
+        await fourth.value
+
+        #expect(state.withLock { $0.calls } == 5)
+        #expect(store.items.count == 2)
     }
 }
 
