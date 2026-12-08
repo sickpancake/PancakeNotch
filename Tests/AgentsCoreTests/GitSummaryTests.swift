@@ -148,4 +148,32 @@ struct GitSummaryTests {
         #expect(alerts.map(\.kind) == [.finished])
         #expect(alerts.first?.thread.doneSummary == DoneSummary(branch: "main", filesChanged: 1, insertions: 0, deletions: 2))
     }
+
+    @Test func linkedWorktreeSpacesUnbornAndBareRepos() async throws {
+        guard GitSummary.executable != nil else { return }
+
+        // Bare repo is rejected.
+        let bare = try temporaryFolder()
+        try git("init", "-q", "--bare", in: bare)
+        #expect(await GitSummary.start(cwd: bare.path) == nil)
+        #expect(await GitSummary.summary(cwd: bare.path, since: nil, branch: nil) == nil)
+
+        // Unborn repo (no commits, no index file yet) with spaces in path still snapshots cleanly.
+        let unborn = try temporaryFolder().appending(path: "my repo space", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: unborn, withIntermediateDirectories: true)
+        try git("init", "-q", "-b", "main", in: unborn)
+        let unbornStart = try #require(await GitSummary.start(cwd: unborn.path))
+        try write("hello\nworld\n", to: "hello.txt", in: unborn)
+        let unbornSummary = try #require(await GitSummary.summary(cwd: unborn.path, since: unbornStart, branch: "main"))
+        #expect(unbornSummary == DoneSummary(branch: "main", filesChanged: 1, insertions: 2, deletions: 0))
+
+        // Linked worktree with spaces in path resolves its own index and counts changes cleanly.
+        let repo = try repository()
+        let worktree = try temporaryFolder().appending(path: "linked tree", directoryHint: .isDirectory)
+        try git("worktree", "add", "-q", "-b", "wt", worktree.path, in: repo)
+        let wtStart = try #require(await GitSummary.start(cwd: worktree.path))
+        try write("one\ntwo\nthree\nfour\n", to: "README.md", in: worktree)
+        let wtSummary = try #require(await GitSummary.summary(cwd: worktree.path, since: wtStart, branch: "wt"))
+        #expect(wtSummary == DoneSummary(branch: "wt", filesChanged: 1, insertions: 1, deletions: 0))
+    }
 }
