@@ -7,7 +7,7 @@ import Testing
 
 struct LevelAnalyzerTests {
     /// `seconds` of a sine tone at `frequency`, fed in blocks of 512 like Core Audio does.
-    private func feed(_ analyzer: LevelAnalyzer, frequency: Double, amplitude: Float = 0.5, seconds: Double = 0.1) {
+    private func feed(_ analyzer: LevelAnalyzer, frequency: Double, amplitude: Float = 0.5, seconds: Double = 0.1, computeBands: Bool = true) {
         let rate = analyzer.sampleRate
         let total = Int(rate * seconds)
         var samples = [Float](repeating: 0, count: total)
@@ -17,7 +17,9 @@ struct LevelAnalyzerTests {
         var start = 0
         while start < total {
             let count = min(512, total - start)
-            samples.withUnsafeBufferPointer { analyzer.process($0.baseAddress! + start, frames: count) }
+            samples.withUnsafeBufferPointer {
+                analyzer.process($0.baseAddress! + start, frames: count, computeBands: computeBands)
+            }
             start += count
         }
     }
@@ -112,6 +114,29 @@ struct LevelAnalyzerTests {
         #expect(LevelAnalyzer.level(decibels: 0, range: range) == 1)
         #expect(LevelAnalyzer.decibels(0) < -100)
         #expect(abs(LevelAnalyzer.decibels(1)) < 0.001)
+    }
+
+    @Test func skippingBandsMatchesLoudnessAndRecoversImmediatelyOnSwitch() {
+        let full = LevelAnalyzer()
+        let loudnessOnly = LevelAnalyzer()
+        feed(full, frequency: 100, seconds: 0.1, computeBands: true)
+        feed(loudnessOnly, frequency: 100, seconds: 0.1, computeBands: false)
+
+        #expect(loudnessOnly.rawBands == .zero)
+        #expect(loudnessOnly.reading.levels.bands == .zero)
+        #expect(loudnessOnly.rawLoudness == full.rawLoudness)
+        #expect(loudnessOnly.reading.levels.loudness == full.reading.levels.loudness)
+        #expect(loudnessOnly.reading.heardSound == full.reading.heardSound)
+        #expect(loudnessOnly.reading.audioSeconds == full.reading.audioSeconds)
+
+        // Switching to frequency bands mid-playback immediately computes accurate bands from the warm ring buffer.
+        let rate = loudnessOnly.sampleRate
+        let samples = (0..<256).map { Float(0.5 * sin(2 * Double.pi * 100 * Double($0) / rate)) }
+        samples.withUnsafeBufferPointer {
+            loudnessOnly.process($0.baseAddress!, frames: samples.count, computeBands: true)
+        }
+        #expect(loudnessOnly.rawBands[0] > 0.5)
+        #expect(loudnessOnly.rawBands[0] > loudnessOnly.rawBands[3])
     }
 }
 

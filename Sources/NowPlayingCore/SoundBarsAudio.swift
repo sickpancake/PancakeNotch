@@ -30,6 +30,7 @@ public final class SoundBarsLink {
 
     public private(set) var source: SoundSourceID?
     public private(set) var wantsLevels = false
+    public private(set) var wantsBands = false
     /// Where "allowed" or "not allowed" is remembered (the user's settings).
     private(set) weak var settings: NowPlayingSettings?
     private let audio: SoundBarsAudio
@@ -39,12 +40,14 @@ public final class SoundBarsLink {
     }
 
     /// Watches `source` (nil = nothing), and listens to its sound too when `wantsLevels`.
-    public func follow(_ source: SoundSourceID?, wantsLevels: Bool, settings: NowPlayingSettings?) {
+    public func follow(_ source: SoundSourceID?, wantsLevels: Bool, wantsBands: Bool = false, settings: NowPlayingSettings?) {
         let wantsLevels = source != nil && wantsLevels
-        guard source != self.source || wantsLevels != self.wantsLevels || settings !== self.settings else { return }
+        let wantsBands = wantsLevels && wantsBands
+        guard source != self.source || wantsLevels != self.wantsLevels || wantsBands != self.wantsBands || settings !== self.settings else { return }
         let old = self.source
         self.source = source
         self.wantsLevels = wantsLevels
+        self.wantsBands = wantsBands
         self.settings = settings
         if source != old { set(isRunningOutput: nil, hearing: .off, notify: false) }
         audio.linkChanged(self, from: old)
@@ -250,10 +253,13 @@ private final class Feed {
         }
         let access = settings?.soundBarsAccess ?? .unknown
         let wantsLevels = !screensAsleep && !isUnavailable && access != .denied && liveLinks.contains(where: \.wantsLevels)
+        let wantsBands = wantsLevels && liveLinks.contains(where: \.wantsBands)
         if wantsLevels, meter == nil {
             startMeter(fresh: true)
         } else if !wantsLevels, meter != nil {
             stopMeter()
+        } else {
+            meter?.wantsBands = wantsBands
         }
         publish()
     }
@@ -287,6 +293,7 @@ private final class Feed {
             return
         }
         let meter = AudioLevelMeter()
+        meter.wantsBands = liveLinks.contains(where: \.wantsBands)
         meter.start(processes: processes)
         self.meter = meter
         let now = Date()
