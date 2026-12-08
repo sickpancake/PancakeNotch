@@ -161,14 +161,14 @@ final class LevelAnalyzer: @unchecked Sendable {
     }
 
     /// One block of sound (`frames` samples, every `stride`-th float). Audio thread.
-    func process(_ samples: UnsafePointer<Float>, frames: Int, stride: Int = 1) {
+    func process(_ samples: UnsafePointer<Float>, frames: Int, stride: Int = 1, computeBands: Bool = true) {
         guard frames > 0, stride > 0 else { return }
         let size = Self.fftSize
         var peak: Float = 0
         var meanSquare: Float = 0
         vDSP_maxmgv(samples, vDSP_Stride(stride), &peak, vDSP_Length(frames))
         vDSP_measqv(samples, vDSP_Stride(stride), &meanSquare, vDSP_Length(frames))
-        // Keep the newest 1024 samples.
+        // Keep the newest 1024 samples so switching from loudness to frequency bands responds immediately.
         let first = max(0, frames - size)
         for frame in first..<frames {
             ring[ringIndex] = samples[frame * stride]
@@ -180,33 +180,40 @@ final class LevelAnalyzer: @unchecked Sendable {
 
         // Loudness: RMS in dB, between the floor and the ceiling.
         rawLoudness = Self.level(decibels: Self.decibels(meanSquare.squareRoot()), range: loudnessRange)
-        // Bands: the newest 1024 samples in order, windowed, through the FFT.
-        let tail = size - ringIndex
-        ordered.update(from: ring + ringIndex, count: tail)
-        (ordered + tail).update(from: ring, count: ringIndex)
-        vDSP_vmul(ordered, 1, window, 1, ordered, 1, vDSP_Length(size))
-        var split = DSPSplitComplex(realp: real, imagp: imaginary)
-        ordered.withMemoryRebound(to: DSPComplex.self, capacity: size / 2) { complex in
-            vDSP_ctoz(complex, 2, &split, 1, vDSP_Length(size / 2))
-        }
-        vDSP_fft_zrip(setup, &split, 1, Self.log2Size, FFTDirection(FFT_FORWARD))
-        vDSP_zvmags(&split, 1, magnitudes, 1, vDSP_Length(size / 2))
-        // A full-scale sine through a Hann window and vDSP's real FFT: about (N/2)² × 1.5 of power
-        // over its bins. Scale so that sine reads 0 dB.
-        let scale = 2 / Float(size) / Float(1.5).squareRoot()
-        var bands = SIMD4<Float>.zero
-        for band in 0..<4 {
-            let (start, end) = bandBins[band]
-            var power: Float = 0
-            vDSP_sve(magnitudes + start, 1, &power, vDSP_Length(end - start))
-            let amplitude = power.squareRoot() * scale
-            bands[band] = Self.level(decibels: Self.decibels(amplitude) + tilt[band], range: bandRange)
-        }
-        rawBands = bands
 
         var levels = SoundLevels.zero
+        if computeBands {
+            // Bands: the newest 1024 samples in order, windowed, through the FFT.
+            let tail = size - ringIndex
+            ordered.update(from: ring + ringIndex, count: tail)
+            (ordered + tail).update(from: ring, count: ringIndex)
+            vDSP_vmul(ordered, 1, window, 1, ordered, 1, vDSP_Length(size))
+            var split = DSPSplitComplex(realp: real, imagp: imaginary)
+            ordered.withMemoryRebound(to: DSPComplex.self, capacity: size / 2) { complex in
+                vDSP_ctoz(complex, 2, &split, 1, vDSP_Length(size / 2))
+            }
+            vDSP_fft_zrip(setup, &split, 1, Self.log2Size, FFTDirection(FFT_FORWARD))
+            vDSP_zvmags(&split, 1, magnitudes, 1, vDSP_Length(size / 2))
+            // A full-scale sine through a Hann window and vDSP's real FFT: about (N/2)² × 1.5 of power
+            // over its bins. Scale so that sine reads 0 dB.
+            let scale = 2 / Float(size) / Float(1.5).squareRoot()
+            var bands = SIMD4<Float>.zero
+            for band in 0..<4 {
+                let (start, end) = bandBins[band]
+                var power: Float = 0
+                vDSP_sve(magnitudes + start, 1, &power, vDSP_Length(end - start))
+                let amplitude = power.squareRoot() * scale
+                bands[band] = Self.level(decibels: Self.decibels(amplitude) + tilt[band], range: bandRange)
+            }
+            rawBands = bands
+            for index in 0..<4 {
+                levels.bands[index] = bandSmoothers[index].step(toward: bands[index], seconds: seconds)
+            }
+        } else {
+            rawBands = .zero
+        }
+
         for index in 0..<4 {
-            levels.bands[index] = bandSmoothers[index].step(toward: bands[index], seconds: seconds)
             levels.loudness[index] = loudnessSmoothers[index].step(
                 toward: rawLoudness * loudnessGain[index], seconds: seconds
             )

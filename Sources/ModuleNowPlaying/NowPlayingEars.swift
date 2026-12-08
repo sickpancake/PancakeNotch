@@ -266,7 +266,12 @@ final class SoundBarsNSView: NSView {
         case .gentle:
             link.follow(configuration.source, wantsLevels: false, settings: settings)
         case .real:
-            link.follow(configuration.source, wantsLevels: true, settings: settings)
+            link.follow(
+                configuration.source,
+                wantsLevels: true,
+                wantsBands: configuration.show == .bands,
+                settings: settings
+            )
         }
         let isPlaying = configuration.isPlaying
         // Gentle motion only while the app really makes sound (nil = can't tell: go by "playing").
