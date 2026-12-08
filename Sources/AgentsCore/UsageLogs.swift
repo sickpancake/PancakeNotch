@@ -309,6 +309,70 @@ final class UsageLedger: @unchecked Sendable {
         return files
     }
 
+    /// Checks only `changedPaths` that fall under `accounts`' log roots, without walking the full directory tree.
+    func unread(_ accounts: [Account], changedPaths: [String], now: Date = .now) -> [LogFile] {
+        guard !accounts.isEmpty, !changedPaths.isEmpty else { return [] }
+        let oldest = now.addingTimeInterval(-Double(StatsStore.retentionDays) * 86_400)
+        let keys: Set<URLResourceKey> = [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey]
+
+        struct Root {
+            let account: Account
+            let canonicalPrefix: String
+        }
+        var roots: [Root] = []
+        for account in accounts {
+            let subdirs = account.tool == .claude ? ["projects"] : ["sessions", "archived_sessions"]
+            for subdir in subdirs {
+                let canonical = Self.canonicalPath(account.folder.appending(path: subdir).path)
+                let prefix = canonical.hasSuffix("/") ? canonical : canonical + "/"
+                roots.append(Root(account: account, canonicalPrefix: prefix))
+            }
+        }
+        // Match the most specific root first if one account folder nests under another.
+        roots.sort { $0.canonicalPrefix.count > $1.canonicalPrefix.count }
+
+        var files: [LogFile] = []
+        var batch: [(url: URL, path: String, account: Account, size: UInt64)] = []
+        var seen: Set<String> = []
+        func appendUnread() {
+            guard !batch.isEmpty else { return }
+            let progress = stats.aiFileProgress(for: batch.map(\.path))
+            for file in batch {
+                let saved = progress[file.path].flatMap { $0.offset <= file.size ? $0 : nil }
+                let start = saved?.offset ?? 0
+                guard start < file.size else { continue }
+                files.append(LogFile(url: file.url, account: file.account, size: file.size, start: start, state: saved?.state ?? ""))
+            }
+            batch.removeAll(keepingCapacity: true)
+        }
+
+        for rawPath in changedPaths {
+            guard !cancelled.withLock({ $0 }) else { return [] }
+            let key = Self.canonicalPath(rawPath)
+            let url = URL(fileURLWithPath: key)
+            guard url.pathExtension == "jsonl",
+                  let root = roots.first(where: { key.hasPrefix($0.canonicalPrefix) }),
+                  seen.insert(key).inserted,
+                  root.account.tool == .claude || url.lastPathComponent.hasPrefix("rollout-"),
+                  let values = try? url.resourceValues(forKeys: keys), values.isRegularFile == true,
+                  let size = values.fileSize.map(UInt64.init), size > 0, (values.contentModificationDate ?? now) >= oldest
+            else { continue }
+            batch.append((url, key, root.account, size))
+            if batch.count == StatsStore.aiFileProgressBatchSize { appendUnread() }
+        }
+        appendUnread()
+        return files
+    }
+
+    /// Resolves symlinks with `realpath` so paths match `FileManager.enumerator` (including `/private/var`).
+    private static func canonicalPath(_ path: String) -> String {
+        guard let resolved = realpath(path, nil) else {
+            return URL(fileURLWithPath: path).standardizedFileURL.path
+        }
+        defer { free(resolved) }
+        return String(cString: resolved)
+    }
+
     /// Reads a file's new lines and saves its records with where reading stopped.
     func read(_ file: LogFile, now: Date = .now) {
         let oldest = now.addingTimeInterval(-Double(StatsStore.retentionDays) * 86_400)
