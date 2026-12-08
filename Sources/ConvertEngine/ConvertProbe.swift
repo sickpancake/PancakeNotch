@@ -57,13 +57,19 @@ public enum ConvertProbe {
         guard PDFConversion.unlock(document) else { return ConvertFileInfo(kind: .pdf, pageCount: count, isLocked: true) }
         var largestPicture = 0
         var largestPage = 0.0
+        var resourceBytes: [CGPDFDictionaryRef: Int] = [:]
         for number in stride(from: 1, through: count, by: 1) {
             autoreleasepool {
                 guard let page = document.page(at: number) else { return }
                 let box = page.getBoxRect(.cropBox).size
                 largestPage = max(largestPage, abs(box.width * box.height))
                 if let resources = PDFPictures.resources(of: page) {
-                    largestPicture = max(largestPicture, PDFPictures.largestPictureBytes(in: resources))
+                    let bytes = resourceBytes[resources] ?? {
+                        let measured = PDFPictures.largestPictureBytes(in: resources)
+                        resourceBytes[resources] = measured
+                        return measured
+                    }()
+                    largestPicture = max(largestPicture, bytes)
                 }
             }
         }
