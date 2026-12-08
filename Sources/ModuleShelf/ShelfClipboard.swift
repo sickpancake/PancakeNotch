@@ -34,18 +34,31 @@ public enum ShelfClipboardReader {
     public static let maxImageSide: CGFloat = 2048
     public static let maxImageBytes = 8_000_000
 
+    enum Snapshot: Equatable, Sendable {
+        case ready(Result)
+        case rawImage(Data)
+    }
+
     public static func read(_ pasteboard: NSPasteboard) -> Result {
-        guard let types = pasteboard.types, !types.isEmpty else { return .skipped }
-        if types.contains(where: { privateTypes.contains($0.rawValue) }) { return .skipped }
-        // Copied files stay where they are: the Shelf already takes them by drag.
-        if types.contains(.fileURL) { return .skipped }
-        if types.contains(.png) || types.contains(.tiff), !types.contains(.string) {
-            guard let data = pasteboard.data(forType: .png) ?? pasteboard.data(forType: .tiff) else { return .skipped }
+        switch snapshot(pasteboard) {
+        case .ready(let result): return result
+        case .rawImage(let data):
             guard let png = compressedImage(data) else { return .tooLarge }
             return .input(.image(png))
         }
-        guard let string = pasteboard.string(forType: .string) else { return .skipped }
-        return classify(string)
+    }
+
+    static func snapshot(_ pasteboard: NSPasteboard) -> Snapshot {
+        guard let types = pasteboard.types, !types.isEmpty else { return .ready(.skipped) }
+        if types.contains(where: { privateTypes.contains($0.rawValue) }) { return .ready(.skipped) }
+        // Copied files stay where they are: the Shelf already takes them by drag.
+        if types.contains(.fileURL) { return .ready(.skipped) }
+        if types.contains(.png) || types.contains(.tiff), !types.contains(.string) {
+            guard let data = pasteboard.data(forType: .png) ?? pasteboard.data(forType: .tiff) else { return .ready(.skipped) }
+            return .rawImage(data)
+        }
+        guard let string = pasteboard.string(forType: .string) else { return .ready(.skipped) }
+        return .ready(classify(string))
     }
 
     static func classify(_ string: String) -> Result {
@@ -112,8 +125,12 @@ public final class ShelfClipboard {
     public let directory: URL
     @ObservationIgnored private let pasteboard: NSPasteboard
     @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored private let compressImage: @Sendable (Data) -> Data?
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var lastChangeCount: Int
+    @ObservationIgnored private var pending: [ShelfClipboardReader.Snapshot] = []
+    @ObservationIgnored private var workerTask: Task<Void, Never>?
+    @ObservationIgnored private var generation = 0
     /// Image entries by the hash of their PNG, so copying the same image twice moves it to the front.
     @ObservationIgnored private var imageKeys: [UUID: String] = [:]
     @ObservationIgnored private let logger = Logger(subsystem: "io.github.sickpancake.PancakeNotch", category: "shelf")
@@ -132,6 +149,23 @@ public final class ShelfClipboard {
         self.pasteboard = pasteboard
         self.length = length
         self.now = now
+        self.compressImage = ShelfClipboardReader.compressedImage
+        lastChangeCount = pasteboard.changeCount
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    init(
+        directory: URL,
+        pasteboard: NSPasteboard,
+        length: Int = 10,
+        now: @escaping () -> Date = Date.init,
+        compressImage: @escaping @Sendable (Data) -> Data?
+    ) {
+        self.directory = directory
+        self.pasteboard = pasteboard
+        self.length = length
+        self.now = now
+        self.compressImage = compressImage
         lastChangeCount = pasteboard.changeCount
         try? FileManager.default.removeItem(at: directory)
     }
@@ -173,7 +207,48 @@ public final class ShelfClipboard {
         let count = pasteboard.changeCount
         guard count != lastChangeCount else { return }
         lastChangeCount = count
-        switch ShelfClipboardReader.read(pasteboard) {
+        let snapshot = ShelfClipboardReader.snapshot(pasteboard)
+        if case .ready(.skipped) = snapshot { return }
+        if workerTask == nil, case .ready(let result) = snapshot {
+            apply(result)
+            return
+        }
+        if pending.count >= max(1, length) {
+            pending.removeFirst()
+        }
+        pending.append(snapshot)
+        if workerTask == nil {
+            startWorker()
+        }
+    }
+
+    private func startWorker() {
+        let gen = generation
+        let compress = compressImage
+        workerTask = Task { [weak self] in
+            while let self, !Task.isCancelled, self.generation == gen, !self.pending.isEmpty {
+                let next = self.pending.removeFirst()
+                let result: ShelfClipboardReader.Result
+                switch next {
+                case .ready(let ready):
+                    result = ready
+                case .rawImage(let data):
+                    let png = await Task.detached(priority: .utility) {
+                        compress(data)
+                    }.value
+                    guard !Task.isCancelled, self.generation == gen else { return }
+                    result = png.map { .input(.image($0)) } ?? .tooLarge
+                }
+                self.apply(result)
+            }
+            if let self, self.generation == gen {
+                self.workerTask = nil
+            }
+        }
+    }
+
+    private func apply(_ result: ShelfClipboardReader.Result) {
+        switch result {
         case .input(let input): record(input)
         case .tooLarge:
             showsTooLarge = true
@@ -183,6 +258,13 @@ public final class ShelfClipboard {
             }
         case .skipped: break
         }
+    }
+
+    private func cancelPending() {
+        generation &+= 1
+        pending.removeAll()
+        workerTask?.cancel()
+        workerTask = nil
     }
 
     /// Adds a copy at the front; the same text, link or image again moves the old entry up instead.
@@ -239,6 +321,7 @@ public final class ShelfClipboard {
 
     /// Clears the history; pinned entries stay unless `keepingPinned` is false.
     public func removeAll(keepingPinned: Bool = true) {
+        cancelPending()
         let (kept, gone) = (entries.filter { keepingPinned && $0.isPinned }, entries.filter { !keepingPinned || !$0.isPinned })
         entries = kept
         gone.forEach(discard)
