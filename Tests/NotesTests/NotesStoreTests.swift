@@ -243,6 +243,53 @@ struct NotesStoreTests {
         #expect(makeStore(directory: directory).notes == reopened.notes)
     }
 
+    @Test func asyncLoadPublishesSavedNotesAndPreservesNotesAddedDuringLoading() async throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let seed = makeStore(directory: directory)
+        let savedA = try #require(seed.add("Saved A"))
+        let savedB = try #require(seed.add("Saved B"))
+        seed.waitForWrites()
+
+        let store = NotesStore(directory: directory, loadAsynchronously: true, now: { clock.now })
+        #expect(store.isLoading)
+        var observerCalls = 0
+        let token = NSObject()
+        store.observe(token) { observerCalls += 1 }
+
+        // First-note creation and Shelf import arriving before background decoding finishes.
+        let typed = try #require(store.add("Typed during load"))
+        let imported = try #require(store.add("From shelf", source: .shelf(fileName: "clip.txt")))
+
+        for _ in 0..<200 where store.isLoading {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(!store.isLoading)
+        #expect(observerCalls >= 3)
+        #expect(store.notes.map(\.id) == [savedA.id, savedB.id, typed.id, imported.id])
+
+        store.waitForWrites()
+        #expect(makeStore(directory: directory).notes.map(\.id) == [savedA.id, savedB.id, typed.id, imported.id])
+    }
+
+    @Test func asyncLoadRecoversFromUnreadableLegacyFile() async throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let legacy = directory.appending(path: "notes.json")
+        try Data("not json".utf8).write(to: legacy)
+
+        let store = NotesStore(directory: directory, loadAsynchronously: true, now: { clock.now })
+        let fresh = try #require(store.add("Fresh after corrupt"))
+        store.waitForWrites()
+
+        #expect(!store.isLoading)
+        #expect(store.notes == [fresh])
+        let entries = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        #expect(entries.contains { $0.hasPrefix("notes-unreadable-") })
+        #expect(makeStore(directory: directory).notes == [fresh])
+    }
+
     private func recordURL(for note: Note, in directory: URL) -> URL {
         directory.appending(path: "records/\(note.id.uuidString).json")
     }
