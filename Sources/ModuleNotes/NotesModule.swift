@@ -429,7 +429,7 @@ public final class NotesModule: NotchModule {
     private func moveSelection(by step: Int) {
         let list = shownNotes
         guard !list.isEmpty else { return }
-        let current = list.firstIndex { $0.id == selectedNote?.id } ?? 0
+        let current = selectedID.flatMap { id in list.firstIndex { $0.id == id } } ?? 0
         let next = min(max(current + step, 0), list.count - 1)
         select(list[next].id)
     }
