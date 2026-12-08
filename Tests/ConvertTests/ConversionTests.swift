@@ -115,6 +115,62 @@ struct ConversionTests {
         #expect(text.largestPictureBytes == 0 && text.pageCount == 2)
     }
 
+    @Test func probeHandlesSharedInheritedNestedFormAndDistinctPDFResources() async throws {
+        let fixture = try ConvertFixture()
+
+        // Two pages inheriting one /Resources dictionary with a nested Form XObject containing a 200×100 RGB image,
+        // and distinct /CropBox dimensions (100×100 vs 300×200) to confirm per-page crop boxes are still read.
+        let sharedPDF = try Self.writeMinimalPDF(
+            to: fixture.folder.appendingPathComponent("SharedInherited.pdf"),
+            objects: [
+                "<< /Type /Catalog /Pages 2 0 R >>",
+                "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /Resources 5 0 R >>",
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /CropBox [0 0 100 100] >>",
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /CropBox [0 0 300 200] >>",
+                "<< /XObject << /Fm1 6 0 R >> >>",
+                "<< /Type /XObject /Subtype /Form /BBox [0 0 10 10] /Resources << /XObject << /Im1 7 0 R >> >> /Length 0 >>\nstream\n\nendstream",
+                "<< /Type /XObject /Subtype /Image /Width 200 /Height 100 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Length 0 >>\nstream\n\nendstream"
+            ]
+        )
+        let shared = await ConvertProbe.info(for: sharedPDF)
+        #expect(shared.pageCount == 2)
+        #expect(shared.largestPageArea == 60_000.0)
+        #expect(shared.largestPictureBytes == 200 * 100 * 4)
+
+        // Two pages with distinct /Resources dictionaries: page 2 has the larger image.
+        let distinctPDF = try Self.writeMinimalPDF(
+            to: fixture.folder.appendingPathComponent("DistinctResources.pdf"),
+            objects: [
+                "<< /Type /Catalog /Pages 2 0 R >>",
+                "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << /XObject << /Im1 5 0 R >> >> >>",
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << /XObject << /Im2 6 0 R >> >> >>",
+                "<< /Type /XObject /Subtype /Image /Width 50 /Height 50 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 0 >>\nstream\n\nendstream",
+                "<< /Type /XObject /Subtype /Image /Width 400 /Height 300 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Length 0 >>\nstream\n\nendstream"
+            ]
+        )
+        let distinct = await ConvertProbe.info(for: distinctPDF)
+        #expect(distinct.pageCount == 2)
+        #expect(distinct.largestPictureBytes == 400 * 300 * 4)
+    }
+
+    private static func writeMinimalPDF(to url: URL, objects: [String]) throws -> URL {
+        var pdf = "%PDF-1.4\n"
+        var offsets: [Int] = []
+        for (i, body) in objects.enumerated() {
+            offsets.append(pdf.utf8.count)
+            pdf += "\(i + 1) 0 obj\n\(body)\nendobj\n"
+        }
+        let xrefOffset = pdf.utf8.count
+        pdf += "xref\n0 \(objects.count + 1)\n0000000000 65535 f \n"
+        for offset in offsets {
+            pdf += String(format: "%010d 00000 n \n", offset)
+        }
+        pdf += "trailer\n<< /Size \(objects.count + 1) /Root 1 0 R >>\nstartxref\n\(xrefOffset)\n%%EOF\n"
+        try Data(pdf.utf8).write(to: url)
+        return url
+    }
+
     // MARK: Sound and video
 
     @Test(arguments: [ConvertFormat.m4a, .appleLossless, .wav])
