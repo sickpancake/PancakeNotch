@@ -290,4 +290,38 @@ struct AttentionVisibilityTests {
         #expect(!controller.isShowing)
         #expect(controller.model?.layout.isPeeking == false)
     }
+
+    /// Automatic strip requests check Mission Control once, respect suppression/open state, and can replace an active strip.
+    @Test func requestPeekChecksMissionControlOnceAndReplacesExistingStrip() {
+        var checks = 0
+        let (controller, timer) = makeController(missionControl: { checks += 1; return false })
+        let other = SecondEarModule("keepAwake")
+        other.hasStrip = true
+        controller.modules = [timer, other]
+        timer.hasStrip = true
+
+        // Eligible request checks Mission Control once.
+        controller.model?.requestPeek(from: timer, for: .seconds(10), revealsInFullScreen: false)
+        #expect(checks == 1)
+        #expect(controller.model?.layout.isPeeking == true)
+        #expect(controller.model?.peekModuleID == timer.moduleID)
+
+        // Replacing an existing peek checks Mission Control once and switches to the new module.
+        controller.model?.requestPeek(from: other, for: .seconds(10), revealsInFullScreen: false)
+        #expect(checks == 2)
+        #expect(controller.model?.peekModuleID == other.moduleID)
+
+        // Already-open notch ignores the request without checking Mission Control.
+        controller.model?.open()
+        let checksBeforeOpen = checks
+        controller.model?.requestPeek(from: timer, for: .seconds(10), revealsInFullScreen: false)
+        #expect(checks == checksBeforeOpen)
+        #expect(controller.model?.layout.isPeeking == false)
+
+        // Suppressed notch blocks the strip.
+        controller.model?.close()
+        controller.isSuppressed = true
+        controller.model?.requestPeek(from: timer, for: .seconds(10), revealsInFullScreen: true)
+        #expect(controller.model?.layout.isPeeking == false)
+    }
 }

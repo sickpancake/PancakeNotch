@@ -54,7 +54,7 @@ export function Journey() {
           <Arrival progress={progress} exit={exit} focusOnArrival={focusOnArrival} />
         </div>
       </div>
-      <FabricGrid cover={cover} />
+      <FabricGrid cover={cover} approach={trip} />
     </>
   )
 }

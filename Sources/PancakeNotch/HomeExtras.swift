@@ -59,7 +59,7 @@ enum HomeExtras {
     /// The real ones: the battery from IOKit, the statistics from the app's database.
     static func live(statistics: StatsStore, home: HomeSettings, readPower: @escaping () -> PowerState) -> HomeExtraWidgets {
         let battery = HomeBatteryReading(read: readPower)
-        let reading = HomeStatisticsReading { await statistics.summary(days: 7) }
+        let reading = HomeStatisticsReading { await statistics.widgetSummary(days: 7) }
         return { kind, size, context in
             switch kind {
             case .battery:

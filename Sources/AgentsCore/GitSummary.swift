@@ -45,8 +45,8 @@ enum GitSummary {
     /// Where the folder is now, or nil outside a repository.
     static func start(cwd: String) async -> Start? {
         await Task.detached(priority: .utility) {
-            guard insideWorkTree(cwd) else { return nil }
-            let start = Start(commit: line(["rev-parse", "--verify", "-q", "HEAD"], cwd: cwd), tree: snapshot(cwd: cwd))
+            guard let indexPath = workTreeIndexPath(cwd) else { return nil }
+            let start = Start(commit: line(["rev-parse", "--verify", "-q", "HEAD"], cwd: cwd), tree: snapshot(cwd: cwd, indexPath: indexPath))
             return start.commit == nil && start.tree == nil ? nil : start
         }.value
     }
@@ -55,7 +55,7 @@ enum GitSummary {
     /// counts from HEAD. Nil outside a repository.
     static func summary(cwd: String, since start: Start?, branch: String?) async -> DoneSummary? {
         await Task.detached(priority: .utility) {
-            guard insideWorkTree(cwd), let now = snapshot(cwd: cwd) else { return nil }
+            guard let indexPath = workTreeIndexPath(cwd), let now = snapshot(cwd: cwd, indexPath: indexPath) else { return nil }
             let base = start?.tree ?? start?.commit ?? line(["rev-parse", "--verify", "-q", "HEAD^{tree}"], cwd: cwd) ?? emptyTree
             var summary = parseShortstat(run(["diff", "--shortstat", base, now, "--"], cwd: cwd) ?? "")
             summary.branch = branch
@@ -68,8 +68,7 @@ enum GitSummary {
 
     /// The tree object of the folder as it is, tracked and new files alike, written through a copy of
     /// the index so the user's own index, stash and refs stay untouched.
-    private static func snapshot(cwd: String) -> String? {
-        guard let indexPath = line(["rev-parse", "--path-format=absolute", "--git-path", "index"], cwd: cwd) else { return nil }
+    private static func snapshot(cwd: String, indexPath: String) -> String? {
         let index = FileManager.default.temporaryDirectory.appending(path: "PancakeNotch-index-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: index) }
         try? FileManager.default.copyItem(at: URL(fileURLWithPath: indexPath), to: index)
@@ -80,8 +79,12 @@ enum GitSummary {
 
     private static let emptyTree = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
-    private static func insideWorkTree(_ cwd: String) -> Bool {
-        run(["rev-parse", "--is-inside-work-tree"], cwd: cwd)?.hasPrefix("true") == true
+    private static func workTreeIndexPath(_ cwd: String) -> String? {
+        guard let output = run(["rev-parse", "--is-inside-work-tree", "--path-format=absolute", "--git-path", "index"], cwd: cwd) else { return nil }
+        let lines = output.split(whereSeparator: \.isNewline)
+        guard lines.count == 2, lines[0] == "true" else { return nil }
+        let path = String(lines[1])
+        return path.hasPrefix("/") ? path : nil
     }
 
     private static func line(_ arguments: [String], cwd: String, environment: [String: String] = [:]) -> String? {

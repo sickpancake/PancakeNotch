@@ -373,25 +373,29 @@ final class UsageLedger: @unchecked Sendable {
         return String(cString: resolved)
     }
 
-    /// Reads a file's new lines and saves its records with where reading stopped.
-    func read(_ file: LogFile, now: Date = .now) {
+    /// Reads a file's new lines and saves its records with where reading stopped. Returns whether any usage row changed.
+    @discardableResult
+    func read(_ file: LogFile, now: Date = .now) -> Bool {
         let oldest = now.addingTimeInterval(-Double(StatsStore.retentionDays) * 86_400)
         var records: [String: AIUsageRecord] = [:]
         var codex = file.account.tool == .codex ? CodexUsageLog(state: file.state) : nil
         let fallback = CodexUsageLog.thread(inFileName: file.url.lastPathComponent)
-        let committed = OSAllocatedUnfairLock(initialState: false)
+        let outcome = OSAllocatedUnfairLock<AIUsageWriteResult>(initialState: .failed)
+        var usageChanged = false
         func flush(_ next: AIFileProgress) -> Bool {
             let batch = Array(records.values)
             discardedBefore.withLock { cutoff in
                 let kept = batch.filter { record in cutoff.map { record.date >= $0 } ?? true }
-                stats.recordAIUsage(kept, file: file.url.path, progress: next) { success in
-                    committed.withLock { $0 = success }
+                stats.recordAIUsage(kept, file: file.url.path, progress: next) { result in
+                    outcome.withLock { $0 = result }
                 }
             }
             // Bound both this batch and the database's pending writes during a large first import.
             stats.waitForWrites()
             records.removeAll(keepingCapacity: true)
-            return committed.withLock { $0 }
+            let result = outcome.withLock { $0 }
+            if result == .changed { usageChanged = true }
+            return result != .failed
         }
         let initial = AIFileProgress(size: file.size, offset: file.start, state: file.state)
         var failed = false
@@ -406,9 +410,10 @@ final class UsageLedger: @unchecked Sendable {
             }
             if records.count >= 256 { failed = !flush(initial) }
         }
-        guard !failed else { return }
+        guard !failed else { return usageChanged }
         let next = AIFileProgress(size: file.size, offset: offset, state: codex?.state ?? "")
         _ = flush(next)
+        return usageChanged
     }
 }
 

@@ -120,7 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Load once when Notes or the app window first needs it.
     private var notesStore: NotesStore {
         if let loadedNotesStore { return loadedNotesStore }
-        let store = NotesStore()
+        let store = NotesStore(loadAsynchronously: true)
         loadedNotesStore = store
         return store
     }

@@ -206,6 +206,11 @@ final class Database: @unchecked Sendable {
         return true
     }
 
+    /// Total row insertions, updates, and deletions on this connection since it opened.
+    var totalChanges: Int32 {
+        connection.map(sqlite3_total_changes) ?? 0
+    }
+
     /// Runs one or more statements without parameters.
     @discardableResult
     func execute(_ sql: String) -> Bool {

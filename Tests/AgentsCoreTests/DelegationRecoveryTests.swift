@@ -247,6 +247,69 @@ struct DelegationRecoveryTests {
         #expect(matcher.resolve(["x": "Early task", "y": "Appended task"], among: [("p", parent)]).count == 2)
     }
 
+    @Test func incrementalHistoryReconcilesAppendsReplacementsRemovalsAndAccountSwitches() throws {
+        let rootA = FileManager.default.temporaryDirectory.appending(path: "DelegationIncA-\(UUID())")
+        let rootB = FileManager.default.temporaryDirectory.appending(path: "DelegationIncB-\(UUID())")
+        let projectsA = rootA.appending(path: "projects/repo")
+        let projectsB = rootB.appending(path: "projects/repo")
+        try FileManager.default.createDirectory(at: projectsA, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: projectsB, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.removeItem(at: rootA)
+            try? FileManager.default.removeItem(at: rootB)
+        }
+
+        let parent1 = projectsA.appending(path: "p1.jsonl")
+        let parent2 = projectsA.appending(path: "p2.jsonl")
+        try (#"{"sessionId":"p1","type":"user","message":{"content":"Start 1"}}"# + "\n" + call("Task 1", id: "t1") + "\n")
+            .write(to: parent1, atomically: true, encoding: .utf8)
+        try (#"{"sessionId":"p2","type":"user","message":{"content":"Start 2"}}"# + "\n")
+            .write(to: parent2, atomically: true, encoding: .utf8)
+
+        let accountsA: [AccountFinder.Found] = [.init(tool: .claude, folder: rootA)]
+        let accountsB: [AccountFinder.Found] = [.init(tool: .claude, folder: rootB)]
+        let matcher = DelegatedHelpers()
+
+        // Prime full history and index.
+        let initial = matcher.history(in: accountsA)
+        #expect(Set(initial.map(\.id)) == ["claude:p1", "claude:p2"])
+        let r1 = matcher.resolve(["c1": "Task 1", "c2": "Task 2"], among: initial)
+        #expect(r1["c1"]?.parentID == "claude:p1")
+        #expect(r1["c2"] == nil)
+
+        // Append late parent evidence to p2 and reconcile only p2.
+        try append(call("Task 2", id: "t2", title: "Late match"), to: parent2)
+        let afterAppend = matcher.history(in: accountsA, changedPaths: [parent2.path])
+        let r2 = matcher.resolve(["c1": "Task 1", "c2": "Task 2"], among: afterAppend, changedPaths: [parent2.path])
+        #expect(r2["c1"]?.parentID == "claude:p1")
+        #expect(r2["c2"] == .init(parentID: "claude:p2", title: "Late match"))
+
+        // Replace p1 with a rotated file (new inode + different sessionId + no Task 1).
+        let temp = projectsA.appending(path: "p1.tmp")
+        try (#"{"sessionId":"p1-rotated","type":"user","message":{"content":"Fresh"}}"# + "\n")
+            .write(to: temp, atomically: true, encoding: .utf8)
+        _ = try FileManager.default.replaceItemAt(parent1, withItemAt: temp)
+        let afterReplace = matcher.history(in: accountsA, changedPaths: [parent1.path])
+        #expect(Set(afterReplace.map(\.id)) == ["claude:p1-rotated", "claude:p2"])
+        let r3 = matcher.resolve(["c1": "Task 1", "c2": "Task 2"], among: afterReplace, changedPaths: [parent1.path])
+        #expect(r3["c1"] == nil)
+        #expect(r3["c2"]?.parentID == "claude:p2")
+
+        // Remove p2 and reconcile only p2.
+        try FileManager.default.removeItem(at: parent2)
+        let afterRemove = matcher.history(in: accountsA, changedPaths: [parent2.path])
+        #expect(Set(afterRemove.map(\.id)) == ["claude:p1-rotated"])
+
+        // Switching accounts automatically falls back to a full walk even when changedPaths is non-nil.
+        let parentB = projectsB.appending(path: "pb.jsonl")
+        try (#"{"sessionId":"pb","type":"user","message":{"content":"Other account"}}"# + "\n" + call("Task B", id: "tb") + "\n")
+            .write(to: parentB, atomically: true, encoding: .utf8)
+        let afterSwitch = matcher.history(in: accountsB, changedPaths: [])
+        #expect(Set(afterSwitch.map(\.id)) == ["claude:pb"])
+        let r4 = matcher.resolve(["cb": "Task B"], among: afterSwitch, changedPaths: [])
+        #expect(r4["cb"]?.parentID == "claude:pb")
+    }
+
     @Test func completionBeforeFlushAndChildBeforeParentAreRepairedByFileEvents() async throws {
         let c = center()
         let live = LiveAgentSources(center: c)

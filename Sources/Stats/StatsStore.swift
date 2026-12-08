@@ -160,6 +160,17 @@ public final class StatsStore: Sendable {
         }
     }
 
+    /// Only the figures shown by the Home Statistics widget: daily opens, shelved count, and listening time.
+    public func widgetSummary(days: Int, now: Date = .now) async -> StatsSummary {
+        let dayStarts = dayStarts(count: max(days, 1), now: now)
+        let keys = dayStarts.map(dayKey)
+        return await withCheckedContinuation { continuation in
+            queue.async { [database] in
+                continuation.resume(returning: Self.makeWidgetSummary(database, dayStarts: dayStarts, keys: keys))
+            }
+        }
+    }
+
     /// A counter recorded with `recordCount(kind:…)`, summed per key over the last `days` days,
     /// largest first. `value` and `count` are the sum; `id` and `title` the key.
     public func counts(kind: String, days: Int, now: Date = .now) async -> [RankedItem] {
@@ -230,6 +241,38 @@ public final class StatsStore: Sendable {
 
         // App health.
         summary.health = health(database, since: dayStarts[0])
+        return summary
+    }
+
+    /// Runs on the queue.
+    private static func makeWidgetSummary(_ database: Database, dayStarts: [Date], keys: [String]) -> StatsSummary {
+        let from = keys[0]
+        let to = keys[keys.count - 1]
+        let range: [SQLValue] = [.text(from), .text(to)]
+        let index = Dictionary(uniqueKeysWithValues: keys.enumerated().map { ($1, $0) })
+        var summary = StatsSummary(days: dayStarts, opensPerDay: Array(repeating: 0, count: keys.count))
+
+        database.query(
+            "SELECT day, kind, SUM(count) FROM counters WHERE day >= ? AND day <= ? AND kind IN (?, ?) GROUP BY day, kind",
+            range + [.text(Kind.open), .text(Kind.shelved)]
+        ) { row in
+            let count = Int(row.integer(2))
+            switch row.text(1) {
+            case Kind.open:
+                if let position = index[row.text(0)] { summary.opensPerDay[position] = count }
+            case Kind.shelved:
+                summary.shelved += count
+            default: break
+            }
+        }
+        summary.totalOpens = summary.opensPerDay.reduce(0, +)
+
+        database.query(
+            "SELECT COALESCE(SUM(seconds), 0) FROM plays WHERE day >= ? AND day <= ? AND kind = ?",
+            range + [.text(PlayKind.listen.rawValue)]
+        ) { row in
+            summary.listening.totalSeconds = row.real(0)
+        }
         return summary
     }
 

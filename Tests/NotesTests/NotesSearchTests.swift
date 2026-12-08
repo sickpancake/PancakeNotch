@@ -225,6 +225,46 @@ struct NotesSearchTests {
         #expect(module.query == "plan") // the search stays while you write
     }
 
+    @Test func arrowsHandleBoundariesPinnedKeptAndEmptySearch() {
+        let pinned = note("Plan pinned", pinned: true, minutesAgo: 10)
+        let newer = note("Plan newer", minutesAgo: 1)
+        let older = note("Plan older", minutesAgo: 5)
+        let other = note("Groceries", minutesAgo: 2)
+        let module = makeModule([newer, other, older, pinned])
+
+        // Empty search result: arrows stay safe and don't crash.
+        module.startSearching()
+        module.setQuery("nomatch")
+        #expect(module.shownNotes.isEmpty)
+        #expect(module.handleKey(key(125)))
+        #expect(module.handleKey(key(126)))
+        #expect(module.selectedNote == nil)
+
+        // Selection filtered out of results falls back to row 0 (pinned first), Down goes to row 1.
+        module.select(other.id)
+        module.startSearching()
+        module.setQuery("plan")
+        #expect(module.shownNotes.map(\.id) == [pinned.id, newer.id, older.id])
+        #expect(module.handleKey(key(126))) // Up at first row stays at row 0
+        #expect(module.selectedNote?.id == pinned.id)
+        #expect(module.handleKey(key(125))) // Down moves to row 1
+        #expect(module.selectedNote?.id == newer.id)
+        #expect(module.handleKey(key(125))) // Down moves to last row
+        #expect(module.selectedNote?.id == older.id)
+        #expect(module.handleKey(key(125))) // Down at last row stays at last row
+        #expect(module.selectedNote?.id == older.id)
+
+        // Kept edit stays navigable even after text no longer matches.
+        module.openFromSearch(newer.id)
+        module.edit(newer.id, text: "Unrelated text")
+        module.startSearching()
+        #expect(module.shownNotes.map(\.id) == [pinned.id, newer.id, older.id])
+        #expect(module.handleKey(key(125)))
+        #expect(module.selectedNote?.id == older.id)
+        #expect(module.handleKey(key(126)))
+        #expect(module.selectedNote?.id == newer.id)
+    }
+
     @Test func theNoteYouWriteInStaysListedUntilTheSearchChanges() {
         let plan = note("Plan")
         let module = makeModule([plan, note("Other")])

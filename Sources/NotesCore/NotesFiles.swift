@@ -30,6 +30,7 @@ final class NotesFiles: Sendable {
     private let legacyFile: URL
     private let queue = DispatchQueue(label: "io.github.sickpancake.PancakeNotch.notes", qos: .utility)
     private let pending = OSAllocatedUnfairLock(initialState: Pending())
+    private let loaded = OSAllocatedUnfairLock<[Record]?>(initialState: nil)
     private let logger = Logger(subsystem: "io.github.sickpancake.PancakeNotch", category: "notes")
 
     init(directory: URL) {
@@ -82,6 +83,24 @@ final class NotesFiles: Sendable {
             logger.error("A saved note couldn't be read and was left in place: \(error.localizedDescription, privacy: .public)")
         }
         return nil
+    }
+
+    func loadAsync(seed: [Note], completion: @escaping @Sendable ([Record]) -> Void) {
+        queue.async {
+            let records = self.load(seed: seed)
+            self.loaded.withLock { $0 = records }
+            completion(records)
+        }
+    }
+
+    func waitForLoad() -> [Record] {
+        queue.sync {
+            loaded.withLock { records in
+                let result = records ?? []
+                records = nil
+                return result
+            }
+        }
     }
 
     func enqueue(_ changes: [Note.ID: Change]) {
