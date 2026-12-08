@@ -360,18 +360,49 @@ struct StatsStoreTests {
             AIUsageRecord(account: "test", id: $0, date: now, model: "model", input: 1, output: 1,
                           cacheWrite: 0, cacheRead: 0, cost: nil)
         }
-        let committed = await withCheckedContinuation { continuation in
+        let outcome = await withCheckedContinuation { continuation in
             store.recordAIUsage(records, file: "log", progress: AIFileProgress(size: 20, offset: 20)) {
                 continuation.resume(returning: $0)
             }
         }
-        #expect(!committed)
+        #expect(outcome == .failed)
         #expect(await store.aiTotals(accounts: ["test"], days: 1, now: now).isEmpty)
         store.queue.sync {
             var offsets: [Int64] = []
             store.database.query("SELECT offset FROM ai_files WHERE path = 'log'") { offsets.append($0.integer(0)) }
             #expect(offsets == [10])
         }
+    }
+
+    @Test func recordAIUsageReportsWhetherUsageRowsChanged() async {
+        let store = makeStore()
+        let now = date(2026, 10, 11)
+        func record(_ records: [AIUsageRecord], offset: UInt64) async -> AIUsageWriteResult {
+            await withCheckedContinuation { continuation in
+                store.recordAIUsage(records, file: "log", progress: AIFileProgress(size: offset, offset: offset)) {
+                    continuation.resume(returning: $0)
+                }
+            }
+        }
+
+        // Context-only append (checkpoint only, no usage rows).
+        #expect(await record([], offset: 10) == .unchanged)
+
+        // Token append (new row inserted).
+        let first = AIUsageRecord(account: "test", id: "msg-1", date: now, model: "claude-sonnet-4-6",
+                                  input: 100, output: 50, cacheWrite: 0, cacheRead: 0, cost: 0.01)
+        #expect(await record([first], offset: 20) == .changed)
+
+        // No-op upsert (same output count: WHERE excluded.output > ai_usage.output matches 0 rows).
+        #expect(await record([first], offset: 30) == .unchanged)
+
+        // Corrected token row (higher output count updates the row).
+        let corrected = AIUsageRecord(account: "test", id: "msg-1", date: now, model: "claude-sonnet-4-6",
+                                      input: 100, output: 120, cacheWrite: 0, cacheRead: 0, cost: 0.02)
+        #expect(await record([corrected], offset: 40) == .changed)
+
+        // Context-only append after usage rows exist still reports unchanged.
+        #expect(await record([], offset: 50) == .unchanged)
     }
 
     @Test func clearLeavesNothingOnDisk() async throws {

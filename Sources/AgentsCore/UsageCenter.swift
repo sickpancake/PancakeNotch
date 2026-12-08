@@ -189,6 +189,10 @@ public final class UsageCenter {
     /// AI Usage (or Statistics) is on screen: catch up on the token history and keep it live.
     public func viewShown() {
         viewers += 1
+        if live != nil, totalsDay != Calendar.current.startOfDay(for: Date()) {
+            historyChanged()
+            refreshTotals()
+        }
         live?.setVisible(true)
         onViewShown?()
     }
