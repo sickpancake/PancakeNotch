@@ -61,6 +61,39 @@ struct StatsStoreTests {
         #expect(month.totalOpens == 2)
     }
 
+    @Test func widgetSummaryMatchesFullSummaryAcrossBoundaries() async {
+        let store = makeStore()
+        // Empty store returns 7 zero days and zero totals.
+        let empty = await store.widgetSummary(days: 7, now: date(2026, 11, 1, 0, 5))
+        #expect(empty.opensPerDay == Array(repeating: 0, count: 7))
+        #expect(empty.totalOpens == 0)
+        #expect(empty.shelved == 0)
+        #expect(empty.listening.totalSeconds == 0)
+
+        // Span Europe/Amsterdam DST fall-back (2026-10-25), month boundary (Oct -> Nov), and midnight.
+        store.recordNotchOpen(at: date(2026, 10, 24, 23, 59)) // 9th day back: outside 7 days
+        store.recordNotchOpen(at: date(2026, 10, 26, 0, 1))
+        store.recordNotchOpen(at: date(2026, 10, 31, 23, 59))
+        store.recordNotchOpen(at: date(2026, 11, 1, 0, 0, 1))
+        store.recordShelved(count: 4, at: date(2026, 10, 28, 12))
+        store.recordShelved(count: 2, at: date(2026, 11, 1, 0, 2))
+        store.recordListening(title: "Track", artist: "Artist", album: "Album", bundleID: nil, kind: .listen, started: date(2026, 10, 27, 10), seconds: 125)
+        store.recordListening(title: "Video", artist: "Channel", album: "", bundleID: nil, kind: .watch, started: date(2026, 10, 27, 11), seconds: 900)
+        store.recordModuleShown("shelf", at: date(2026, 10, 29, 12))
+
+        let now = date(2026, 11, 1, 0, 5)
+        let full = await store.summary(days: 7, now: now)
+        let widget = await store.widgetSummary(days: 7, now: now)
+        #expect(widget.days == full.days)
+        #expect(widget.opensPerDay == full.opensPerDay)
+        #expect(widget.totalOpens == full.totalOpens)
+        #expect(widget.shelved == full.shelved)
+        #expect(widget.listening.totalSeconds == full.listening.totalSeconds)
+        // Widget query skips unrelated sections.
+        #expect(widget.watching.totalSeconds == 0)
+        #expect(widget.moduleUses.isEmpty)
+    }
+
     @Test func listeningIsRankedBySecondsAndCountedPerDay() async {
         let store = makeStore()
         let now = date(2026, 10, 11, 20)
