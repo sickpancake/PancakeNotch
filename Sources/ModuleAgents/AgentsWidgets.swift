@@ -51,22 +51,23 @@ struct AgentsWidget: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         case .large:
+            let ranked = threads
             VStack(alignment: .leading, spacing: 4) {
                 header
-                if threads.isEmpty {
+                if ranked.isEmpty {
                     empty
                 } else {
-                    ForEach(threads.prefix(threads.first?.status.needsYou == true ? 2 : 3)) { thread in
+                    ForEach(ranked.prefix(ranked.first?.status.needsYou == true ? 2 : 3)) { thread in
                         AgentWidgetRow(thread: thread)
                             .transition(.opacity)
                     }
                     Spacer(minLength: 0)
-                    if let asking = threads.first, asking.status.needsYou {
+                    if let asking = ranked.first, asking.status.needsYou {
                         answer(asking)
                     }
                 }
             }
-            .animation(.easeInOut(duration: 0.2), value: threads.map(\.id))
+            .animation(.easeInOut(duration: 0.2), value: ranked.map(\.id))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
     }
