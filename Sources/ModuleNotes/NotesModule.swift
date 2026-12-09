@@ -351,6 +351,7 @@ public final class NotesModule: NotchModule {
     }
 
     public func newNote() {
+        guard !store.isFull else { return }
         notch?.userInteracted()
         store.removeEmpty()
         guard let note = store.add() else { return }

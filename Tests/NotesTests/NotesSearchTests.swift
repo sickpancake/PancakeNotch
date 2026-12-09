@@ -309,6 +309,16 @@ struct NotesSearchTests {
         #expect(module.isEditing)
     }
 
+    @Test func commandNInAFullStoreDoesNotReplaceAnEmptyNote() {
+        let empty = note("")
+        let module = makeModule((0..<NotesStore.capacity - 1).map { note("Note \($0)") } + [empty])
+        module.select(empty.id)
+        module.startEditing()
+        #expect(module.handleKey(key(45, "n", command: true)))
+        #expect(module.notes.count == NotesStore.capacity)
+        #expect(module.selectedNote?.id == empty.id)
+    }
+
     @Test func undoBringsBackANoteEvenIfItDoesNotMatch() {
         let keep = note("Groceries", minutesAgo: 1)
         let gone = note("Taxes", minutesAgo: 2)

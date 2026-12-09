@@ -106,11 +106,11 @@ struct NotesView: View {
                     .transition(.opacity)
                 }
                 NotchRoundButton(symbol: "square.and.pencil", label: String(localized: "New Note", comment: "Notes"), size: 24) {
-                    module.newNote()
+                    if !module.store.isFull { module.newNote() }
                 }
-                .disabled(module.store.isFull)
                 .opacity(module.store.isFull ? 0.4 : 1)
                 .help(module.store.isFull ? Text("Notes is full. Delete a note to add one.") : Text("New Note (⌘N)"))
+                .accessibilityHint(module.store.isFull ? Text("Notes is full. Delete a note to add one.") : Text("New Note (⌘N)"))
             }
             .notchBandRightSide(width: layout.bandSideWidth)
             .animation(.easeInOut(duration: 0.2), value: module.showsSearchField)
