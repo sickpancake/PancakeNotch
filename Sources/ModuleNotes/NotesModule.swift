@@ -166,6 +166,10 @@ public final class NotesModule: NotchModule {
             findPressed()
             return true
         }
+        if modifiers == .command, event.keyCode == 45 { // ⌘N, from the list, the search or inside a note
+            newNote()
+            return true
+        }
         if isSearching { return handleSearchKey(event) }
         if isEditing {
             if event.keyCode == 53 { // Esc leaves the editor
@@ -178,9 +182,6 @@ public final class NotesModule: NotchModule {
         }
         let command = event.modifierFlags.contains(.command)
         switch event.keyCode {
-        case 45 where command: // ⌘N
-            newNote()
-            return true
         case 36, 76: // Return: write in the shown note
             guard selectedNote != nil else { return false }
             startEditing()
@@ -210,9 +211,6 @@ public final class NotesModule: NotchModule {
             return true
         case 36, 76: // Return: write in the shown match
             if let id = selectedNote?.id { openFromSearch(id) }
-            return true
-        case 45 where command: // ⌘N
-            newNote()
             return true
         default:
             // The app usually isn't active, so the Edit menu may not see ⌘C/⌘V/…: pass them to the field.
