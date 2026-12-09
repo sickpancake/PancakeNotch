@@ -1,7 +1,7 @@
 import Foundation
 
 /// The practice notch's pretend threads (Modules page, the Agents lesson): one working, one asking to
-/// run a command, one finished, and cloud agents (Devin and Codex cloud working, finished Devin and GitHub
+/// run a command, one finished, and cloud agents (Devin working, finished Devin and GitHub
 /// coding agent pull requests). Allow and Deny play out like the real thing, then the pretend threads
 /// come back so the practice can be tried again.
 @MainActor
@@ -19,7 +19,6 @@ final class PracticeAgents {
     static let editingID = "claude:practice-button"
     static let cloudID = "devin-cloud:practice-dates"
     static let cloudWorkingID = "devin-cloud:practice-api"
-    static let codexCloudID = "codex-cloud:practice-csv"
     static let copilotID = "github-cloud:practice-flaky"
 
     /// A thread asking to change a file, for the off-screen snapshot's review screen.
@@ -68,20 +67,19 @@ final class PracticeAgents {
                         doneSummary: DoneSummary(branch: "readme-refresh", filesChanged: 3, insertions: 48, deletions: 12,
                                                  lastCommit: String(localized: "Rewrite the install steps", comment: "Practice agent commit"))),
             cloudWorkingThread(now: now),
-            codexCloudThread(now: now),
             cloudThread(now: now),
             copilotThread(now: now),
         ]
     }
 
-    /// Devin cloud sessions working, stopped and finished, plus Codex cloud and GitHub's coding agent
+    /// Devin cloud sessions working, stopped and finished, plus GitHub's coding agent
     /// (the off-screen snapshot).
     static func cloudThreads(now: Date) -> [AgentThread] {
         var failed = AgentThread(id: "devin-cloud:practice-fail", tool: .devin, title: "Speed up the test suite",
                                  project: "Devin cloud · Out of usage", status: .stopped, statusSince: now.addingTimeInterval(-20 * 60),
                                  canOpen: true, hostName: cloud, isSeen: true)
         failed.isCloud = true
-        return [cloudWorkingThread(now: now), codexCloudThread(now: now), cloudThread(now: now),
+        return [cloudWorkingThread(now: now), cloudThread(now: now),
                 copilotThread(now: now), failed]
     }
 
@@ -95,16 +93,6 @@ final class PracticeAgents {
                                  canOpen: true, hostName: cloud)
         thread.isCloud = true
         thread.quickReplies = [.stop]
-        return thread
-    }
-
-    /// A Codex cloud task at work.
-    private static func codexCloudThread(now: Date) -> AgentThread {
-        var thread = AgentThread(id: codexCloudID, tool: .codex,
-                                 title: String(localized: "Add CSV export", comment: "Practice agent thread"),
-                                 project: "Codex cloud · pancakenotch-web", status: .working,
-                                 statusSince: now.addingTimeInterval(-4 * 60), canOpen: true, hostName: cloud)
-        thread.isCloud = true
         return thread
     }
 

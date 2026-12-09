@@ -25,8 +25,6 @@ public enum CloudService: String, CaseIterable, Sendable {
     /// Grok Build's cloud agents (Cursor's, before the rename), through the Cloud Agents API, still on
     /// `api.cursor.com`, and the user's API key.
     case cursor
-    /// Codex cloud tasks, through `codex cloud list` and Codex's own ChatGPT sign-in.
-    case codex
     /// GitHub's Copilot coding agent, through `gh agent-task list` and the GitHub CLI's sign-in, or
     /// through GitHub's API with a fine-grained token.
     case github
@@ -34,7 +32,6 @@ public enum CloudService: String, CaseIterable, Sendable {
     public var name: String {
         switch self {
         case .cursor: String(localized: "Grok Build cloud agents", comment: "Grok Build's cloud coding agents, formerly Cursor's")
-        case .codex: String(localized: "Codex cloud", comment: "OpenAI's cloud coding agent")
         case .github: String(localized: "GitHub Copilot", comment: "GitHub Copilot's cloud coding agent")
         }
     }
@@ -42,7 +39,6 @@ public enum CloudService: String, CaseIterable, Sendable {
     var tool: AgentTool {
         switch self {
         case .cursor: .cursor
-        case .codex: .codex
         case .github: .github
         }
     }
@@ -51,7 +47,6 @@ public enum CloudService: String, CaseIterable, Sendable {
     var program: CloudCommand.Program? {
         switch self {
         case .cursor: nil
-        case .codex: .codex
         case .github: .gh
         }
     }
@@ -62,7 +57,6 @@ public enum CloudService: String, CaseIterable, Sendable {
     var keyPrefix: String? {
         switch self {
         case .cursor: "crsr_"
-        case .codex: nil
         case .github: "github_pat_"
         }
     }
@@ -83,7 +77,6 @@ public enum CloudService: String, CaseIterable, Sendable {
     public var keyPage: URL? {
         switch self {
         case .cursor: URL(string: "https://grok.com/dashboard/api-keys")
-        case .codex: nil
         // Fine-grained tokens, with the form's name filled in.
         case .github: URL(string: "https://github.com/settings/personal-access-tokens/new?name=PancakeNotch")
         }
@@ -97,7 +90,6 @@ public enum CloudService: String, CaseIterable, Sendable {
     var keyMaker: CloudKeyMaker? {
         switch self {
         case .cursor: .cursor
-        case .codex: nil
         case .github: .github
         }
     }
@@ -105,7 +97,6 @@ public enum CloudService: String, CaseIterable, Sendable {
     var listArguments: [String] {
         switch self {
         case .cursor: []
-        case .codex: ["cloud", "list", "--json", "--limit", "20"]
         case .github:
             ["agent-task", "list", "--limit", "30", "--json",
              "id,name,state,repository,createdAt,updatedAt,completedAt,pullRequestNumber,pullRequestUrl,pullRequestState"]
@@ -116,56 +107,11 @@ public enum CloudService: String, CaseIterable, Sendable {
     func tasks(from data: Data) -> [CloudTask]? {
         switch self {
         case .cursor: nil
-        case .codex: CodexCloudTask.tasks(from: data)
         case .github: GitHubAgentTask.tasks(from: data)
         }
     }
 }
 
-// MARK: Codex cloud
-
-/// One task in `codex cloud list --json`: `{"tasks": [{"id", "url", "title", "status", "updated_at", ...}]}`.
-struct CodexCloudTask: Decodable, Sendable {
-    var id: String
-    var url: String?
-    var title: String?
-    var status: String?
-    var updatedAt: Date?
-    var environmentLabel: String?
-    var summary: Summary?
-
-    struct Summary: Decodable, Sendable { var filesChanged: Int? }
-
-    private struct Page: Decodable { var tasks: [Lossy<CodexCloudTask>] }
-
-    static func tasks(from data: Data) -> [CloudTask]? {
-        let decoder = JSONDecoder()
-        decoder.keyDecodingStrategy = .convertFromSnakeCase
-        decoder.dateDecodingStrategy = .custom(CloudDates.decode)
-        guard let page = try? decoder.decode(Page.self, from: data) else { return nil }
-        return page.tasks.compactMap(\.value).compactMap(\.cloudTask)
-    }
-
-    var cloudTask: CloudTask? {
-        let status: AgentStatus, reason: String?
-        switch self.status?.lowercased() {
-        case "pending": (status, reason) = (.working, nil)
-        case "ready": (status, reason) = (.done, nil)
-        case "applied": (status, reason) = (.done, String(localized: "Applied", comment: "Codex cloud task: its change was applied on this Mac"))
-        case "error": (status, reason) = (.failed, String(localized: "Stopped with an error", comment: "A cloud agent's task"))
-        default: return nil
-        }
-        var byline = environmentLabel?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty
-        if status == .done, let files = summary?.filesChanged, files > 0 {
-            byline = [byline, String(localized: "\(files) files changed", comment: "Codex cloud task: the size of its change")]
-                .compactMap { $0 }.joined(separator: " · ")
-        }
-        if let reason { byline = [byline, reason].compactMap { $0 }.joined(separator: " · ") }
-        return CloudTask(id: id, title: title?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty ?? CloudService.codex.name,
-                         status: status, reason: reason, started: nil, changed: updatedAt, byline: byline,
-                         page: url.flatMap { CloudLinks.web($0, on: CloudLinks.codex) })
-    }
-}
 
 // MARK: GitHub coding agent
 
@@ -299,7 +245,6 @@ enum CloudKeyMaker: CaseIterable, Sendable {
 enum CloudLinks {
     /// Grok Build's dashboard is on grok.com; agents' own pages are still on cursor.com.
     static let cursor = ["cursor.com", "grok.com"]
-    static let codex = ["chatgpt.com", "openai.com"]
     static let github = ["github.com"]
     static let devin = ["devin.ai"]
     /// shortcut: a self-hosted Git server's pull request doesn't open (the row opens the agent's own

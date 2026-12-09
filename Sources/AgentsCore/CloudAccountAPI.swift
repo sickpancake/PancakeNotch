@@ -47,7 +47,6 @@ struct CloudAccountAPI: Sendable {
         return switch service {
         case .cursor: try await cursorAgents(known: runs, open: open, turn: turn, now: now)
         case .github: try await gitHubTasks()
-        case .codex: throw .unavailable
         }
     }
 

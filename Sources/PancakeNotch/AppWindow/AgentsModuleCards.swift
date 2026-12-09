@@ -182,7 +182,7 @@ struct AgentsSettingsRows: View {
                 DevinCloudRow(cloud: cloud)
             }
             if let cloud = connector.cloudAgents {
-                ForEach([CloudService.cursor, .github, .codex], id: \.self) { service in
+                ForEach([CloudService.cursor, .github], id: \.self) { service in
                     CloudServiceRow(service: service, cloud: cloud) { reveal?(ModulesView.cloudKeyAnchor(service)) }
                 }
             }
@@ -713,8 +713,8 @@ private struct AccountRow: View {
     }
 }
 
-/// Codex cloud or GitHub's coding agent: followed through the service's own command-line tool and its
-/// sign-in, so there's nothing to paste. Turn On tries the tool once (issue #55).
+/// Grok Build's cloud agents (with a key) or GitHub's coding agent (with a token, or through the GitHub
+/// CLI and its sign-in, which Use gh tries once) (issue #55).
 private struct CloudServiceRow: View {
     let service: CloudService
     let cloud: CloudAgents
@@ -749,7 +749,7 @@ private struct CloudServiceRow: View {
                     .onAppear(perform: revealKey)
                 }
                 let link = link(state, usesKey: usesKey)
-                CloudRowLinks(title: link.title, page: link.page, hint: link.hint, topic: service == .codex || (service == .github && state != .off && !usesKey) ? .agentsCloud : .agentsCloudKeys)
+                CloudRowLinks(title: link.title, page: link.page, hint: link.hint, topic: (service == .github && state != .off && !usesKey) ? .agentsCloud : .agentsCloudKeys)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 8) {
@@ -848,10 +848,6 @@ private struct CloudServiceRow: View {
             return String(localized: "Your Grok Build cloud agents show up in Agents. PancakeNotch asks Grok Build while one runs, and when you're back at your Mac.")
         case (.github, false) where usesKey:
             return String(localized: "Copilot's tasks show up in Agents. PancakeNotch asks GitHub while one runs, and when you're back at your Mac.")
-        case (.codex, true):
-            return String(localized: "Tasks you start in Codex on the web, in the Codex app or with codex cloud. Uses the Codex CLI on this Mac and its ChatGPT sign-in.")
-        case (.codex, false):
-            return String(localized: "Your Codex cloud tasks show up in Agents. PancakeNotch asks Codex while one runs, and when you're back at your Mac.")
         case (.github, true):
             return String(localized: "Tasks you give Copilot on GitHub. Connect with a fine-grained token, or use the GitHub CLI (gh) and its sign-in, which also shows CI checks on finished pull requests.")
         case (.github, false):
@@ -865,9 +861,6 @@ private struct CloudServiceRow: View {
         case .cursor:
             (draft != nil ? String(localized: "Make a key in Grok Build") : String(localized: "API keys in Grok Build"), service.keyPage!,
              String(localized: "Opens the API Keys page of Grok's dashboard in your browser."))
-        case .codex:
-            (String(localized: "Codex on the web"), URL(string: "https://chatgpt.com/codex")!,
-             String(localized: "Opens Codex in your browser, where its cloud tasks are listed."))
         case .github where usesKey:
             (String(localized: "Token permissions on GitHub"), URL(string: "https://github.com/settings/personal-access-tokens")!,
              String(localized: "Opens your fine-grained tokens on GitHub. Open the token, include the repositories Copilot works in, then under Repository permissions (not Account) add \"Agent tasks\", Read-only."))
@@ -906,16 +899,14 @@ private extension CloudService {
     var symbol: String {
         switch self {
         case .cursor: AgentTool.cursor.symbol
-        case .codex: AgentTool.codex.symbol
         case .github: AgentTool.github.symbol
         }
     }
 
-    /// Who is asked: "Grok Build", "Codex", "GitHub".
+    /// Who is asked: "Grok Build", "GitHub".
     var toolName: String {
         switch self {
         case .cursor: "Grok Build"
-        case .codex: "Codex"
         case .github: "GitHub"
         }
     }

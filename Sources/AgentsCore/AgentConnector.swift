@@ -22,7 +22,7 @@ public final class AgentConnector {
     public private(set) var problem: String?
     /// Devin's cloud sessions, connected with a token rather than hooks (issue #55). Nil in previews.
     public var devinCloud: DevinCloud?
-    /// Codex cloud and GitHub's coding agent, turned on in Settings.
+    /// Grok Build's cloud agents and GitHub's coding agent, turned on in Settings.
     public var cloudAgents: CloudAgents?
 
     private let home: URL

@@ -42,7 +42,7 @@
 | --- | --- |
 | **Now Playing** | Shows album art and sound bars (with optional audio-reactive bars) beside the notch. Expand to play/pause, skip, scrub, shuffle, and repeat for any media app. |
 | **Shelf & Convert** | Drag files, images, links, or text onto the notch to stage, pin, share, or AirDrop later. Supports `⌘V` paste, optional clipboard history (skipping passwords and copied API keys), automatic screenshot capture, and local file conversion (images, PDFs, audio, video, GIFs, and text) in an isolated helper process. |
-| **Agents** | Monitors local AI coding agents (Claude Code, Codex, Cursor, Devin CLI/app) and cloud agents (Devin cloud, Grok Build cloud agents, Codex cloud, GitHub Copilot). Shows live status, git diff summaries on completion, PR check states, inline Allow/Deny permission prompts, and Stop/Archive controls for Devin cloud sessions. |
+| **Agents** | Monitors local AI coding agents (Claude Code, Codex, Cursor, Devin CLI/app) and cloud agents (Devin cloud, Grok Build cloud agents, GitHub Copilot). Shows live status, git diff summaries on completion, PR check states, inline Allow/Deny permission prompts, and Stop/Archive controls for Devin cloud sessions. |
 | **AI Usage** | Tracks plan limits, token counts, estimated API value, and Devin ACUs over today, 7-day, and 30-day windows, with an optional compact gauge beside the notch and support for connecting an AI Usage hub. |
 | **Timer & Stopwatch** | Runs multiple named countdown timers with color-shifting progress rings beside the notch, plus a stopwatch with laps. Keeps accurate time across sleep and restarts. |
 | **Keep Awake** | Keeps your Mac awake manually or automatically while AI agents work or files convert, with low-battery auto-stop and plug-in reminders. |
@@ -119,7 +119,7 @@ PancakeNotch is structured as a modular Swift Package (`Package.swift`):
 - **Update checks:** PancakeNotch checks its signed Sparkle feed once a day (can be disabled in **General**).
 - **Local AI tools:** Claude limits are read from local files. When you open **AI Usage**, PancakeNotch asks your installed Codex CLI for current plan limits (Codex contacts OpenAI using its own sign-in) and reads Codex's sign-in metadata (email, plan, sign-in type). PancakeNotch never stores or transmits third-party tokens.
 - **Optional cloud accounts:** PancakeNotch has no server of its own. If you connect **Devin cloud**, **Grok Build cloud agents** (formerly Cursor's), or **GitHub Copilot** with a key, that key is stored only in your Mac's Keychain and sent directly to that provider. Requests are read-only, except stopping (sleeping) or archiving a Devin cloud session when you click **Stop** or **Archive**.
-- **CLI-backed cloud agents:** If you enable **Codex cloud** or **GitHub Copilot** without a key, PancakeNotch invokes your installed `codex cloud list`, `gh agent-task list`, and `gh pr checks`; those CLIs use their own sign-ins and PancakeNotch never sees their tokens.
+- **CLI-backed cloud agents:** If you enable **GitHub Copilot** without a key, PancakeNotch invokes your installed `gh agent-task list` and `gh pr checks`; the GitHub CLI uses its own sign-in and PancakeNotch never sees its token.
 - **AI Usage hubs:** If you connect a usage hub, PancakeNotch queries only that configured endpoint for linked accounts and quotas; any hub key is stored in Keychain and sent only to that endpoint.
 
 ## Contributing
