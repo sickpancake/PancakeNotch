@@ -23,6 +23,8 @@ so write them for people using the app: short, plain, no code talk.
 - **Install from the ZIP.** Unzip PancakeNotch.zip and move PancakeNotch to Applications.
 - **Long notes feel faster.** Notes with lots of text now show titles and title-only search results without reading the whole note first, and unchanged search highlights aren't found again.
 - **Searching long notes is quicker.** Notes with lots of text now answer each keystroke faster.
+- **⌘N makes a new note while you write.** Press ⌘N inside a note to start the next one; the note you were writing keeps its text.
+- **The keyboard goes back after the notch.** Closing the notch after typing in it returns typing to the app you were using.
 
 ## 0.6.0
 

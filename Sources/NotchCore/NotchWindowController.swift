@@ -265,7 +265,10 @@ public final class NotchWindowController {
         model.releaseKeyFocus = { [weak self] in self?.releaseKeyFocus() }
         model.hasKeyFocus = { [weak self] in self?.panel?.isKeyWindow == true }
         let panel = NotchPanel(contentRect: NotchPanel.frame(for: model.layout, state: model.state))
-        panel.onResignKey = { [weak model] in model?.keyFocusLost() }
+        panel.onResignKey = { [weak self, weak model] in
+            self?.appToRestore = nil
+            model?.keyFocusLost()
+        }
         let hostingView = NSHostingView(rootView: NotchView(model: model).followsMotionSettings(model.motion))
         hostingView.sizingOptions = []
         let container = NotchContainerView(content: hostingView, contentSize: layout.largestWindowSize)
@@ -309,10 +312,12 @@ public final class NotchWindowController {
     }
 
     private func takeKeyFocus() {
-        guard let panel, !panel.isKeyWindow else { return }
+        guard let panel else { return }
+        // A non-activating panel still takes the old app's key window.
+        if appToRestore == nil { appToRestore = NSWorkspace.shared.frontmostApplication }
         panel.allowsKey = true
+        guard !panel.isKeyWindow else { return }
         if activatesForKeyFocus {
-            appToRestore = NSWorkspace.shared.frontmostApplication
             NSApp.activate()
         }
         panel.makeKey()
@@ -320,14 +325,13 @@ public final class NotchWindowController {
     }
 
     private func releaseKeyFocus() {
-        guard let panel, panel.allowsKey else { return }
+        guard let panel, panel.allowsKey || panel.isKeyWindow else { return }
         let wasKey = panel.isKeyWindow
+        let app = wasKey ? appToRestore : nil
+        appToRestore = nil
         panel.allowsKey = false
         if wasKey { panel.resignKey() }
-        if let app = appToRestore {
-            appToRestore = nil
-            app.activate(options: [])
-        }
+        app?.activate(options: [])
         logger.info("Notch released key focus (wasKey=\(wasKey))")
     }
 }

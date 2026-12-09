@@ -287,6 +287,38 @@ struct NotesSearchTests {
         #expect(module.selectedNote?.isEmpty == true)
     }
 
+    @Test func commandNFromInsideANoteStartsANewOneAndKeepsTheOld() {
+        let groceries = note("Groceries")
+        let module = makeModule([groceries])
+        module.startEditing()
+        module.edit(groceries.id, text: "Groceries: milk")
+        #expect(module.handleKey(key(45, "n", command: true)))
+        #expect(module.isEditing)
+        #expect(module.selectedNote?.isEmpty == true)
+        #expect(module.selectedNote?.id != groceries.id)
+        #expect(module.notes.first { $0.id == groceries.id }?.text == "Groceries: milk")
+    }
+
+    @Test func commandNInAFullStoreKeepsYouInYourNote() {
+        let module = makeModule((0..<NotesStore.capacity).map { note("Note \($0)") })
+        let current = module.selectedNote?.id
+        module.startEditing()
+        #expect(module.handleKey(key(45, "n", command: true)))
+        #expect(module.notes.count == NotesStore.capacity)
+        #expect(module.selectedNote?.id == current)
+        #expect(module.isEditing)
+    }
+
+    @Test func commandNInAFullStoreDoesNotReplaceAnEmptyNote() {
+        let empty = note("")
+        let module = makeModule((0..<NotesStore.capacity - 1).map { note("Note \($0)") } + [empty])
+        module.select(empty.id)
+        module.startEditing()
+        #expect(module.handleKey(key(45, "n", command: true)))
+        #expect(module.notes.count == NotesStore.capacity)
+        #expect(module.selectedNote?.id == empty.id)
+    }
+
     @Test func undoBringsBackANoteEvenIfItDoesNotMatch() {
         let keep = note("Groceries", minutesAgo: 1)
         let gone = note("Taxes", minutesAgo: 2)
