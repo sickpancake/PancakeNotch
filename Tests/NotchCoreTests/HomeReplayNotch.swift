@@ -92,7 +92,7 @@ extension HomeReplayNotch {
         m.modules = [b]; #expect(a.opens == a.closes); #expect(b.opens - b.closes == 1)
         m.close(); #expect(b.opens == b.closes)
     }
-    /// Home comes back on the page it was left on; if that page is gone, on the last one.
+    /// Home comes back on the page it was left on; if that page is gone, on the nearest one.
     @Test func reopenAndToggleKeepThePage() {
         let m = model()
         m.home.layout = HomeLayout(placements: [
