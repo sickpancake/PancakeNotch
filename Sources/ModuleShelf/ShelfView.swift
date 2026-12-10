@@ -330,6 +330,7 @@ private struct ShelfDragAllHandle: View {
             .frame(width: 28, height: 22)
             .background(.white.opacity(0.12), in: Capsule())
             .overlay { if !module.isSnapshot { ShelfTileInteraction(module: module, itemID: nil) } }
+            .onTapGesture {}
             .help(String(localized: "Drag all items"))
             .accessibilityElement()
             .accessibilityLabel(Text("Drag all items"))
@@ -506,6 +507,8 @@ struct ShelfTile: View {
                 ShelfTileInteraction(module: module, itemID: item.id).accessibilityHidden(true)
             }
         }
+        // Keep ⌘/⇧-clicks on tiles from bubbling to NotchView's tap-to-close gesture.
+        .onTapGesture {}
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(accessibilityLabel))
         .accessibilityAddTraits(isSelected ? .isSelected : [])

@@ -67,7 +67,9 @@ final class ShelfTileNSView: NSView, NSDraggingSource {
         if narrowSelectionOnMouseUp, let itemID { module.click(itemID, modifiers: []) }
         if expandOnMouseUp, let itemID {
             module.openDetail(itemID)
-            Self.watchSecondClick(on: itemID, module: module)
+            if module.detailItem?.isFile == true {
+                Self.watchSecondClick(on: itemID, module: module)
+            }
         }
         narrowSelectionOnMouseUp = false
         expandOnMouseUp = false
@@ -92,8 +94,8 @@ final class ShelfTileNSView: NSView, NSDraggingSource {
                 secondClickMonitor = nil
                 guard isDoubleClick, let module, module.detailID == itemID,
                       let item = module.detailItem, item.isFile else { return false }
-                module.open([item])
                 module.closeDetail()
+                module.open([item])
                 return true
             }
             return opened ? nil : event
