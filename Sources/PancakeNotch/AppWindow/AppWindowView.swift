@@ -207,7 +207,7 @@ private struct AppSidebar: View {
     }
 }
 
-private struct SidebarRow: View {
+struct SidebarRow: View {
     let title: String
     let symbol: String
     var isSelected = false
