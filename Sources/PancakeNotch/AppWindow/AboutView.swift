@@ -5,6 +5,8 @@ import SwiftUI
 struct AboutView: View {
     let progress: LearnProgress
     @Environment(\.openURL) private var openURL
+    @State private var copied = false
+    @State private var copyCount = 0
 
     var body: some View {
         PageScroll {
@@ -21,10 +23,32 @@ struct AboutView: View {
                     .kerning(-0.4)
                     .padding(.top, 18)
                     .accessibilityAddTraits(.isHeader)
-                Text(AppInfo.version)
-                    .font(.app(size: 13, weight: .medium))
-                    .foregroundStyle(AppPalette.secondaryText)
-                    .padding(.top, 4)
+                HStack(spacing: 6) {
+                    Text(AppInfo.version)
+                    Button {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(AppInfo.version, forType: .string)
+                        copied = true
+                        copyCount += 1
+                    } label: {
+                        Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                            .contentTransition(.symbolEffect(.replace))
+                            .frame(width: 16, height: 16)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(String(localized: "Copy Version"))
+                    .help(String(localized: "Copy Version"))
+                }
+                .font(.app(size: 13, weight: .medium))
+                .foregroundStyle(AppPalette.secondaryText)
+                .padding(.top, 4)
+                .task(id: copyCount) {
+                    guard copyCount > 0 else { return }
+                    try? await Task.sleep(for: .seconds(1.5))
+                    guard !Task.isCancelled else { return }
+                    copied = false
+                }
                 Text(String(localized: "A free, open-source app that puts your MacBook's notch to work."))
                     .font(.app(size: 14))
                     .foregroundStyle(AppPalette.secondaryText)
