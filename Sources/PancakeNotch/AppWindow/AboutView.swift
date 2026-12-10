@@ -6,6 +6,7 @@ struct AboutView: View {
     let progress: LearnProgress
     @Environment(\.openURL) private var openURL
     @State private var copied = false
+    @State private var copyCount = 0
 
     var body: some View {
         PageScroll {
@@ -28,6 +29,7 @@ struct AboutView: View {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(AppInfo.version, forType: .string)
                         copied = true
+                        copyCount += 1
                     } label: {
                         Image(systemName: copied ? "checkmark" : "doc.on.doc")
                             .contentTransition(.symbolEffect(.replace))
@@ -41,9 +43,10 @@ struct AboutView: View {
                 .font(.app(size: 13, weight: .medium))
                 .foregroundStyle(AppPalette.secondaryText)
                 .padding(.top, 4)
-                .task(id: copied) {
-                    guard copied else { return }
+                .task(id: copyCount) {
+                    guard copyCount > 0 else { return }
                     try? await Task.sleep(for: .seconds(1.5))
+                    guard !Task.isCancelled else { return }
                     copied = false
                 }
                 Text(String(localized: "A free, open-source app that puts your MacBook's notch to work."))
