@@ -91,8 +91,9 @@ public final class NotchViewModel {
     /// Home's layout, the "When the notch opens" choice and the one-time hint. Memory-only unless the
     /// app hands in the saved one.
     public var home: HomeSettings
-    /// Which of Home's non-empty pages shows (0 = the first). Home always opens on the first. Always a
-    /// real page: when the layout loses pages (a widget removed in the editor), it falls back to the last.
+    /// Which of Home's non-empty pages shows (0 = the first). Home comes back on the page it was left on
+    /// (in memory only; a new launch starts on the first). Always a real page: when the layout loses pages
+    /// (a widget removed in the editor), it falls back to the last.
     public var homePage: Int { min(chosenHomePage, max(0, homePages.count - 1)) }
     private var chosenHomePage = 0
     /// The last page change went to a later page, for the slide.
@@ -290,7 +291,6 @@ public final class NotchViewModel {
         if !homeIsAvailable { showsHome = false }
         // The last module went away while it showed: Home takes its place.
         if modules.isEmpty, state == .expanded, homeIsAvailable, !showsHome, !showsLibrary {
-            chosenHomePage = 0 // Home always comes up on its first page.
             showsHome = true
         }
         for module in added { module.attach(to: self) }
@@ -498,12 +498,11 @@ public final class NotchViewModel {
         settleHub(at: to) { self.placeHub(place) }
     }
 
-    /// Shows Home or the Library (Home from its first page).
+    /// Shows Home or the Library.
     private func placeHub(_ place: NotchPlace) {
         let toLibrary = place == .library
         showsHome = !toLibrary
         showsLibrary = toLibrary
-        if !toLibrary { chosenHomePage = 0 }
     }
 
     /// The pager's settling glide, the same as Home's pages; `change` flips the place with it. Once it has
@@ -1022,7 +1021,6 @@ public final class NotchViewModel {
         showsHome = false
         showsLibrary = false
         entrance = .slide(forward: true)
-        chosenHomePage = 0
         let ranked = rankedModules
         if let moduleID, modules.contains(where: { $0.moduleID == moduleID }) {
             selectedID = moduleID

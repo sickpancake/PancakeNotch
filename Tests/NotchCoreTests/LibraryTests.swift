@@ -243,14 +243,20 @@ struct LibraryTests {
         #expect(!other.showsLibrary)
     }
 
-    @Test func homeFromTheLibraryOpensOnItsFirstPage() {
+    @Test func homeFromTheLibraryKeepsItsPage() {
         let model = makeModel(["nowPlaying", "shelf"])
+        model.home.layout = HomeLayout(placements: [
+            .init(kind: .clock, size: .small, slot: .init(page: 0, column: 0, row: 0)),
+            .init(kind: .battery, size: .small, slot: .init(page: 1, column: 0, row: 0))
+        ])
         model.open()
+        if !model.showsHome { model.toggleHome() }
+        model.showHomePage(1)
         model.toggleLibrary()
         model.toggleHome()
         #expect(model.showsHome)
         #expect(!model.showsLibrary)
-        #expect(model.homePage == 0)
+        #expect(model.homePage == 1)
     }
 
     // MARK: Search

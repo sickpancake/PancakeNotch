@@ -51,8 +51,8 @@ import Testing
 }
 
 extension HomeReplayNotch {
-    /// FirstPage trace: open Home, second page, module, remove last module.
-    @Test func lastModuleRemovalStartsHomeOnFirstPage() {
+    /// RememberedPage trace: open Home, second page, module, remove last module.
+    @Test func lastModuleRemovalKeepsHomePage() {
         let m = model()
         m.home.layout = HomeLayout(placements: [
             HomePlacement(kind: .clock, size: .small, slot: .init(page: 0, column: 0, row: 0)),
@@ -60,7 +60,7 @@ extension HomeReplayNotch {
         ])
         m.open(); m.showHomePage(1); m.toggleHome(); m.modules = []
         #expect(m.showsHome)
-        #expect(m.homePage == 0)
+        #expect(m.homePage == 1)
     }
     @Test func waitingWinsAndWidgetOpensModule() {
         let m = model(), waiting = WaitingModule("agents")
@@ -92,14 +92,17 @@ extension HomeReplayNotch {
         m.modules = [b]; #expect(a.opens == a.closes); #expect(b.opens - b.closes == 1)
         m.close(); #expect(b.opens == b.closes)
     }
-    @Test func reopenAndToggleStartOnFirstPage() {
+    /// Home comes back on the page it was left on; if that page is gone, on the last one.
+    @Test func reopenAndToggleKeepThePage() {
         let m = model()
         m.home.layout = HomeLayout(placements: [
             HomePlacement(kind: .clock, size: .small, slot: .init(page: 0, column: 0, row: 0)),
             HomePlacement(kind: .battery, size: .small, slot: .init(page: 2, column: 0, row: 0))
         ])
-        m.open(); m.showHomePage(1); m.close(); m.open(); #expect(m.homePage == 0)
-        m.showHomePage(1); m.toggleHome(); m.toggleHome(); #expect(m.homePage == 0)
+        m.open(); m.showHomePage(1); m.close(); m.open(); #expect(m.homePage == 1)
+        m.toggleHome(); m.toggleHome(); #expect(m.homePage == 1)
+        m.close(); m.home.layout = m.home.layout.removing(.battery)
+        m.open(); #expect(m.homePage == 0)
     }
 }
 
