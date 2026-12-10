@@ -178,6 +178,59 @@ struct GIFWriterTests {
         #expect(VideoConversion.quarterTurns(CGAffineTransform(a: 0, b: -1, c: 1, d: 0, tx: 0, ty: 1920)) == 3)
     }
 
+    @Test(arguments: [1, 7, 8, 9, 13, 255, 256])
+    func simdClosestMatchesScalarIncludingTies(colours: Int) {
+        var palette = [UInt8](repeating: 0, count: 768)
+        var paletteR = [SIMD8<Int32>](repeating: .zero, count: 32)
+        var paletteG = [SIMD8<Int32>](repeating: .zero, count: 32)
+        var paletteB = [SIMD8<Int32>](repeating: .zero, count: 32)
+        var seed: UInt32 = UInt32(colours) &* 7919 &+ 17
+        for entry in 0..<colours {
+            // Repeat an earlier entry occasionally so ties occur both inside SIMD lanes and in the tail.
+            let r: UInt8, g: UInt8, b: UInt8
+            if entry > 0 && entry % 6 == 0 {
+                r = palette[0]; g = palette[1]; b = palette[2]
+            } else {
+                seed = seed &* 1_664_525 &+ 1_013_904_223; r = UInt8(seed >> 24)
+                seed = seed &* 1_664_525 &+ 1_013_904_223; g = UInt8(seed >> 24)
+                seed = seed &* 1_664_525 &+ 1_013_904_223; b = UInt8(seed >> 24)
+            }
+            palette[entry * 3] = r
+            palette[entry * 3 + 1] = g
+            palette[entry * 3 + 2] = b
+            paletteR[entry >> 3][entry & 7] = Int32(r)
+            paletteG[entry >> 3][entry & 7] = Int32(g)
+            paletteB[entry >> 3][entry & 7] = Int32(b)
+        }
+
+        func scalarClosest(to key: Int) -> Int {
+            let r = (key >> 10 & 31) << 3 | 4, g = (key >> 5 & 31) << 3 | 4, b = (key & 31) << 3 | 4
+            var best = 0, bestDistance = Int.max
+            for entry in 0..<colours {
+                let dr = r - Int(palette[entry * 3]), dg = g - Int(palette[entry * 3 + 1]), db = b - Int(palette[entry * 3 + 2])
+                let distance = 3 * dr * dr + 4 * dg * dg + 2 * db * db
+                if distance < bestDistance {
+                    best = entry
+                    bestDistance = distance
+                }
+            }
+            return best
+        }
+
+        palette.withUnsafeBufferPointer { p in
+            paletteR.withUnsafeBufferPointer { pr in
+                paletteG.withUnsafeBufferPointer { pg in
+                    paletteB.withUnsafeBufferPointer { pb in
+                        for key in stride(from: 0, to: 1 << 15, by: 29) {
+                            let simd = GIFQuantizer.closest(to: key, in: p, paletteR: pr, paletteG: pg, paletteB: pb, colours: colours)
+                            #expect(simd == scalarClosest(to: key))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     static func rgba(_ image: CGImage) -> [UInt8] {
         var pixels = [UInt8](repeating: 0, count: image.width * image.height * 4)
         pixels.withUnsafeMutableBytes { bytes in

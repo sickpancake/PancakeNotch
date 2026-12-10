@@ -297,7 +297,7 @@ struct CloudAccountsTests {
         let api = FakeAPI(), store = DevinCloudTests.MemoryStore()
         let cloud = cloud(api, store: store)
         #expect(await cloud.connect(.cursor, key: "nope") != nil)
-        #expect(await cloud.connect(.codex, key: key) != nil)
+        #expect(await cloud.connect(.github, key: "nope") != nil)
         #expect(api.requests.isEmpty)
 
         api.answer("/v1/agents", "{}", status: 401)
@@ -615,13 +615,11 @@ struct CloudAccountsTests {
         {"items": [{"id": "bc-1", "status": "IDLE", "updatedAt": "\(stamp())", "latestRunId": "run-1"}], "nextCursor": "page-2"}
         """)
         api.answer("/v1/agents/bc-1/runs/run-1", #"{"status": "FINISHED"}"#)
-        tools.answer("codex cloud list", #"{"tasks": [{"id": "t1", "title": "Add CSV export", "status": "pending"}]}"#)
         tools.answer("gh agent-task list", #"[{"id": "s1", "name": "Fix it", "state": "in_progress"}]"#)
         let agents = AgentsCenter(settings: AgentsSettings(defaults: defaults()))
         let cloud = cloud(api, tools: tools)
         cloud.follow(agents: agents)
         #expect(await cloud.connect(.cursor, key: key) == nil)
-        #expect(await cloud.turnOn(.codex) == nil)
         #expect(await cloud.turnOn(.github) == nil)
         await cloud.settle()
 
@@ -629,19 +627,17 @@ struct CloudAccountsTests {
         api.hold("/v1/agents")
         cloud.check()
         await api.arrived()
-        let asked = api.paths.count, ran = tools.runs.filter { $0.first == "gh" }.count, codex = tools.runs.filter { $0.first == "codex" }.count
+        let asked = api.paths.count, ran = tools.runs.filter { $0.first == "gh" }.count
         cloud.turnOff(.cursor)
         cloud.turnOff(.github)
         api.release()
         await cloud.settle()
 
-        // No second page and no run with the old key, and the GitHub CLI isn't started; Codex carries on.
+        // No second page and no run with the old key, and the GitHub CLI isn't started.
         #expect(api.paths.count == asked)
         #expect(tools.runs.filter { $0.first == "gh" }.count == ran)
-        #expect(tools.runs.filter { $0.first == "codex" }.count == codex + 1)
         #expect(agents.thread("github-cloud:s1") == nil)
-        #expect(agents.thread("codex-cloud:t1") != nil)
-        #expect(cloud.hasScheduledCheck)
+        #expect(!cloud.hasScheduledCheck)
     }
 
     // MARK: A key pasted into the wrong account

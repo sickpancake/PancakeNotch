@@ -6,7 +6,7 @@ import Observation
 @MainActor
 @Observable
 final class Preferences {
-    private let defaults: UserDefaults
+    let defaults: UserDefaults
 
     /// The notch's on/off switch. Off hides the notch; the app keeps running.
     var notchEnabled: Bool {

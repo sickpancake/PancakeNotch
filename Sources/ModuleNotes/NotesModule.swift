@@ -166,6 +166,10 @@ public final class NotesModule: NotchModule {
             findPressed()
             return true
         }
+        if modifiers == .command, event.keyCode == 45 { // ⌘N, from the list, the search or inside a note
+            newNote()
+            return true
+        }
         if isSearching { return handleSearchKey(event) }
         if isEditing {
             if event.keyCode == 53 { // Esc leaves the editor
@@ -178,9 +182,6 @@ public final class NotesModule: NotchModule {
         }
         let command = event.modifierFlags.contains(.command)
         switch event.keyCode {
-        case 45 where command: // ⌘N
-            newNote()
-            return true
         case 36, 76: // Return: write in the shown note
             guard selectedNote != nil else { return false }
             startEditing()
@@ -210,9 +211,6 @@ public final class NotesModule: NotchModule {
             return true
         case 36, 76: // Return: write in the shown match
             if let id = selectedNote?.id { openFromSearch(id) }
-            return true
-        case 45 where command: // ⌘N
-            newNote()
             return true
         default:
             // The app usually isn't active, so the Edit menu may not see ⌘C/⌘V/…: pass them to the field.
@@ -353,6 +351,7 @@ public final class NotesModule: NotchModule {
     }
 
     public func newNote() {
+        guard !store.isFull else { return }
         notch?.userInteracted()
         store.removeEmpty()
         guard let note = store.add() else { return }
@@ -429,7 +428,7 @@ public final class NotesModule: NotchModule {
     private func moveSelection(by step: Int) {
         let list = shownNotes
         guard !list.isEmpty else { return }
-        let current = list.firstIndex { $0.id == selectedNote?.id } ?? 0
+        let current = selectedID.flatMap { id in list.firstIndex { $0.id == id } } ?? 0
         let next = min(max(current + step, 0), list.count - 1)
         select(list[next].id)
     }

@@ -3,10 +3,11 @@
     {
       "slug": "getting-started",
       "title": "Getting started",
-      "blurb": "Install PancakeNotch, open it the first time, keep it up to date or remove it.",
+      "blurb": "Install PancakeNotch, open it the first time, find a setting, keep it up to date or remove it.",
       "pages": [
         { "slug": "install", "id": "first-launch", "title": "Install and open it the first time", "description": "What to do when macOS says it can't verify the developer." },
         { "slug": "launch-at-login", "id": "launch-at-login", "title": "Launch at login", "description": "Have the notch ready whenever you log in." },
+        { "slug": "find-a-setting", "id": "find-a-setting", "title": "Find a setting", "description": "Search the PancakeNotch window with ⌘K and go straight to any setting." },
         { "slug": "updates", "id": "updates", "title": "Updates", "description": "How PancakeNotch checks for new versions, and how to check now." },
         { "slug": "uninstall", "id": "uninstall", "title": "Uninstalling", "description": "Remove PancakeNotch, and its data if you like." }
       ]
@@ -53,7 +54,7 @@
       "pages": [
         { "slug": "overview", "id": "agents", "title": "Agents: see your AI agents", "description": "Turn it on, read a row, and what the statuses mean." },
         { "slug": "connect", "id": "agents-connect", "title": "Connect: instant alerts and Allow/Deny", "description": "Connect Claude Code, Codex, Cursor or Devin." },
-        { "slug": "cloud", "id": "agents-cloud-agents", "title": "Cloud agents", "description": "Devin cloud, Grok Build cloud agents, Codex cloud and GitHub Copilot." },
+        { "slug": "cloud", "id": "agents-cloud-agents", "title": "Cloud agents", "description": "Devin cloud, Grok Build cloud agents and GitHub Copilot." },
         { "slug": "ai-usage", "id": "ai-usage", "title": "AI Usage: limits, tokens and accounts", "description": "How much of your Claude and Codex limits is left." },
         { "slug": "troubleshooting", "id": "agents-missing", "title": "An agent is missing", "description": "Checks for empty lists, missing tools and missing buttons." }
       ]

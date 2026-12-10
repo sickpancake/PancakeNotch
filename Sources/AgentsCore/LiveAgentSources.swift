@@ -62,8 +62,9 @@ final class LiveAgentSources {
     /// The folders of the conversations' files, watched while a thread waits for its task.
     private var delegationWatch: (folders: Set<String>, watcher: FolderWatcher)?
     private var resolvingDelegations = false
-    /// Asked again while a look-up ran: look again when it ends, so no new thread is missed.
-    private var resolvesAgain = false
+    /// Asked again while a look-up ran: look again when it ends, so no new thread or file change is missed.
+    private var pendingDelegationFullScan = false
+    private var pendingDelegationPaths: Set<String> = []
     /// First prompts (from the hooks, or read from the transcripts), for threads not matched yet: a
     /// helper's task, before its transcript may hold it.
     private var firstPrompts: [String: String] = [:]
@@ -387,10 +388,12 @@ final class LiveAgentSources {
         // A host app's helper gets its task as its first prompt: match it now, while it starts.
         if event.tool.hasTranscripts, let prompt = event.fullPrompt, !prompt.isEmpty {
             if firstPrompts[id] == nil { firstPrompts[id] = prompt }
-            resolveDelegations()
+            let changed: Set<String>? = delegationWatch != nil ? Set([event.transcriptPath].compactMap { $0 }) : nil
+            resolveDelegations(changedPaths: changed)
         } else if update.status != nil {
             // Completion can precede the transcript flush; neither outcome finalizes a miss.
-            resolveDelegations()
+            let changed: Set<String>? = delegationWatch != nil ? Set([event.transcriptPath].compactMap { $0 }) : nil
+            resolveDelegations(changedPaths: changed)
         }
     }
 
@@ -503,16 +506,25 @@ final class LiveAgentSources {
             requestSettled(id)
             center.ended(id, at: .now)
         }
-        resolveDelegations()
+        resolveDelegations(changedPaths: delegationWatch != nil ? [] : nil)
     }
 
     // MARK: Host apps' helpers
 
     /// Missing evidence is never a final negative. Recheck on registration, completion and watched
     /// transcript writes, including for finished children. Ordinary unresolved rows stay visible.
-    private func resolveDelegations() {
+    /// Pass `changedPaths` for routine incremental updates; `nil` runs an authoritative full catch-up.
+    private func resolveDelegations(changedPaths: Set<String>? = nil) {
         guard !stopped else { return }
-        guard !resolvingDelegations else { resolvesAgain = true; return }
+        guard !resolvingDelegations else {
+            if let changedPaths {
+                if !pendingDelegationFullScan { pendingDelegationPaths.formUnion(changedPaths) }
+            } else {
+                pendingDelegationFullScan = true
+                pendingDelegationPaths.removeAll()
+            }
+            return
+        }
         let threads = center.allThreads.filter(\.tool.hasTranscripts)
         let ids = Set(threads.map(\.id))
         firstPrompts = firstPrompts.filter { ids.contains($0.key) }
@@ -528,10 +540,10 @@ final class LiveAgentSources {
         resolvingDelegations = true
         queue.async { [weak self] in
             var parentFiles = parents.compactMap { parent in parent.locate().map { (id: parent.id, url: $0) } }
+            let livePaths = Set(parentFiles.map { $0.url.path })
             // Recover parents that are no longer in the provider's live-session list. Identity comes
             // from provider metadata, never from a folder or a shared task prefix.
-            let knownPaths = Set(parentFiles.map { $0.url.path })
-            parentFiles += delegated.history(in: accounts).filter { !knownPaths.contains($0.url.path) }
+            parentFiles += delegated.history(in: accounts, changedPaths: changedPaths).filter { !livePaths.contains($0.url.path) }
             var fromFiles: Set<String> = []
             let prompts = Dictionary(uniqueKeysWithValues: children.compactMap { child -> (String, String)? in
                 // Hooks cap text at 64 KiB. Once saved, the actual first message takes precedence over
@@ -540,7 +552,9 @@ final class LiveAgentSources {
                 if saved != nil { fromFiles.insert(child.id) }
                 return (saved ?? child.prompt).map { (child.id, $0) }
             })
-            let results = delegated.resolve(prompts, among: parentFiles)
+            // Always recheck the small set of live active parent transcripts; skip `stat` on unchanged history.
+            let resolveChanged = changedPaths.map { $0.union(livePaths) }
+            let results = delegated.resolve(prompts, among: parentFiles, changedPaths: resolveChanged)
             let ambiguous = delegated.ambiguousIDs
             let recovered = parentFiles.filter { parent in !ids.contains(parent.id) && results.values.contains(where: { $0.parentID == parent.id }) }.map { parent in
                 (id: parent.id, url: parent.url, details: DelegatedHelpers.parentDetails(parent.url, codex: parent.id.hasPrefix("codex:")))
@@ -558,7 +572,9 @@ final class LiveAgentSources {
                     self.center.apply(.init(id: parent.id, tool: parent.id.hasPrefix("codex:") ? .codex : .claude,
                                             at: .now, title: parent.details.title, cwd: parent.details.cwd, status: .done, quietly: true))
                 }
-                if !recovered.isEmpty { self.resolvesAgain = true }
+                if !recovered.isEmpty {
+                    self.pendingDelegationPaths.formUnion(recovered.map { $0.url.path })
+                }
                 for id in fromFiles { self.firstPrompts[id] = nil }
                 for child in children {
                     if let prompt = prompts[child.id] { self.center.noteHelperPrompt(prompt, for: child.id) }
@@ -566,11 +582,20 @@ final class LiveAgentSources {
                         self.center.setParent(of: child.id, to: match.parentID, title: match.title)
                     } else if ambiguous.contains(child.id) { self.center.clearParent(of: child.id) }
                 }
-                if !self.resolvesAgain { self.center.finishDiscovery() }
+                let hasPending = self.pendingDelegationFullScan || !self.pendingDelegationPaths.isEmpty
+                if !hasPending { self.center.finishDiscovery() }
                 // Finished parents can flush hours later. Keep event subscriptions for retained rows;
                 // the scanner consumes only appended lines unless a new candidate needs backfill.
                 self.watchForDelegations(in: folders)
-                if self.resolvesAgain { self.resolvesAgain = false; self.resolveDelegations() }
+                if self.pendingDelegationFullScan {
+                    self.pendingDelegationFullScan = false
+                    self.pendingDelegationPaths.removeAll()
+                    self.resolveDelegations()
+                } else if !self.pendingDelegationPaths.isEmpty {
+                    let next = self.pendingDelegationPaths
+                    self.pendingDelegationPaths.removeAll()
+                    self.resolveDelegations(changedPaths: next)
+                }
             }
         }
     }
@@ -581,12 +606,17 @@ final class LiveAgentSources {
         guard folders != delegationWatch?.folders else { return }
         var previous = delegationWatch.map { [$0.watcher] } ?? []
         delegationWatch = nil
-        if !folders.isEmpty, let watcher = FolderWatcher(paths: Array(folders), latency: 0.5, queue: queue, onChange: { [weak self] paths in
-            let names = paths.filter { $0.hasSuffix(".jsonl") }.map { ($0 as NSString).lastPathComponent }
-            guard !names.isEmpty else { return }
+        if !folders.isEmpty, let watcher = FolderWatcher(paths: Array(folders), latency: 0.5, queue: queue, onBatch: { [weak self] batch in
+            if batch.needsFullScan {
+                Task { @MainActor in self?.resolveDelegations() }
+                return
+            }
+            let jsonl = batch.paths.filter { $0.hasSuffix(".jsonl") }
+            guard !jsonl.isEmpty else { return }
+            let changed = Set(jsonl)
             Task { @MainActor in
                 guard let self else { return }
-                self.resolveDelegations()
+                self.resolveDelegations(changedPaths: changed)
             }
         }) {
             delegationWatch = (folders, watcher)
@@ -750,7 +780,7 @@ final class LiveAgentSources {
             center.setSubagents(grouped[thread.id] ?? [], of: thread.id)
         }
         followWorkingCodexRollouts()
-        resolveDelegations()
+        resolveDelegations(changedPaths: delegationWatch != nil ? [] : nil)
     }
 
     /// Follows the rollout of every Codex thread and subagent still working, and lets go of the rest.

@@ -8,7 +8,6 @@ import SwiftUI
 struct AgentsModuleCard: View {
     let context: AppContext
     @Binding var showsSettings: Bool
-    let revealCloudKey: (CloudService) -> Void
     let learn: () -> Void
 
     private let points = [
@@ -31,7 +30,7 @@ struct AgentsModuleCard: View {
             showsSettings: $showsSettings,
             learn: learn
         ) {
-            AgentsSettingsRows(settings: context.agentsSettings, connector: context.connector, revealCloudKey: revealCloudKey)
+            AgentsSettingsRows(settings: context.agentsSettings, connector: context.connector)
         }
     }
 }
@@ -65,7 +64,8 @@ struct AIUsageModuleCard: View {
             learn: learn
         ) {
             AIUsageSettingsRows(settings: context.agentsSettings, usage: context.usage, connector: context.connector,
-                                showResetExample: { resetExampleRequest += 1 })
+                                // Closes the sheet so the pretend reset plays where you can see it.
+                                showResetExample: { showsSettings = false; resetExampleRequest += 1 })
         }
     }
 }
@@ -121,15 +121,7 @@ struct ModuleCard<Settings: View>: View {
 
             if isOn {
                 AppPalette.hairline.frame(height: 1)
-                SettingsDisclosure(isOpen: showsSettings, label: String(localized: "\(info.title) settings")) {
-                    withAnimation(animation) { showsSettings.toggle() }
-                }
-                .id(ModulesView.settingsAnchor(moduleID))
-                if showsSettings {
-                    AppPalette.hairline.frame(height: 1)
-                    settings
-                        .transition(.opacity)
-                }
+                ModuleSettingsButton(title: info.title, symbol: info.symbol, isPresented: $showsSettings) { settings }
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -167,7 +159,7 @@ struct HairlineRows<Content: View>: View {
 struct AgentsSettingsRows: View {
     @Bindable var settings: AgentsSettings
     let connector: AgentConnector
-    var revealCloudKey: (CloudService) -> Void = { _ in }
+    @Environment(\.revealInSettings) private var reveal
 
     var body: some View {
         HairlineRows {
@@ -176,6 +168,7 @@ struct AgentsSettingsRows: View {
                 subtitle: String(localized: "Without Connect, PancakeNotch follows Claude Code and Codex from their own files. Connect adds a small helper to the tool's hooks: instant alerts, and Allow once / Deny right in the notch. Cursor and Devin show up only after Connect.")
             )
             .settingsRowPadding()
+            .searchTarget("agents.connect")
             ForEach(AgentTool.allCases, id: \.self) { tool in
                 ConnectRow(tool: tool, connector: connector)
             }
@@ -184,12 +177,13 @@ struct AgentsSettingsRows: View {
                 subtitle: String(localized: "Sign in to follow the agents that run on a service's own servers. PancakeNotch only asks how they're doing; the one thing it can change is a Devin session, when you click Stop or Archive on it. A key you paste is kept in your Keychain and only ever sent to the service it's for.")
             )
             .settingsRowPadding()
+            .searchTarget("agents.cloud")
             if let cloud = connector.devinCloud {
                 DevinCloudRow(cloud: cloud)
             }
             if let cloud = connector.cloudAgents {
-                ForEach([CloudService.cursor, .github, .codex], id: \.self) { service in
-                    CloudServiceRow(service: service, cloud: cloud) { revealCloudKey(service) }
+                ForEach([CloudService.cursor, .github], id: \.self) { service in
+                    CloudServiceRow(service: service, cloud: cloud) { reveal?(ModulesView.cloudKeyAnchor(service)) }
                 }
             }
             if let problem = connector.problem {
@@ -209,6 +203,7 @@ struct AgentsSettingsRows: View {
                     selection: $settings.nameStyle
                 )
             }
+            .searchTarget("agents.nameBy")
             SettingsRow(
                 title: String(localized: "Under the name"),
                 subtitle: detailSubtitle
@@ -219,6 +214,7 @@ struct AgentsSettingsRows: View {
                     selection: $settings.detailStyle
                 )
             }
+            .searchTarget("agents.underName")
             SettingsRow(
                 title: String(localized: "Show agents from"),
                 subtitle: String(localized: "Agents from the others are left out of the list, the closed notch and pop-ups.")
@@ -229,6 +225,7 @@ struct AgentsSettingsRows: View {
                     selection: shownTools
                 )
             }
+            .searchTarget("agents.showFrom")
             SettingsRow(
                 title: String(localized: "Keep finished agents"),
                 subtitle: String(localized: "How long a finished agent stays in the list after you've seen it.")
@@ -239,6 +236,7 @@ struct AgentsSettingsRows: View {
                     selection: $settings.keepFinished
                 )
             }
+            .searchTarget("agents.keepFinished")
             SettingsRow(
                 title: String(localized: "Show what each agent is doing"),
                 subtitle: String(localized: "A line like \"Editing NotchView.swift\" under a working agent.")
@@ -246,6 +244,7 @@ struct AgentsSettingsRows: View {
                 Toggle(String(localized: "Show what each agent is doing"), isOn: $settings.showsSteps)
                     .labelsHidden()
             }
+            .searchTarget("agents.steps")
             SettingsRow(
                 title: String(localized: "Show subagents"),
                 subtitle: String(localized: "The helpers an agent starts, behind a small button under it.")
@@ -253,6 +252,7 @@ struct AgentsSettingsRows: View {
                 Toggle(String(localized: "Show subagents"), isOn: $settings.showsSubagents)
                     .labelsHidden()
             }
+            .searchTarget("agents.subagents")
             SettingsRow(
                 title: String(localized: "Pop up when an agent needs you"),
                 subtitle: String(localized: "A short note slides out under the notch when a request is waiting.")
@@ -260,6 +260,7 @@ struct AgentsSettingsRows: View {
                 Toggle(String(localized: "Pop up when an agent needs you"), isOn: $settings.peeksOnNeedsYou)
                     .labelsHidden()
             }
+            .searchTarget("agents.peekNeedsYou")
             SettingsRow(
                 title: String(localized: "Pop up when an agent finishes"),
                 subtitle: String(localized: "Only after 30 seconds of work or more.")
@@ -267,6 +268,7 @@ struct AgentsSettingsRows: View {
                 Toggle(String(localized: "Pop up when an agent finishes"), isOn: $settings.peeksOnFinish)
                     .labelsHidden()
             }
+            .searchTarget("agents.peekFinished")
         }
         .onAppear { connector.refresh() }
     }
@@ -483,6 +485,7 @@ struct AIUsageSettingsRows: View {
             ) {
                 Button(String(localized: "Add Account Folder…"), action: addFolder)
             }
+            .searchTarget("aiUsage.addFolder")
             if let hubs = usage.hubs {
                 UsageHubSettings(hubs: hubs)
                     .onAppear { hubs.refreshAll() }
@@ -497,6 +500,7 @@ struct AIUsageSettingsRows: View {
                     selection: $settings.earMode
                 )
             }
+            .searchTarget("aiUsage.ears")
             SettingsRow(
                 title: String(localized: "Account"),
                 subtitle: String(localized: "Which account the closed notch and the close-to-limit pop-up follow.")
@@ -513,6 +517,7 @@ struct AIUsageSettingsRows: View {
                 .buttonStyle(PillButtonStyle())
                 .accessibilityLabel(Text("Account: \(earAccountLabel)"))
             }
+            .searchTarget("aiUsage.account")
             .disabled(settings.earMode == .never && !settings.warnsNearLimit)
             SettingsRow(
                 title: String(localized: "Limit"),
@@ -524,6 +529,7 @@ struct AIUsageSettingsRows: View {
                     selection: $settings.earLimit
                 )
             }
+            .searchTarget("aiUsage.limit")
             .disabled(settings.earMode == .never && !settings.warnsNearLimit)
             SettingsRow(
                 title: String(localized: "Pop up when an account is close to its limit"),
@@ -532,6 +538,7 @@ struct AIUsageSettingsRows: View {
                 Toggle(String(localized: "Pop up when an account is close to its limit"), isOn: $settings.warnsNearLimit)
                     .labelsHidden()
             }
+            .searchTarget("aiUsage.warn")
             SettingsRow(
                 title: String(localized: "Pop up when a limit resets"),
                 subtitle: String(localized: "For any account and limit you used. A short strip shows the account, plan and what reset, even over full-screen apps. Recent resets catch up within 30 minutes.")
@@ -541,12 +548,13 @@ struct AIUsageSettingsRows: View {
                         Button(String(localized: "Show example"), action: showResetExample)
                             .buttonStyle(PillButtonStyle())
                             .disabled(!settings.usageEnabled)
-                            .help(String(localized: "Play a pretend reset in the practice notch above."))
+                            .help(String(localized: "Closes the settings and plays a pretend reset in the practice notch."))
                     }
                     Toggle(String(localized: "Pop up when a limit resets"), isOn: $settings.peeksOnReset)
                         .labelsHidden()
                 }
             }
+            .searchTarget("aiUsage.reset")
             Label(String(localized: "Local history stores token counts and model names on this Mac. Connected hubs are asked for linked accounts and quotas using the credentials you supply."), systemImage: "lock")
                 .font(.app(size: 12.5))
                 .foregroundStyle(AppPalette.secondaryText)
@@ -705,8 +713,8 @@ private struct AccountRow: View {
     }
 }
 
-/// Codex cloud or GitHub's coding agent: followed through the service's own command-line tool and its
-/// sign-in, so there's nothing to paste. Turn On tries the tool once (issue #55).
+/// Grok Build's cloud agents (with a key) or GitHub's coding agent (with a token, or through the GitHub
+/// CLI and its sign-in, which Use gh tries once) (issue #55).
 private struct CloudServiceRow: View {
     let service: CloudService
     let cloud: CloudAgents
@@ -741,7 +749,7 @@ private struct CloudServiceRow: View {
                     .onAppear(perform: revealKey)
                 }
                 let link = link(state, usesKey: usesKey)
-                CloudRowLinks(title: link.title, page: link.page, hint: link.hint, topic: service == .codex || (service == .github && state != .off && !usesKey) ? .agentsCloud : .agentsCloudKeys)
+                CloudRowLinks(title: link.title, page: link.page, hint: link.hint, topic: (service == .github && state != .off && !usesKey) ? .agentsCloud : .agentsCloudKeys)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 8) {
@@ -840,10 +848,6 @@ private struct CloudServiceRow: View {
             return String(localized: "Your Grok Build cloud agents show up in Agents. PancakeNotch asks Grok Build while one runs, and when you're back at your Mac.")
         case (.github, false) where usesKey:
             return String(localized: "Copilot's tasks show up in Agents. PancakeNotch asks GitHub while one runs, and when you're back at your Mac.")
-        case (.codex, true):
-            return String(localized: "Tasks you start in Codex on the web, in the Codex app or with codex cloud. Uses the Codex CLI on this Mac and its ChatGPT sign-in.")
-        case (.codex, false):
-            return String(localized: "Your Codex cloud tasks show up in Agents. PancakeNotch asks Codex while one runs, and when you're back at your Mac.")
         case (.github, true):
             return String(localized: "Tasks you give Copilot on GitHub. Connect with a fine-grained token, or use the GitHub CLI (gh) and its sign-in, which also shows CI checks on finished pull requests.")
         case (.github, false):
@@ -857,9 +861,6 @@ private struct CloudServiceRow: View {
         case .cursor:
             (draft != nil ? String(localized: "Make a key in Grok Build") : String(localized: "API keys in Grok Build"), service.keyPage!,
              String(localized: "Opens the API Keys page of Grok's dashboard in your browser."))
-        case .codex:
-            (String(localized: "Codex on the web"), URL(string: "https://chatgpt.com/codex")!,
-             String(localized: "Opens Codex in your browser, where its cloud tasks are listed."))
         case .github where usesKey:
             (String(localized: "Token permissions on GitHub"), URL(string: "https://github.com/settings/personal-access-tokens")!,
              String(localized: "Opens your fine-grained tokens on GitHub. Open the token, include the repositories Copilot works in, then under Repository permissions (not Account) add \"Agent tasks\", Read-only."))
@@ -898,16 +899,14 @@ private extension CloudService {
     var symbol: String {
         switch self {
         case .cursor: AgentTool.cursor.symbol
-        case .codex: AgentTool.codex.symbol
         case .github: AgentTool.github.symbol
         }
     }
 
-    /// Who is asked: "Grok Build", "Codex", "GitHub".
+    /// Who is asked: "Grok Build", "GitHub".
     var toolName: String {
         switch self {
         case .cursor: "Grok Build"
-        case .codex: "Codex"
         case .github: "GitHub"
         }
     }

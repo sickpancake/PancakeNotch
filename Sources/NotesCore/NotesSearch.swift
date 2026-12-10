@@ -114,15 +114,30 @@ public struct NotesSearch: Equatable, Sendable {
 
     /// A one-line preview that starts just before the first match, so a word deep in a long note shows
     /// in its row instead of being cut off at the end. Starts at a word, with "…" in front.
-    public func snippet(of preview: String, lead: Int = 24) -> String {
-        guard scope == .titleAndText, let first = ranges(in: preview).first else { return preview }
+    /// When `maxLength` is given, caps the returned prefix so off-screen tail text isn't scanned or highlighted,
+    /// while never cutting through the first matched term.
+    public func snippet(of preview: String, lead: Int = 24, maxLength: Int? = nil) -> String {
+        guard scope == .titleAndText, !isEmpty, !preview.isEmpty else {
+            return Self.capped(preview, to: maxLength)
+        }
+        let first = terms.compactMap { preview.range(of: $0, options: Self.options) }
+            .min { $0.lowerBound < $1.lowerBound }
+        guard let first else { return Self.capped(preview, to: maxLength) }
         let offset = preview.distance(from: preview.startIndex, to: first.lowerBound)
-        guard offset > lead else { return preview }
+        guard offset > lead else { return Self.capped(preview, to: maxLength, through: first.upperBound) }
         var start = preview.index(first.lowerBound, offsetBy: -20)
         if let space = preview[start..<first.lowerBound].firstIndex(where: \.isWhitespace) {
             start = preview.index(after: space)
         }
-        return "…" + preview[start...]
+        return "…" + Self.capped(preview[start...], to: maxLength, through: first.upperBound)
+    }
+
+    private static func capped<S: StringProtocol>(_ text: S, to maxLength: Int?, through minEnd: S.Index? = nil) -> String {
+        guard let maxLength, var end = text.index(text.startIndex, offsetBy: maxLength, limitedBy: text.endIndex) else {
+            return String(text)
+        }
+        if let minEnd, minEnd > end { end = min(minEnd, text.endIndex) }
+        return String(text[..<end])
     }
 
     /// Splits text into runs, each marked as a match or not, for drawing highlights.

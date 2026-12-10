@@ -382,6 +382,20 @@ struct LibraryTests {
         #expect(model.arrangement.isFavorite("keepAwake"))
     }
 
+    @Test func starringInTheLibraryKeepsTilesInPlaceUntilItGoesAway() {
+        let model = makeModel()
+        model.arrangement.favorites = ["nowPlaying", "shelf"]
+        model.open()
+        model.toggleLibrary()
+        let before = model.libraryEntries.map(\.id)
+        #expect(model.toggleFavorite("notes"))
+        #expect(model.arrangement.order == ["nowPlaying", "shelf", "notes", "agents", "aiUsage", "timer", "keepAwake"])
+        #expect(model.libraryEntries.map(\.id) == before)
+        model.toggleLibrary()
+        model.toggleLibrary()
+        #expect(model.libraryEntries.map(\.id) == model.arrangement.order)
+    }
+
     @Test func savedFavoritesPastTheRoomStaySavedAndTheLibrarySaysNoRoom() {
         let model = makeModel()
         model.arrangement.favorites = Set(ModuleArrangement.knownModules)

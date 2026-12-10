@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import AgentsCore
 
-/// Codex cloud, GitHub's coding agent, pull request checks and Devin's quick replies (issue #55).
+/// GitHub's coding agent, pull request checks and Devin's quick replies (issue #55).
 @MainActor
 struct CloudAgentsTests {
     /// Answers like the tools: the output given for a command, by its first two words; counts the runs.
@@ -63,37 +63,9 @@ struct CloudAgentsTests {
         #expect(CloudAgents.failed(.github, saying: output.message).contains("too old"))
         #expect(CloudAgents.failed(.github, saying: "this command requires an OAuth token. Re-authenticate with: gh auth login").contains("browser"))
         #expect(CloudAgents.failed(.github, saying: "") == CloudAgents.signedOut(.github))
-        // What the real Codex CLI (0.173) prints, signed out or with an API key, and with a sign-in ChatGPT turns down.
-        #expect(CloudAgents.failed(.codex, saying: "Not signed in. Please run 'codex login' to sign in with ChatGPT, then re-run 'codex cloud'.").contains("codex login"))
-        #expect(CloudAgents.failed(.codex, saying: "Error: http error: list_tasks failed: GET https://chatgpt.com/backend-api/wham/tasks/list?limit=20&task_filter=current failed: 401 Unauthorized").contains("turned down"))
-        #expect(CloudAgents.failed(.codex, saying: "error: unrecognized subcommand 'cloud'").contains("too old"))
-        #expect(CloudAgents.failed(.codex, saying: "").contains("codex cloud list"))
     }
 
     // MARK: Reading the tools
-
-    @Test func codexTasksMapToAgentStatuses() throws {
-        let json = #"""
-        {"tasks": [
-          {"id": "task_a", "url": "https://chatgpt.com/codex/tasks/task_a", "title": "Add CSV export", "status": "pending", "updated_at": "2026-11-21T10:00:00Z", "environment_label": "web"},
-          {"id": "task_b", "url": "https://chatgpt.com/codex/tasks/task_b", "title": "Fix login", "status": "ready", "updated_at": "2026-11-21T10:00:00.123Z", "summary": {"files_changed": 3}},
-          {"id": "task_c", "title": "Bump deps", "status": "error"},
-          {"id": "task_d", "status": "applied", "url": "http://insecure.example"},
-          {"id": "task_e", "status": "something-new"},
-          {"status": "pending"}
-        ], "cursor": null}
-        """#
-        let tasks = try #require(CloudService.codex.tasks(from: Data(json.utf8)))
-        #expect(tasks.map(\.id) == ["task_a", "task_b", "task_c", "task_d"])
-        #expect(tasks.map(\.status) == [.working, .done, .failed, .done])
-        #expect(tasks[0].byline == "web")
-        #expect(tasks[0].link?.absoluteString == "https://chatgpt.com/codex/tasks/task_a")
-        #expect(tasks[1].byline == "3 files changed")
-        #expect(tasks[1].changed != nil)
-        #expect(tasks[3].link == nil)
-        #expect(tasks[3].title == "Codex cloud")
-        #expect(CloudService.codex.tasks(from: Data("not json".utf8)) == nil)
-    }
 
     @Test func gitHubTasksKeepTheNewestPerPullRequestAndLinkIt() throws {
         let json = #"""
@@ -141,14 +113,14 @@ struct CloudAgentsTests {
         #expect(await cloud.turnOn(.github) == CloudAgents.missing(.github))
         #expect(cloud.state(.github) == .off)
         tools.installed = true
-        #expect(await cloud.turnOn(.codex) == CloudAgents.failed(.codex, saying: ""))
-        #expect(cloud.state(.codex) == .off)
-        #expect(CloudAgents(defaults: store, run: tools.run).state(.codex) == .off)
+        #expect(await cloud.turnOn(.github) == CloudAgents.failed(.github, saying: ""))
+        #expect(cloud.state(.github) == .off)
+        #expect(CloudAgents(defaults: store, run: tools.run).state(.github) == .off)
     }
 
     @Test func nothingRunsUntilTurnedOnAndTasksShowAfter() async {
         let tools = FakeTools()
-        tools.answer("codex cloud list", #"{"tasks": [{"id": "t1", "title": "Add CSV export", "status": "pending", "url": "https://chatgpt.com/codex/tasks/t1"}]}"#)
+        tools.answer("gh agent-task list", #"[{"id": "t1", "name": "Add CSV export", "state": "in_progress"}]"#)
         let store = defaults()
         let agents = AgentsCenter(settings: settings())
         let cloud = CloudAgents(defaults: store, run: tools.run)
@@ -156,25 +128,25 @@ struct CloudAgentsTests {
         await cloud.settle()
         #expect(tools.runs.isEmpty)
 
-        #expect(await cloud.turnOn(.codex) == nil)
+        #expect(await cloud.turnOn(.github) == nil)
         await cloud.settle()
-        let thread = agents.thread("codex-cloud:t1")
+        let thread = agents.thread("github-cloud:t1")
         #expect(thread?.status == .working)
         #expect(thread?.isCloud == true)
-        #expect(thread?.tool == .codex)
-        #expect(thread?.project == "Codex cloud")
+        #expect(thread?.tool == .github)
+        #expect(thread?.project == "GitHub Copilot")
         #expect(cloud.hasScheduledCheck)
         #expect(!agents.isBusy)
-        #expect(CloudAgents(defaults: store, run: tools.run).state(.codex) == .on)
+        #expect(CloudAgents(defaults: store, run: tools.run).state(.github) == .on)
 
         // Gone from the list while it worked: over.
-        tools.answer("codex cloud list", #"{"tasks": []}"#)
+        tools.answer("gh agent-task list", "[]")
         cloud.check()
         await cloud.settle()
-        #expect(agents.thread("codex-cloud:t1")?.status == .stopped)
+        #expect(agents.thread("github-cloud:t1")?.status == .stopped)
 
-        cloud.turnOff(.codex)
-        #expect(agents.thread("codex-cloud:t1") == nil)
+        cloud.turnOff(.github)
+        #expect(agents.thread("github-cloud:t1") == nil)
         #expect(!cloud.hasScheduledCheck)
     }
 
@@ -314,7 +286,7 @@ struct CloudAgentsTests {
     @Test func practiceCloudListShowsEveryService() {
         let threads = PracticeAgents.cloudThreads(now: .now)
         let tools = Set(threads.map(\.tool))
-        #expect(tools == [.devin, .codex, .github])
+        #expect(tools == [.devin, .github])
         #expect(threads.allSatisfy { $0.isCloud })
         #expect(threads.contains { !$0.quickReplies.isEmpty })
         #expect(threads.contains { $0.checks == .failed })
@@ -323,11 +295,11 @@ struct CloudAgentsTests {
     @Test func practiceLessonHasCloudAgentsThatAnswerQuickReplies() async throws {
         let center = AgentsCenter.practice()
         let ids = Set(center.threads.map(\.id))
-        #expect(ids.isSuperset(of: [PracticeAgents.cloudAskingID, PracticeAgents.codexCloudID,
+        #expect(ids.isSuperset(of: [PracticeAgents.cloudWorkingID,
                                     PracticeAgents.copilotID, PracticeAgents.cloudID]))
-        let asking = try #require(center.thread(PracticeAgents.cloudAskingID))
-        center.quickReply(.stop, to: asking)
-        #expect(center.thread(PracticeAgents.cloudAskingID)?.status == .stopped)
-        #expect(center.thread(PracticeAgents.cloudAskingID)?.quickReplies == [])
+        let working = try #require(center.thread(PracticeAgents.cloudWorkingID))
+        center.quickReply(.stop, to: working)
+        #expect(center.thread(PracticeAgents.cloudWorkingID)?.status == .stopped)
+        #expect(center.thread(PracticeAgents.cloudWorkingID)?.quickReplies == [])
     }
 }

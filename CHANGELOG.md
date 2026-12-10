@@ -5,9 +5,11 @@ so write them for people using the app: short, plain, no code talk.
 
 ## Unreleased
 
+- **Search the PancakeNotch window with ⌘K.** Click Search at the top of the sidebar, or press ⌘K, to find any setting, module, lesson or Help topic. Typos and other words work too, like "music" for Now Playing. Pick a result to go straight there, and the setting lights up for a moment. Your last few picks show first.
+- **Lower CPU in Now Playing, faster AI Usage imports and snappier Notes search.** Keeping the notch open while music plays uses far less CPU and battery, first-time AI Usage log imports finish much faster, and searching long notes highlights previews more quickly.
 - **Home opens where you left it.** Reopening the notch shows the Home page you were last on, instead of always the first.
 - **Grok Build cloud agents and Copilot sign-in in Agents.** Agents settings now has a Cloud accounts section: connect Devin, Grok Build (Cursor's cloud agents, renamed) and GitHub Copilot there, and their cloud agents show up next to your other agents. Grok Build and Copilot take a key you paste, kept in your Keychain; Copilot still works with the GitHub CLI too. The open Agents list has a Cloud accounts button that takes you there.
-- **Devin cloud sessions distinguish replies from completed work.** If Devin needs your reply, the session stays under Needs you. Open the session in Devin to answer.
+- **Cleared Devin cloud sessions stay cleared.** A session paused for a reply or approval counts as stopped. After you click Clear finished, it stays hidden until Devin starts working again.
 - **Stop a running Devin cloud session, archive a finished one.** A running session's row has Stop, which puts it to sleep. Once it's done or stopped the button is Archive, which archives it in Devin and takes it off the list.
 - **The GitHub CLI is found in more places.** PancakeNotch now checks common locations for `gh`, including MacPorts, Nix, mise and asdf. It tells you when `gh` is too old or signed in with a token.
 - **Copilot with a token says what GitHub answered.** Its row in Cloud accounts now shows how many tasks GitHub lists for the token, so an empty list is plain to see.
@@ -15,13 +17,14 @@ so write them for people using the app: short, plain, no code talk.
 - **The GitHub token steps are spelled out.** Cloud accounts and Help now say which permission to tick: Agent tasks, under Repository permissions, Read-only.
 - **Key links go to the right page.** Make a token in Devin, Grok Build or GitHub now opens the page where the key is made.
 - **Copied API keys stay out of the Shelf's clipboard history.** A Devin, Grok Build or GitHub key you copy to paste into Cloud accounts isn't kept.
-- **Codex cloud finds per-user installs.** Agents can use Codex or ChatGPT from your own Applications folder.
 - **Cloud accounts say more and link out.** Each row shows how many tasks the service lists, with a link to the service's own page (its keys, or your GitHub token's permissions) and one to Help.
-- **Codex cloud says why it couldn't list your tasks.** An expired sign-in, an API-key sign-in or an old Codex each get their own message instead of always "Sign in to Codex with ChatGPT first".
+- **Codex cloud is gone from Cloud accounts.** New versions of Codex no longer let other apps list your cloud tasks, so it couldn't work anymore. Codex running on your Mac still shows up in Agents as before.
 - **Icons beside the notch have more room.** Status icons and counts stay readable when several modules are active.
 - **Install from the ZIP.** Unzip PancakeNotch.zip and move PancakeNotch to Applications.
 - **Long notes feel faster.** Notes with lots of text now show titles and title-only search results without reading the whole note first, and unchanged search highlights aren't found again.
 - **Searching long notes is quicker.** Notes with lots of text now answer each keystroke faster.
+- **⌘N makes a new note while you write.** Press ⌘N inside a note to start the next one; the note you were writing keeps its text.
+- **The keyboard goes back after the notch.** Closing the notch after typing in it returns typing to the app you were using.
 
 ## 0.6.0
 

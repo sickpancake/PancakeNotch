@@ -15,6 +15,7 @@ final class AudioLevelMeter: @unchecked Sendable {
     private let control = DispatchQueue(label: "io.github.sickpancake.PancakeNotch.soundbars", qos: .userInitiated)
     private let analyzer = LevelAnalyzer()
     private let mailbox = OSAllocatedUnfairLock(initialState: MeterReading())
+    private let wantsBandsLock = OSAllocatedUnfairLock(initialState: false)
     private let logger = Logger(subsystem: "io.github.sickpancake.PancakeNotch", category: "soundbars")
 
     // Only touched on `control`.
@@ -24,6 +25,12 @@ final class AudioLevelMeter: @unchecked Sendable {
 
     /// The latest levels and what has been heard (main thread).
     var reading: MeterReading { mailbox.withLock { $0 } }
+
+    /// Whether the audio callback should run the FFT for frequency-band bars.
+    var wantsBands: Bool {
+        get { wantsBandsLock.withLock { $0 } }
+        set { wantsBandsLock.withLock { $0 = newValue } }
+    }
 
     /// Starts listening to these Core Audio process objects (stops any earlier tap first).
     func start(processes: [AudioObjectID]) {
@@ -96,6 +103,7 @@ final class AudioLevelMeter: @unchecked Sendable {
 
         let analyzer = analyzer
         let mailbox = mailbox
+        let wantsBandsLock = wantsBandsLock
         status = AudioDeviceCreateIOProcIDWithBlock(&ioProcID, aggregateID, nil) { _, input, _, _, _ in
             // Core Audio's real-time thread: measure and hand over, nothing else.
             let buffers = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input))
@@ -104,7 +112,12 @@ final class AudioLevelMeter: @unchecked Sendable {
             guard let data = buffer.mData else { return }
             let channels = max(1, Int(buffer.mNumberChannels))
             let frames = Int(buffer.mDataByteSize) / (MemoryLayout<Float>.size * channels)
-            analyzer.process(data.assumingMemoryBound(to: Float.self), frames: frames, stride: channels)
+            analyzer.process(
+                data.assumingMemoryBound(to: Float.self),
+                frames: frames,
+                stride: channels,
+                computeBands: wantsBandsLock.withLock { $0 }
+            )
             let reading = analyzer.reading
             mailbox.withLock { $0 = reading }
         }

@@ -24,6 +24,7 @@ struct UsageHubSettings: View {
                     }
                 }
             }
+            .searchTarget("aiUsage.hubs")
             if adding { form }
             if let problem {
                 Text(problem)

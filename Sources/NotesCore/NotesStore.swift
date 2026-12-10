@@ -22,6 +22,8 @@ public final class NotesStore {
     public private(set) var notes: [Note] = []
     /// The note deleted last, until Undo brings it back or another note is deleted.
     public private(set) var lastDeleted: Note?
+    /// True while persisted notes are being decoded off the main actor.
+    public private(set) var isLoading = false
 
     /// `~/Library/Application Support/PancakeNotch/Notes`, or in testing builds `PANCAKENOTCH_NOTES_DIR`.
     public static var defaultDirectory: URL {
@@ -44,15 +46,25 @@ public final class NotesStore {
     @ObservationIgnored private var positions: [Note.ID: Int] = [:]
     @ObservationIgnored private var nextPosition = 0
 
-    public init(directory: URL? = NotesStore.defaultDirectory, notes: [Note] = [], now: @escaping @Sendable () -> Date = Date.init) {
+    public init(directory: URL? = NotesStore.defaultDirectory, notes: [Note] = [],
+                loadAsynchronously: Bool = false, now: @escaping @Sendable () -> Date = Date.init) {
         self.directory = directory
         self.clock = now
         files = directory.map(NotesFiles.init)
         if let files {
-            let records = files.load(seed: notes)
-            self.notes = records.map(\.note)
-            for record in records { positions[record.note.id] = record.position }
-            nextPosition = (records.last?.position ?? -1) + 1
+            if loadAsynchronously {
+                isLoading = true
+                files.loadAsync(seed: notes) { records in
+                    Task { @MainActor [weak self] in
+                        self?.finishLoading(records)
+                    }
+                }
+            } else {
+                let records = files.load(seed: notes)
+                self.notes = records.map(\.note)
+                for record in records { positions[record.note.id] = record.position }
+                nextPosition = (records.last?.position ?? -1) + 1
+            }
         } else {
             self.notes = notes
         }
@@ -60,7 +72,34 @@ public final class NotesStore {
 
     /// Drains queued saves and retries failed writes before the app quits.
     public func waitForWrites() {
-        files?.waitForWrites()
+        guard let files else { return }
+        if isLoading {
+            finishLoading(files.waitForLoad())
+        }
+        files.waitForWrites()
+    }
+
+    private func finishLoading(_ records: [NotesFiles.Record]) {
+        guard isLoading else { return }
+        isLoading = false
+        var loadedNotes = records.map(\.note)
+        let loadedIDs = Set(loadedNotes.map(\.id))
+        for record in records { positions[record.note.id] = record.position }
+        nextPosition = (records.last?.position ?? -1) + 1
+
+        // Preserve any notes created or imported while the initial load was in flight.
+        let pendingNotes = self.notes.filter { !loadedIDs.contains($0.id) }
+        var changes: [Note.ID: NotesFiles.Change] = [:]
+        for note in pendingNotes {
+            let position = nextPosition
+            nextPosition += 1
+            positions[note.id] = position
+            changes[note.id] = .save(.init(position: position, note: note))
+            loadedNotes.append(note)
+        }
+        self.notes = loadedNotes
+        if !changes.isEmpty { files?.enqueue(changes) }
+        notifyObservers()
     }
 
     /// An in-memory store with a few notes, for practice copies and snapshots.
@@ -176,7 +215,7 @@ public final class NotesStore {
     }
 
     private func save(_ note: Note, appending: Bool = false) {
-        if let files {
+        if let files, !isLoading {
             if appending {
                 positions[note.id] = nextPosition
                 nextPosition += 1
@@ -189,7 +228,7 @@ public final class NotesStore {
     }
 
     private func removeSavedNotes(_ ids: [Note.ID]) {
-        if let files {
+        if let files, !isLoading {
             var changes: [Note.ID: NotesFiles.Change] = [:]
             for id in ids {
                 positions[id] = nil

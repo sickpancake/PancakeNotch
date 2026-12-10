@@ -59,6 +59,7 @@ public final class AgentsCenter {
 
     /// The list came on screen (Devin cloud takes a fresh look).
     @ObservationIgnored var onListShown: (@MainActor () -> Void)?
+    @ObservationIgnored var onFinishedCleared: (@MainActor ([String]) -> Void)?
     /// More sources that look again when the list is shown, by name (the CLI cloud services).
     @ObservationIgnored var listShownWatchers: [String: @MainActor () -> Void] = [:]
     /// Who sends a cloud row's quick replies, by the start of its ID ("devin-cloud:").
@@ -228,7 +229,9 @@ public final class AgentsCenter {
     /// "Clear finished": remove completed rows, preserving the ancestors of work still in progress.
     public func clearFinished() {
         let protected = Set(storage.values.filter { !$0.status.isFinished }.flatMap { ancestors(of: $0.id) })
-        for (id, thread) in storage where thread.status.isFinished && !protected.contains(id) { forget(id) }
+        let cleared = storage.values.filter { $0.status.isFinished && !protected.contains($0.id) }.map(\.id)
+        for id in cleared { forget(id) }
+        onFinishedCleared?(cleared)
         if isPractice { onPracticeEvent?(.cleared) }
     }
 

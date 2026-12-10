@@ -45,6 +45,7 @@ struct AboutView: View {
                             .labelStyle(TrailingIconLabelStyle())
                     }
                 }
+                .searchTarget("about.source")
                 SettingsRow(
                     title: String(localized: "Your data stays here"),
                     subtitle: String(localized: "The numbers on Overview and Statistics are counted on this Mac and never sent anywhere.")
@@ -54,12 +55,14 @@ struct AboutView: View {
                         .foregroundStyle(AppPalette.secondaryText)
                         .accessibilityHidden(true)
                 }
+                .searchTarget("about.privacy")
                 SettingsRow(
                     title: String(localized: "Welcome"),
                     subtitle: String(localized: "The short first-run tour of the notch basics.")
                 ) {
                     Button(String(localized: "Show Welcome Again")) { progress.showWelcomeAgain() }
                 }
+                .searchTarget("about.welcome")
                 SettingsRow(
                     title: String(localized: "License"),
                     subtitle: String(localized: "Free and open source under the GPL-3.0 license.")
@@ -69,6 +72,7 @@ struct AboutView: View {
                             .labelStyle(TrailingIconLabelStyle())
                     }
                 }
+                .searchTarget("about.license")
                 SettingsRow(
                     title: String(localized: "Acknowledgements"),
                     subtitle: String(localized: "Now Playing uses mediaremote-adapter by Jonas van den Berg, under the BSD 3‑Clause license.")
@@ -78,6 +82,7 @@ struct AboutView: View {
                             .labelStyle(TrailingIconLabelStyle())
                     }
                 }
+                .searchTarget("about.acknowledgements")
                 SettingsRow(
                     title: String(localized: "Automatic updates"),
                     subtitle: String(localized: "Updates use Sparkle by the Sparkle Project, under the MIT license.")
@@ -87,6 +92,7 @@ struct AboutView: View {
                             .labelStyle(TrailingIconLabelStyle())
                     }
                 }
+                .searchTarget("about.sparkle")
             }
         }
     }

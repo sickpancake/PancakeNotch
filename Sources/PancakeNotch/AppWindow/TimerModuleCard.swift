@@ -54,6 +54,7 @@ struct TimerSettingsRows: View {
                     selection: $settings.earPlacement
                 )
             }
+            .searchTarget("timer.beside")
             SettingsRow(
                 title: String(localized: "What it shows"),
                 subtitle: String(localized: "The ring drains as the time runs out (the stopwatch shows a stopwatch sign instead). The end time changes only when you start or pause.")
@@ -70,6 +71,7 @@ struct TimerSettingsRows: View {
                 )
                 .disabled(settings.earPlacement == .off)
             }
+            .searchTarget("timer.shows")
             SettingsRow(
                 title: String(localized: "Numbers"),
                 subtitle: String(localized: "How the digits change. With Reduce Motion on, Roll fades instead.")
@@ -84,6 +86,7 @@ struct TimerSettingsRows: View {
                     selection: $settings.digitAnimation
                 )
             }
+            .searchTarget("timer.numbers")
             SettingsRow(
                 title: String(localized: "Timer and Stopwatch side by side"),
                 subtitle: String(localized: "Shows both at once in the open notch, instead of a switch between them. The Timer then has room for the first 6 quick times.")
@@ -91,6 +94,7 @@ struct TimerSettingsRows: View {
                 Toggle(String(localized: "Timer and Stopwatch side by side"), isOn: $settings.sideBySide)
                     .labelsHidden()
             }
+            .searchTarget("timer.sideBySide")
             SoundRow(settings: settings, sounds: sounds)
             SettingsRow(
                 title: String(localized: "Tap the trackpad when a timer ends"),
@@ -99,6 +103,7 @@ struct TimerSettingsRows: View {
                 Toggle(String(localized: "Tap the trackpad when a timer ends"), isOn: $settings.hapticOnDone)
                     .labelsHidden()
             }
+            .searchTarget("timer.haptic")
             SettingsRow(
                 title: String(localized: "When a timer ends"),
                 subtitle: String(localized: "Open the notch on the Done card, or show a small strip under it. Hover over the strip to keep it visible. Click it to open the card. Either way, Done stays beside the notch until you stop it.")
@@ -112,6 +117,7 @@ struct TimerSettingsRows: View {
                     selection: $settings.doneAlert
                 )
             }
+            .searchTarget("timer.whenEnds")
             SettingsRow(
                 title: String(localized: "When a timer ends in full screen"),
                 subtitle: String(localized: "If the notch is hiding for a full-screen app (Notch settings), it can show itself (or its strip) with Done, then hide again.")
@@ -125,6 +131,7 @@ struct TimerSettingsRows: View {
                     selection: $settings.fullScreenAlert
                 )
             }
+            .searchTarget("timer.fullScreen")
             PresetsRow(settings: settings)
         }
     }
@@ -161,6 +168,7 @@ private struct SoundRow: View {
                 .accessibilityHint(Text(settings.sound.isEmpty ? "Choose a sound first." : "Plays \(settings.sound) once."))
             }
         }
+        .searchTarget("timer.sound")
     }
 
     /// The Mac's sounds, plus the saved one if it went missing (so the menu never shows a blank choice).
@@ -201,6 +209,7 @@ private struct PresetsRow: View {
                 .accessibilityHint(Text("Puts back 5, 10, 15, 30 and 60 minutes. Asks for a second click."))
                 .fixedSize()
             }
+            .searchTarget("timer.quickTimes")
             VStack(spacing: 6) {
                 ForEach(Array(settings.presets.enumerated()), id: \.element.id) { index, preset in
                     PresetEditRow(settings: settings, preset: preset, index: index, count: settings.presets.count)

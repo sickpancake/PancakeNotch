@@ -139,7 +139,6 @@ struct NowPlayingWidget: View {
                             .overlay(alignment: .leading) {
                                 Capsule().fill(.white.opacity(0.92))
                                     .frame(width: proxy.size.width * min(1, max(0, elapsed / duration)))
-                                    .animation(isStill || reduceMotion ? nil : .linear(duration: 1), value: elapsed)
                             }
                     }
                     .frame(height: 3)

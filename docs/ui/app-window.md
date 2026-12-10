@@ -17,11 +17,27 @@ in `Sources/PancakeNotch/AppWindow/AppComponents.swift` unless noted.
 `AppWindowView` puts a 232 pt sidebar (`AppPalette.sidebar`) and a 1 pt hairline beside the page
 (`AppPalette.background`). Until the welcome is done, `OnboardingView` fills the window instead.
 
-- **Sidebar:** the logo glyph and "PancakeNotch" (15 bold) at the top; Overview, Modules, Home, Learn, Statistics; a
+- **Sidebar:** the logo glyph and "PancakeNotch" (15 bold) at the top, then the Search box; Overview, Modules, Home, Learn, Statistics; a
   "SETTINGS" `SectionLabel` over General, Notch, Keyboard; Help, About and Quit at the bottom with the version
   in `tertiaryText`. Rows are 32 high, 9 pt corners, icon 13 medium in an 18 pt column, title 13.5
   (semibold when selected). Selected: `selection` fill plus a hairline border; hover: `hover` fill. The first nine
   pages have ⌘1 … ⌘9 in sidebar order (there is no ⌘10, so About has none).
+- **Search (⌘K, ADR-0047):** the sidebar's Search box (30 tall, `hover` fill on hover, 8 pt corners, a hairline
+  that turns `hairlineStrong` on hover, a magnifying glass, "Search" and a quiet "⌘K") and Edit › Search… (⌘K, only
+  while the window is in front; ignored during the welcome and while a sheet is up) open one popup over the page:
+  580 wide, a little above the middle of the window, the page dimmed to 50% black behind it (a click there
+  closes it). The panel is matte black (`Color.black`, no glass) with a `hairlineStrong` edge, 16 pt corners. It
+  fades and scales in from 0.96 (fade only with Reduce Motion). A 16 pt field on top, a list of at most 372 pt
+  grouped under `SectionLabel`-style headings (Recent, Pages, Modules, Settings, Keyboard Shortcuts, Lessons,
+  Help), rows 46 high: the icon, the title (13.5 medium) with an "Off" pill for a setting of a module that's off,
+  a breadcrumb under it in `tertiaryText` 11.5 ("Modules › Now Playing › Settings", `AppSearchItem.breadcrumb`),
+  and keys on the right when it has some. A footer of keycaps says what the keys do now (↑↓ Move and ↩ Open
+  only with results; esc Clear while there's text, else Close). Before anything is typed it
+  shows the last 5 picks (this Mac only) and the pages. ↑/↓ stop at the ends, Return opens, Esc clears and then
+  closes. Everything it finds is listed in `AppSearchCatalog`. Picking one goes to its page (or the module's
+  settings sheet, or the module card while it's off). The row there is marked `.searchTarget("id")`: it scrolls
+  into view through `revealInSettings` and lights up once (a `selection` fill and `hairlineStrong` border that
+  fades out).
 - **`.appWindowStyle()`** is applied once at the root. It makes every `Toggle` a `MonochromeSwitchStyle`, every
   `Button` a `PillButtonStyle`, tints white, forces dark mode and sets the minimum size. Don't override these per
   view unless you need the prominent variant.
@@ -93,8 +109,13 @@ Each module has one card on the Modules page, built with `ModuleCard` (`AgentsMo
    name (18 bold) and its on/off switch; a summary sentence or two (13.5, `secondaryText`); four short bullet
    points in two columns (12.5 medium, 4 pt dots); and a "Try it" button with `graduationcap` that opens its
    Learn lesson.
-3. While the module is on: a hairline and a **Settings** disclosure row (48 high, chevron turns 90°). Opened,
-   its settings show as `SettingsRow`s inside `HairlineRows`.
+3. While the module is on: a hairline and a **Settings** row (48 high, chevron right), `ModuleSettingsButton`
+   (`ModuleSettingsSheet.swift`). It opens the module's settings in a sheet over the window: its symbol, "<Module>
+   settings" (18 bold) and a prominent Done (Esc or a click on the window behind it also closes it), a hairline, then the `SettingsRow`s inside
+   `HairlineRows`. The sheet is 680 wide (the page column) and scrolls past 470 pt of rows. One sheet at a time;
+   the notch's Settings… item scrolls to the card and opens it. Off-screen snapshots set `settingsSheetInline`
+   to draw the sheet under the row instead. A setting that shows something in the practice notch closes the
+   sheet first (AI Usage's "Show example").
 
 The whole card is clipped to 16 pt corners and wrapped in `.glassPanel()`. Writing for cards: the summary says
 what it's for in everyday terms, and the bullet points are things a person would notice ("A coffee cup beside
@@ -137,7 +158,10 @@ can try their settings right there.
 ## Adding a page or a module
 
 A new **page** needs a case in `AppSection` (title, SF Symbol, its place in the sidebar), its view in
-`AppWindowView`, and a picture in `AppWindowController.writeSnapshots`. Adding a case renumbers the ⌘ shortcuts
+`AppWindowView`, and a picture in `AppWindowController.writeSnapshots`. A new **setting** needs an entry in
+`AppSearchCatalog` and `.searchTarget("id")` on its row (AppSearchTests fail when the two drift apart). A row
+that shows only while another setting is on lands on that setting's row instead (`landsOn:`, no marker of its
+own); one that needs a module on says Off and goes to the module's card (`needs:`). Adding a case renumbers the ⌘ shortcuts
 of the pages after it.
 
 A new **module** shows up in the window in several places. To be finished, it needs:

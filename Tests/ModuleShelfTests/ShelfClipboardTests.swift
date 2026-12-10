@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import os
 import Testing
 @testable import ModuleShelf
 
@@ -57,6 +58,22 @@ import Testing
         let rep = try #require(NSBitmapImageRep(data: png))
         #expect(rep.pixelsWide == 2048)
         #expect(rep.pixelsHigh == 512)
+        #expect(rep.hasAlpha)
+    }
+
+    @Test func downsamplesTIFFRejectsMalformedAndDedupesRepeats() throws {
+        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 3000, pixelsHigh: 1500, bitsPerSample: 8,
+                                   samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                                   bytesPerRow: 0, bitsPerPixel: 0)!
+        let tiff = try #require(rep.tiffRepresentation)
+        let first = try #require(ShelfClipboardReader.compressedImage(tiff))
+        let second = try #require(ShelfClipboardReader.compressedImage(tiff))
+        #expect(first == second)
+        let decoded = try #require(NSBitmapImageRep(data: first))
+        #expect(decoded.pixelsWide == 2048)
+        #expect(decoded.pixelsHigh == 1024)
+        #expect(decoded.hasAlpha)
+        #expect(ShelfClipboardReader.compressedImage(Data("not an image".utf8)) == nil)
     }
 
     @Test func tooLongTextIsTooLarge() {
@@ -134,6 +151,87 @@ import Testing
         await Task.yield()
         #expect(clipboard.isRunning)
         #expect(clipboard.length == 5)
+        clipboard.setRunning(false)
+    }
+
+    @Test func encodesImagesOffMainThreadInOrderAndDropsStaleWork() async throws {
+        let board = pasteboard()
+        let release = DispatchSemaphore(value: 0)
+        let state = OSAllocatedUnfairLock(initialState: (started: 0, shouldBlock: true, offMain: false))
+        let clipboard = ShelfClipboard(directory: folder, pasteboard: board, length: 5) { data in
+            let offMain = !Thread.isMainThread
+            let shouldBlock = state.withLock { value -> Bool in
+                if offMain { value.offMain = true }
+                if value.shouldBlock {
+                    value.shouldBlock = false
+                    value.started += 1
+                    return true
+                }
+                return false
+            }
+            if shouldBlock {
+                release.wait()
+            }
+            return ShelfClipboardReader.compressedImage(data)
+        }
+        clipboard.setRunning(true)
+
+        func waitForStart(_ expected: Int) async throws {
+            for _ in 0..<200 where state.withLock({ $0.started }) < expected {
+                try await Task.sleep(for: .milliseconds(5))
+            }
+            #expect(state.withLock({ $0.started }) == expected)
+        }
+
+        board.clearContents()
+        board.setData(pngData(width: 8, height: 8), forType: .png)
+        clipboard.poll()
+        try await waitForStart(1)
+
+        // Rapid follow-up text and second image while the first image is still encoding.
+        board.clearContents()
+        board.setString("middle", forType: .string)
+        clipboard.poll()
+        board.clearContents()
+        board.setData(pngData(width: 12, height: 12), forType: .png)
+        clipboard.poll()
+        #expect(clipboard.entries.isEmpty)
+
+        release.signal()
+        for _ in 0..<200 where clipboard.entries.count < 3 {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(state.withLock { $0.offMain })
+        #expect(clipboard.entries.count == 3)
+        #expect(clipboard.entries[1].item.displayName == "middle")
+
+        // Clearing history while work is in flight drops the stale image.
+        state.withLock { $0.shouldBlock = true }
+        board.clearContents()
+        board.setData(pngData(width: 16, height: 16), forType: .png)
+        clipboard.poll()
+        try await waitForStart(2)
+        clipboard.removeAll(keepingPinned: false)
+        release.signal()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(clipboard.entries.isEmpty)
+
+        // Disabling and re-enabling while work is in flight also drops stale work.
+        state.withLock { $0.shouldBlock = true }
+        board.clearContents()
+        board.setData(pngData(width: 20, height: 20), forType: .png)
+        clipboard.poll()
+        try await waitForStart(3)
+        clipboard.setRunning(false)
+        clipboard.setRunning(true)
+        release.signal()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(clipboard.entries.isEmpty)
+
+        board.clearContents()
+        board.setString("fresh", forType: .string)
+        clipboard.poll()
+        #expect(clipboard.entries.map(\.item.displayName) == ["fresh"])
         clipboard.setRunning(false)
     }
 }

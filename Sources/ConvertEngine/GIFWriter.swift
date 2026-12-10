@@ -91,6 +91,9 @@ final class GIFWriter {
 final class GIFQuantizer {
     private(set) var indices: [UInt8]
     private var palette = [UInt8](repeating: 0, count: 768)
+    private var paletteR = [SIMD8<Int32>](repeating: .zero, count: 32)
+    private var paletteG = [SIMD8<Int32>](repeating: .zero, count: 32)
+    private var paletteB = [SIMD8<Int32>](repeating: .zero, count: 32)
     private var colours = 0
     /// Each histogram cell's moments, then (`sumMoments`) the moments of every cell up to it on all three
     /// axes. Cell 0 on each axis stays empty, so a box's lower bounds are exclusive.
@@ -236,9 +239,15 @@ final class GIFQuantizer {
         for (entry, box) in boxes.enumerated() {
             let sum = moment(box)
             let count = max(1, sum.count)
-            palette[entry * 3] = UInt8((sum.red + count / 2) / count)
-            palette[entry * 3 + 1] = UInt8((sum.green + count / 2) / count)
-            palette[entry * 3 + 2] = UInt8((sum.blue + count / 2) / count)
+            let r = UInt8((sum.red + count / 2) / count)
+            let g = UInt8((sum.green + count / 2) / count)
+            let b = UInt8((sum.blue + count / 2) / count)
+            palette[entry * 3] = r
+            palette[entry * 3 + 1] = g
+            palette[entry * 3 + 2] = b
+            paletteR[entry >> 3][entry & 7] = Int32(r)
+            paletteG[entry >> 3][entry & 7] = Int32(g)
+            paletteB[entry >> 3][entry & 7] = Int32(b)
         }
         for i in nearest.indices { nearest[i] = .max }
     }
@@ -246,20 +255,33 @@ final class GIFQuantizer {
     private func mapPixels(_ bgra: UnsafePointer<UInt8>, width: Int, height: Int, bytesPerRow: Int) {
         let colours = colours
         palette.withUnsafeBufferPointer { palette in
-            nearest.withUnsafeMutableBufferPointer { nearest in
-                indices.withUnsafeMutableBufferPointer { indices in
-                    for y in 0..<height {
-                        let row = bgra + y * bytesPerRow
-                        for x in 0..<width {
-                            let nudge = Self.dither[(y & 3) << 2 | (x & 3)]
-                            let b = min(255, max(0, Int(row[x * 4]) + nudge))
-                            let g = min(255, max(0, Int(row[x * 4 + 1]) + nudge))
-                            let r = min(255, max(0, Int(row[x * 4 + 2]) + nudge))
-                            let key = Self.key(r, g, b)
-                            if nearest[key] == .max {
-                                nearest[key] = UInt16(Self.closest(to: key, in: palette, colours: colours))
+            paletteR.withUnsafeBufferPointer { paletteR in
+                paletteG.withUnsafeBufferPointer { paletteG in
+                    paletteB.withUnsafeBufferPointer { paletteB in
+                        nearest.withUnsafeMutableBufferPointer { nearest in
+                            indices.withUnsafeMutableBufferPointer { indices in
+                                for y in 0..<height {
+                                    let row = bgra + y * bytesPerRow
+                                    for x in 0..<width {
+                                        let nudge = Self.dither[(y & 3) << 2 | (x & 3)]
+                                        let b = min(255, max(0, Int(row[x * 4]) + nudge))
+                                        let g = min(255, max(0, Int(row[x * 4 + 1]) + nudge))
+                                        let r = min(255, max(0, Int(row[x * 4 + 2]) + nudge))
+                                        let key = Self.key(r, g, b)
+                                        if nearest[key] == .max {
+                                            nearest[key] = UInt16(Self.closest(
+                                                to: key,
+                                                in: palette,
+                                                paletteR: paletteR,
+                                                paletteG: paletteG,
+                                                paletteB: paletteB,
+                                                colours: colours
+                                            ))
+                                        }
+                                        indices[y * width + x] = UInt8(nearest[key])
+                                    }
+                                }
                             }
-                            indices[y * width + x] = UInt8(nearest[key])
                         }
                     }
                 }
@@ -267,13 +289,45 @@ final class GIFQuantizer {
         }
     }
 
-    private static func closest(to key: Int, in palette: UnsafeBufferPointer<UInt8>, colours: Int) -> Int {
+    static func closest(
+        to key: Int,
+        in palette: UnsafeBufferPointer<UInt8>,
+        paletteR: UnsafeBufferPointer<SIMD8<Int32>>,
+        paletteG: UnsafeBufferPointer<SIMD8<Int32>>,
+        paletteB: UnsafeBufferPointer<SIMD8<Int32>>,
+        colours: Int
+    ) -> Int {
         // The middle of the 15-bit colour's cell.
-        let r = (key >> 10 & 31) << 3 | 4, g = (key >> 5 & 31) << 3 | 4, b = (key & 31) << 3 | 4
-        var best = 0, bestDistance = Int.max
-        for entry in 0..<colours {
-            let dr = r - Int(palette[entry * 3]), dg = g - Int(palette[entry * 3 + 1]), db = b - Int(palette[entry * 3 + 2])
+        let r = Int32((key >> 10 & 31) << 3 | 4)
+        let g = Int32((key >> 5 & 31) << 3 | 4)
+        let b = Int32((key & 31) << 3 | 4)
+        let rVec = SIMD8<Int32>(repeating: r)
+        let gVec = SIMD8<Int32>(repeating: g)
+        let bVec = SIMD8<Int32>(repeating: b)
+        var best = 0
+        var bestDistance = Int32.max
+        let chunks = colours >> 3
+        for chunk in 0..<chunks {
+            let dr = rVec &- paletteR[chunk]
+            let dg = gVec &- paletteG[chunk]
+            let db = bVec &- paletteB[chunk]
             // Eyes are most sensitive to green, least to blue.
+            let rDist = (dr &* dr) &* 3
+            let gDist = (dg &* dg) &* 4
+            let bDist = (db &* db) &* 2
+            let dist = rDist &+ gDist &+ bDist
+            if dist.min() < bestDistance {
+                let base = chunk << 3
+                for lane in 0..<8 where dist[lane] < bestDistance {
+                    bestDistance = dist[lane]
+                    best = base + lane
+                }
+            }
+        }
+        for entry in (chunks << 3)..<colours {
+            let dr = r - Int32(palette[entry * 3])
+            let dg = g - Int32(palette[entry * 3 + 1])
+            let db = b - Int32(palette[entry * 3 + 2])
             let distance = 3 * dr * dr + 4 * dg * dg + 2 * db * db
             if distance < bestDistance {
                 best = entry

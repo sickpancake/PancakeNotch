@@ -88,7 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var connectReminder = ConnectReminder(settings: agentsSettings) { [unowned self] in self.connector }
     /// Devin's cloud sessions, after the user connects a token. Asks Devin only while Agents or AI Usage is on.
     private let devinCloud = DevinCloud()
-    /// Codex cloud and GitHub's coding agent, once turned on. Asks only while Agents is on.
+    /// Grok Build's cloud agents and GitHub's coding agent, once turned on. Asks only while Agents is on.
     private let cloudAgents = CloudAgents()
     /// Exists only while Agents is switched on.
     private var agentsModule: AgentsModule?
@@ -120,7 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Load once when Notes or the app window first needs it.
     private var notesStore: NotesStore {
         if let loadedNotesStore { return loadedNotesStore }
-        let store = NotesStore()
+        let store = NotesStore(loadAsynchronously: true)
         loadedNotesStore = store
         return store
     }
@@ -210,7 +210,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if FakeBattery.path != nil { FakeBattery.watch { [weak self] in self?.keepAwake.powerChanged() } }
         #endif
-        NSApp.mainMenu = MainMenu.make(target: self, settingsAction: #selector(showSettings),
+        NSApp.mainMenu = MainMenu.make(target: self, settingsAction: #selector(showSettings), searchAction: #selector(toggleSearch),
                                        updatesAction: updates.isAvailable ? #selector(checkForUpdates) : nil)
         notchController.onOpen = { [weak self] in
             guard let self else { return }
@@ -325,6 +325,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Settings… (⌘,) and the notch's gear: the window on General.
     @objc private func showSettings() {
         appWindow.show(section: .general)
+    }
+
+    /// ⌘K: the search over the window. The menu bar only shows while the window is open.
+    @objc private func toggleSearch() {
+        appWindow.toggleSearch()
     }
 
     @objc private func checkForUpdates() {

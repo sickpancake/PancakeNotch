@@ -106,11 +106,11 @@ struct NotesView: View {
                     .transition(.opacity)
                 }
                 NotchRoundButton(symbol: "square.and.pencil", label: String(localized: "New Note", comment: "Notes"), size: 24) {
-                    module.newNote()
+                    if !module.store.isFull { module.newNote() }
                 }
-                .disabled(module.store.isFull)
                 .opacity(module.store.isFull ? 0.4 : 1)
                 .help(module.store.isFull ? Text("Notes is full. Delete a note to add one.") : Text("New Note (⌘N)"))
+                .accessibilityHint(module.store.isFull ? Text("Notes is full. Delete a note to add one.") : Text("New Note (⌘N)"))
             }
             .notchBandRightSide(width: layout.bandSideWidth)
             .animation(.easeInOut(duration: 0.2), value: module.showsSearchField)
@@ -298,9 +298,10 @@ private struct NotesRow: View {
 
     /// The text after the title, starting near the first match while searching, or when it was edited.
     private var previewText: AttributedString {
-        guard !note.preview.isEmpty else { return AttributedString(NotesText.when(note.modified, now: module.store.now)) }
-        guard search.scope == .titleAndText else { return AttributedString(note.preview) }
-        return NotesText.highlighted(search.snippet(of: note.preview), search: search)
+        let preview = note.preview
+        guard !preview.isEmpty else { return AttributedString(NotesText.when(note.modified, now: module.store.now)) }
+        guard search.scope == .titleAndText else { return AttributedString(preview) }
+        return NotesText.highlighted(search.snippet(of: preview, maxLength: 160), search: search)
     }
 }
 

@@ -577,14 +577,18 @@ public final class NotchViewModel {
                                 isOn: true, isFavorite: favorite, isFavoriteWithoutRoom: favorite && !tabbed.contains(id),
                                 waitsForYou: module.waitsForYou)
         }
-        guard !homeLeavesOutMissing else { return on }
-        let off = ModuleArrangement.knownModules.filter { id in !modules.contains { $0.moduleID == id } }.map { id in
+        let off: [LibraryEntry] = homeLeavesOutMissing ? [] : ModuleArrangement.knownModules.filter { id in !modules.contains { $0.moduleID == id } }.map { id in
             let info = ModuleCatalog.info(id)
             return LibraryEntry(id: id, title: info.title, symbol: info.symbol,
                                 status: String(localized: "Off", comment: "Library: a switched-off module's tile"),
                                 isOn: false, isFavorite: false, isFavoriteWithoutRoom: false, waitsForYou: false)
         }
-        return arrangement.sorted(on + off) { $0.id }
+        let ranked = arrangement.sorted(on + off) { $0.id }
+        guard let tileOrder = library.tileOrder else { return ranked }
+        return ranked.enumerated().sorted { a, b in
+            let left = tileOrder.firstIndex(of: a.element.id) ?? .max, right = tileOrder.firstIndex(of: b.element.id) ?? .max
+            return left == right ? a.offset < b.offset : left < right
+        }.map(\.element)
     }
 
     /// The Library's tiles for the words typed: matching names first, then other words, in ranking order.
@@ -682,8 +686,9 @@ public final class NotchViewModel {
             showLibraryNote(.barFull)
             return false
         }
+        if showsLibrary, library.tileOrder == nil { library.tileOrder = arrangement.order }
         withAnimation(motion.reducesMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.3, dampingFraction: 0.85)) {
-            arrangement.toggleFavorite(moduleID)
+            arrangement.toggleFavorite(moduleID, switchedOn: Set(modules.map(\.moduleID)))
         }
         return true
     }
@@ -1520,11 +1525,11 @@ public final class NotchViewModel {
     /// `duration`, not by opening the notch. Shown where the notch can show, like `requestAttention`; not
     /// while Mission Control is up (the ear tells instead). Hovering holds the strip; clicking opens it.
     public func requestPeek(from module: any NotchModule, for duration: Duration, revealsInFullScreen: Bool) {
-        guard modules.contains(where: { $0 === module }), !isMissionControlActive() else { return }
         if let presentPeek {
+            guard modules.contains(where: { $0 === module }), !isMissionControlActive() else { return }
             presentPeek(module.moduleID, duration, revealsInFullScreen)
         } else {
-            peek(module, for: duration)
+            peek(module, for: duration, revealOverFullScreen: revealsInFullScreen)
         }
     }
 
@@ -1738,6 +1743,7 @@ public final class NotchViewModel {
         Self.logger.debug("State \(self.state.rawValue, privacy: .public) → \(newState.rawValue, privacy: .public)")
         let opening = newState == .expanded
         let closing = state == .expanded
+        if closing { library.tileOrder = nil }
         transitionID += 1
         let id = transitionID
         fitWindow?(max(state, newState))

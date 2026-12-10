@@ -29,7 +29,8 @@ final class LiveUsageSources {
     private let ledger: UsageLedger?
     private var visible = false
     private var scanning = false
-    private var scanAgain = false
+    private var pendingFullScan = false
+    private var pendingPaths: Set<String> = []
     /// Keep Codex's temporary process apart from the initial history import.
     private var refreshCodexAfterScan = false
     /// Drops totals that arrive after a newer question.
@@ -209,11 +210,16 @@ final class LiveUsageSources {
         let paths = accounts.flatMap { account in
             (account.tool == .claude ? ["projects"] : ["sessions", "archived_sessions"]).map { account.folder.appending(path: $0).path }
         }
-        historyWatcher = FolderWatcher(paths: paths, latency: 2, queue: queue) { [weak self] changed in
+        historyWatcher = FolderWatcher(paths: paths, latency: 2, queue: queue, onBatch: { [weak self] batch in
+            if batch.needsFullScan {
+                Task { @MainActor in self?.scan() }
+                return
+            }
             // A missing folder means its parent is watched: ignore everything but the logs.
-            guard changed.contains(where: { $0.hasSuffix(".jsonl") }) else { return }
-            Task { @MainActor in self?.scan() }
-        }
+            let changed = batch.paths.filter { $0.hasSuffix(".jsonl") }
+            guard !changed.isEmpty else { return }
+            Task { @MainActor in self?.scan(paths: changed) }
+        })
     }
 
     private func stopWatchingHistory() {
@@ -223,23 +229,30 @@ final class LiveUsageSources {
     }
 
     /// Reads whatever the logs gained since last time, then asks for the totals again. One read at a time;
-    /// changes during a read start another after it.
-    private func scan() {
+    /// changes during a read are queued and scanned after it. Passing `paths` limits routine watcher batches
+    /// to those paths; `nil` runs an authoritative full scan.
+    private func scan(paths: [String]? = nil) {
         guard let ledger, !stopped, !accounts.isEmpty else { return }
         guard !scanning else {
-            scanAgain = true
+            if let paths {
+                if !pendingFullScan { pendingPaths.formUnion(paths) }
+            } else {
+                pendingFullScan = true
+                pendingPaths.removeAll()
+            }
             return
         }
         scanning = true
         let shown = accounts.map { UsageLedger.Account(id: $0.id, tool: $0.tool, folder: $0.folder) }
         queue.async { [weak self] in
-            let files = ledger.unread(shown)
+            let files = paths.map { ledger.unread(shown, changedPaths: $0) } ?? ledger.unread(shown)
             let total = files.reduce(0) { $0 + $1.unread }
             var done: UInt64 = 0
             var reported = -1
+            var historyChanged = false
             for file in files {
                 guard !ledger.cancelled.withLock({ $0 }) else { break }
-                ledger.read(file)
+                if ledger.read(file) { historyChanged = true }
                 done += file.unread
                 // Every 2%, for a read big enough to take a moment.
                 let percent = Int(Double(done) / Double(max(total, 1)) * 50)
@@ -252,19 +265,27 @@ final class LiveUsageSources {
                     }
                 }
             }
-            Task { @MainActor [weak self] in self?.scanned() }
+            let changed = historyChanged
+            Task { @MainActor [weak self] in self?.scanned(historyChanged: changed) }
         }
     }
 
-    private func scanned() {
+    private func scanned(historyChanged: Bool) {
         scanning = false
         guard !stopped else { return }
         center.setFirstReadProgress(nil)
-        center.historyChanged()
-        center.refreshTotals()
-        if scanAgain, visible {
-            scanAgain = false
+        if historyChanged {
+            center.historyChanged()
+            center.refreshTotals()
+        }
+        if visible, pendingFullScan {
+            pendingFullScan = false
+            pendingPaths.removeAll()
             scan()
+        } else if visible, !pendingPaths.isEmpty {
+            let next = Array(pendingPaths)
+            pendingPaths.removeAll()
+            scan(paths: next)
         } else if visible, refreshCodexAfterScan {
             refreshCodexAfterScan = false
             refreshLimits()

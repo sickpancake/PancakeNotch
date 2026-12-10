@@ -13,7 +13,7 @@ struct ModulesView: View {
     let context: AppContext
     /// Opens a module's lesson on Learn.
     let openLesson: (LessonID) -> Void
-    /// Modules whose "Settings" dropdown is open.
+    /// Modules whose settings sheet is open (several only in snapshots, which draw them inline).
     @State private var openSettings: Set<String>
     /// The AI tools found on this Mac, for the offer to switch on Agents and AI Usage.
     @State private var foundTools: [AgentTool] = []
@@ -39,8 +39,9 @@ struct ModulesView: View {
                         .transition(.opacity)
                 }
                 YourModulesCard(context: context) { moduleID in showSettings(moduleID, proxy: proxy) }
+                    .searchTarget("modules.yourModules", cornerRadius: 24, inset: -8)
                 NowPlayingModuleCard(context: context, showsSettings: settingsBinding("nowPlaying")) { openLesson(.nowPlaying) }
-                    .id(Self.cardAnchor("nowPlaying"))
+                    .searchTarget(Self.cardAnchor("nowPlaying"), scrolls: false, cornerRadius: 16, inset: 0)
                 ShelfModuleCard(
                     preferences: context.preferences,
                     arrangement: context.arrangement,
@@ -49,23 +50,17 @@ struct ModulesView: View {
                     screenshots: context.screenshots,
                     showsSettings: settingsBinding("shelf")
                 ) { openLesson(.shelf) }
-                    .id(Self.cardAnchor("shelf"))
-                AgentsModuleCard(context: context, showsSettings: settingsBinding("agents")) { service in
-                    Task { @MainActor in
-                        withAnimation(reduceMotion ? nil : animation) { proxy.scrollTo(Self.cloudKeyAnchor(service), anchor: .center) }
-                    }
-                } learn: {
-                    openLesson(.agents)
-                }
-                .id(Self.cardAnchor("agents"))
+                    .searchTarget(Self.cardAnchor("shelf"), scrolls: false, cornerRadius: 16, inset: 0)
+                AgentsModuleCard(context: context, showsSettings: settingsBinding("agents")) { openLesson(.agents) }
+                    .searchTarget(Self.cardAnchor("agents"), scrolls: false, cornerRadius: 16, inset: 0)
                 AIUsageModuleCard(context: context, showsSettings: settingsBinding("aiUsage")) { openLesson(.aiUsage) }
-                    .id(Self.cardAnchor("aiUsage"))
+                    .searchTarget(Self.cardAnchor("aiUsage"), scrolls: false, cornerRadius: 16, inset: 0)
                 TimerModuleCard(context: context, showsSettings: settingsBinding("timer")) { openLesson(.timer) }
-                    .id(Self.cardAnchor("timer"))
+                    .searchTarget(Self.cardAnchor("timer"), scrolls: false, cornerRadius: 16, inset: 0)
                 KeepAwakeModuleCard(context: context, showsSettings: settingsBinding("keepAwake")) { openLesson(.keepAwake) }
-                    .id(Self.cardAnchor("keepAwake"))
+                    .searchTarget(Self.cardAnchor("keepAwake"), scrolls: false, cornerRadius: 16, inset: 0)
                 NotesModuleCard(context: context, showsSettings: settingsBinding("notes")) { openLesson(.notes) }
-                    .id(Self.cardAnchor("notes"))
+                    .searchTarget(Self.cardAnchor("notes"), scrolls: false, cornerRadius: 16, inset: 0)
             }
             .onAppear {
                 foundTools = context.detectTools()
@@ -75,18 +70,16 @@ struct ModulesView: View {
         }
     }
 
-    /// The scroll target for a module's "Settings" dropdown.
-    static func settingsAnchor(_ moduleID: String) -> String { "settings-\(moduleID)" }
     /// The scroll target for a module's card.
     static func cardAnchor(_ moduleID: String) -> String { "card-\(moduleID)" }
     static func cloudKeyAnchor(_ service: CloudService) -> String { "cloud-key-\(service.rawValue)" }
 
     /// The notch asked for a module's card (its Settings… or Turn On… item): its settings when it's on, the
-    /// card with its switch when it's off.
+    /// card with its switch when it's off. A search for the module itself shows just the card.
     private func showFocusedModule(proxy: ScrollViewProxy) {
         guard let moduleID = context.navigation.focusedModule else { return }
         context.navigation.focusedModule = nil
-        if context.isEnabled(moduleID) {
+        if context.navigation.focusShowsSettings, context.isEnabled(moduleID) {
             showSettings(moduleID, proxy: proxy)
         } else {
             Task { @MainActor in
@@ -108,13 +101,10 @@ struct ModulesView: View {
         )
     }
 
-    /// Opens a module's settings and scrolls them into view, past its preview.
+    /// Opens a module's settings sheet, with its card behind it so closing lands there.
     private func showSettings(_ moduleID: String, proxy: ScrollViewProxy) {
-        withAnimation(animation) { _ = openSettings.insert(moduleID) }
-        // Once the rows are in the layout, so the scroll lands on them.
-        Task { @MainActor in
-            withAnimation(animation) { proxy.scrollTo(Self.settingsAnchor(moduleID), anchor: .top) }
-        }
+        openSettings = [moduleID] // one sheet at a time
+        withAnimation(animation) { proxy.scrollTo(Self.cardAnchor(moduleID), anchor: .top) }
     }
 }
 
@@ -154,6 +144,7 @@ private struct YourModulesCard: View {
                         .labelsHidden()
                 }
             }
+            .searchTarget("modules.swapSides")
             SettingsRow(
                 title: String(localized: "How the spots work"),
                 subtitle: String(localized: "Which module shows beside the notch, and why.")
@@ -163,6 +154,7 @@ private struct YourModulesCard: View {
                         .labelStyle(TrailingIconLabelStyle())
                 }
             }
+            .searchTarget("modules.spots")
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: arrangement.order)
         .onDisappear { dragging = nil; dropTarget = nil }
@@ -173,7 +165,7 @@ private struct YourModulesCard: View {
         let order = String(localized: "Drag a module or use its arrows to reorder. Usually the first two that are active get the spots beside the notch; some modules have a set spot.")
         let favorites = switch navigation {
         case .tabsAndMenu:
-            String(localized: "Favorites (★) get a tab in the open notch's bar, as many as fit. Every module is in the Library.")
+            String(localized: "Favorites (★) get a tab in the open notch's bar, as many as fit, and a new one moves up below the others (never into the first two spots). Every module is in the Library.")
         case .menu:
             String(localized: "Favorites (★) get a tab when the open notch shows Home and tabs (Notch settings). Every module is in the Library.")
         case .tabs:
@@ -248,7 +240,13 @@ private struct ModuleListRow: View {
             .accessibilityLabel(Text("\(info.title) settings"))
             .accessibilityHint(Text("Opens the settings further down this page."))
             Button {
-                withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { arrangement.toggleFavorite(moduleID) }
+                let before = arrangement.rank(of: moduleID)
+                withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { arrangement.toggleFavorite(moduleID, switchedOn: Set(ModuleArrangement.knownModules.filter(context.isEnabled))) }
+                // A new favorite can move up the list: say where it went, like the arrows do.
+                let after = arrangement.rank(of: moduleID)
+                if after != before {
+                    AccessibilityNotification.Announcement(String(localized: "\(info.title), now number \(after + 1)")).post()
+                }
             } label: {
                 Image(systemName: isFavorite ? "star.fill" : "star")
                     .font(.app(size: 13, weight: .semibold))
@@ -538,14 +536,8 @@ private struct NowPlayingModuleCard: View {
 
             if settings.isEnabled {
                 AppPalette.hairline.frame(height: 1)
-                SettingsDisclosure(isOpen: showsSettings, label: String(localized: "Now Playing settings")) {
-                    withAnimation(animation) { showsSettings.toggle() }
-                }
-                .id(ModulesView.settingsAnchor("nowPlaying"))
-                if showsSettings {
-                    AppPalette.hairline.frame(height: 1)
+                ModuleSettingsButton(title: String(localized: "Now Playing"), symbol: "music.note", isPresented: $showsSettings) {
                     NowPlayingSettingsRows(settings: settings, center: context.nowPlaying)
-                        .transition(.opacity)
                 }
             }
         }
@@ -601,6 +593,7 @@ struct NowPlayingSettingsRows: View {
                 }
             }
         }
+        .searchTarget("nowPlaying.connection")
         SettingsRow(
             title: String(localized: "Show album art and sound bars beside the notch"),
             subtitle: String(localized: "While a song plays or is paused. Off keeps the notch closed until you open it.")
@@ -608,6 +601,7 @@ struct NowPlayingSettingsRows: View {
             Toggle(String(localized: "Show album art and sound bars beside the notch"), isOn: $settings.showsInEars)
                 .labelsHidden()
         }
+        .searchTarget("nowPlaying.ears")
         soundBarsRows
         SettingsRow(
             title: String(localized: "Show each new song for a moment"),
@@ -616,6 +610,7 @@ struct NowPlayingSettingsRows: View {
             Toggle(String(localized: "Show each new song for a moment"), isOn: $settings.peeksOnSongChange)
                 .labelsHidden()
         }
+        .searchTarget("nowPlaying.peek")
         SettingsRow(
             title: String(localized: "Time on the right"),
             subtitle: String(localized: "You can also click the time in the notch to switch.")
@@ -626,6 +621,7 @@ struct NowPlayingSettingsRows: View {
                 selection: $settings.showsRemainingTime
             )
         }
+        .searchTarget("nowPlaying.time")
         IgnoredAppsRow(settings: settings, center: center)
     }
 
@@ -662,6 +658,7 @@ extension NowPlayingSettingsRows {
                 selection: $settings.soundBars
             )
         }
+        .searchTarget("nowPlaying.soundBars")
         // Without the ears there are no bars: say so instead of offering choices that do nothing.
         .disabled(!settings.showsInEars)
         .onChange(of: settings.soundBars) { _, style in
@@ -860,6 +857,7 @@ private struct IgnoredAppsRow: View {
                 .buttonStyle(PillButtonStyle())
                 .fixedSize()
             }
+            .searchTarget("nowPlaying.ignored")
             if !settings.ignoredApps.isEmpty {
                 VStack(spacing: 6) {
                     ForEach(settings.ignoredApps, id: \.self) { bundleID in
@@ -959,34 +957,6 @@ struct ModuleAbout: View {
     }
 }
 
-/// A card's "Settings" dropdown header, with a chevron that turns when open.
-struct SettingsDisclosure: View {
-    let isOpen: Bool
-    let label: String
-    let toggle: () -> Void
-
-    var body: some View {
-        Button(action: toggle) {
-            HStack {
-                Text("Settings")
-                    .font(.app(size: 13.5, weight: .semibold))
-                Spacer(minLength: 8)
-                Image(systemName: "chevron.right")
-                    .font(.app(size: 12, weight: .semibold))
-                    .foregroundStyle(AppPalette.secondaryText)
-                    .rotationEffect(.degrees(isOpen ? 90 : 0))
-            }
-            .padding(.horizontal, AppMetrics.cardInset)
-            .frame(height: 48)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(label))
-        .accessibilityValue(Text(isOpen ? String(localized: "Shown") : String(localized: "Hidden")))
-        .accessibilityHint(Text("Shows or hides the settings."))
-    }
-}
-
 // MARK: Shelf
 
 /// The Shelf in one container: a working notch with example items to try, what the Shelf does with
@@ -1031,15 +1001,11 @@ private struct ShelfModuleCard: View {
 
             if settings.isEnabled {
                 AppPalette.hairline.frame(height: 1)
-                settingsToggle
-                if showsSettings {
-                    AppPalette.hairline.frame(height: 1)
+                ModuleSettingsButton(title: String(localized: "Shelf"), symbol: "tray", isPresented: $showsSettings) {
                     ShelfSettingsRows(settings: settings, store: store, screenshots: screenshots)
-                        .transition(.opacity)
                 }
             }
         }
-        // While the dropdown closes, the card shrinks over the rows instead of them spilling out.
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .glassPanel()
     }
@@ -1092,13 +1058,6 @@ private struct ShelfModuleCard: View {
             .accessibilityHint(Text("Opens a hands-on Shelf lesson on the Learn page."))
         }
     }
-
-    private var settingsToggle: some View {
-        SettingsDisclosure(isOpen: showsSettings, label: String(localized: "Shelf settings")) {
-            withAnimation(animation) { showsSettings.toggle() }
-        }
-        .id(ModulesView.settingsAnchor("shelf"))
-    }
 }
 
 /// The Shelf's settings (ADR-0013), as rows with hairlines between them.
@@ -1142,6 +1101,7 @@ private struct ShelfSettingsRows: View {
             // The question is about the items it names: ask again if they change.
             .onChange(of: clearable) { confirmingClear = false }
         }
+        .searchTarget("shelf.onShelf")
         SettingsRow(
             title: String(localized: "Pinned items"),
             subtitle: pinnedSubtitle
@@ -1149,6 +1109,7 @@ private struct ShelfSettingsRows: View {
             Button(String(localized: "Unpin All")) { store.setPinned(store.items.map(\.id), false) }
                 .disabled(store.pinnedCount == 0)
         }
+        .searchTarget("shelf.pinned")
         SettingsRow(
             title: String(localized: "Clear all keeps pinned items"),
             subtitle: String(localized: "Off: Clear all removes pinned items too. Pinned items are never cleared after a while, or after you drag them out.")
@@ -1156,6 +1117,7 @@ private struct ShelfSettingsRows: View {
             Toggle(String(localized: "Clear all keeps pinned items"), isOn: $settings.clearAllKeepsPinned)
                 .labelsHidden()
         }
+        .searchTarget("shelf.clearKeepsPinned")
         ShelfScreenshotsRow(settings: settings, screenshots: screenshots)
         SettingsRow(
             title: String(localized: "Dragging a file to the top"),
@@ -1170,6 +1132,7 @@ private struct ShelfSettingsRows: View {
                 selection: $settings.dragToTop
             )
         }
+        .searchTarget("shelf.dragToTop")
         SettingsRow(
             title: String(localized: "Dragging files out"),
             subtitle: String(localized: "Copy leaves the original where it is. Move works like Finder: same disk moves, another disk copies.")
@@ -1180,6 +1143,7 @@ private struct ShelfSettingsRows: View {
                 selection: $settings.dragOutMode
             )
         }
+        .searchTarget("shelf.dragOut")
         SettingsRow(
             title: String(localized: "Remove items after dragging them out"),
             subtitle: String(localized: "Off keeps them on the Shelf so you can drop them again. Pinned items always stay.")
@@ -1187,6 +1151,7 @@ private struct ShelfSettingsRows: View {
             Toggle(String(localized: "Remove items after dragging them out"), isOn: $settings.removeAfterDragOut)
                 .labelsHidden()
         }
+        .searchTarget("shelf.removeAfterDrag")
         SettingsRow(
             title: String(localized: "Adding something already there"),
             subtitle: String(localized: "What happens when you drop an item that's already on the Shelf.")
@@ -1201,6 +1166,7 @@ private struct ShelfSettingsRows: View {
                 selection: $settings.duplicatePolicy
             )
         }
+        .searchTarget("shelf.duplicates")
         SettingsRow(
             title: String(localized: "Clear the Shelf after"),
             subtitle: String(localized: "Older items are removed the next time the notch opens. Pinned items stay.")
@@ -1216,6 +1182,7 @@ private struct ShelfSettingsRows: View {
                 selection: $settings.autoClear
             )
         }
+        .searchTarget("shelf.autoClear")
         SettingsRow(
             title: String(localized: "Paste with ⌘V"),
             subtitle: String(localized: "In the open Shelf, ⌘V adds the files, pictures, links or text you copied. It works once the Shelf has the keyboard: open it with your shortcut, or click it first.")
@@ -1223,6 +1190,7 @@ private struct ShelfSettingsRows: View {
             Toggle(String(localized: "Paste with ⌘V"), isOn: $settings.pasteEnabled)
                 .labelsHidden()
         }
+        .searchTarget("shelf.paste")
         SettingsRow(
             title: String(localized: "Show AirDrop while dragging"),
             subtitle: String(localized: "Drop on it to send right away, without keeping the item.")
@@ -1230,6 +1198,7 @@ private struct ShelfSettingsRows: View {
             Toggle(String(localized: "Show AirDrop while dragging"), isOn: $settings.showsAirDropZone)
                 .labelsHidden()
         }
+        .searchTarget("shelf.airDrop")
         SettingsRow(
             title: String(localized: "Show the Shelf's count beside the notch"),
             subtitle: String(localized: "When it holds \(ShelfStore.nearlyFullCount) items or more, and for a moment after you drop something.")
@@ -1237,6 +1206,7 @@ private struct ShelfSettingsRows: View {
             Toggle(String(localized: "Show the Shelf's count beside the notch"), isOn: $settings.showsInEars)
                 .labelsHidden()
         }
+        .searchTarget("shelf.count")
         SettingsRow(
             title: String(localized: "Remember what I copy"),
             subtitle: String(localized: "Keeps your last few copies of text, links and images in the Shelf's Clipboard row. Passwords are skipped, and nothing is kept after PancakeNotch quits.")
@@ -1244,6 +1214,7 @@ private struct ShelfSettingsRows: View {
             Toggle(String(localized: "Remember what I copy"), isOn: $settings.remembersCopies)
                 .labelsHidden()
         }
+        .searchTarget("shelf.clipboard")
         if settings.remembersCopies {
             SettingsRow(
                 title: String(localized: "Copies to keep"),
@@ -1289,6 +1260,7 @@ private struct ShelfScreenshotsRow: View {
                     .labelsHidden()
             }
         }
+        .searchTarget("shelf.screenshots")
     }
 
     private var isOn: Bool { settings.catchesScreenshots && settings.isEnabled }
@@ -1320,6 +1292,7 @@ private struct ShelfConvertSettingsRows: View {
             Toggle(String(localized: "Convert files"), isOn: $settings.convertEnabled)
                 .labelsHidden()
         }
+        .searchTarget("shelf.convert")
         if settings.convertEnabled {
             SettingsRow(
                 title: String(localized: "Save converted files"),

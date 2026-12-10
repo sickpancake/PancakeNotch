@@ -33,6 +33,7 @@ public final class AgentsModule: NotchModule {
     /// How long the pointer rests on a row before it opens, so sweeping across the list doesn't make
     /// rows jump.
     static let previewDelay: Duration = .milliseconds(350)
+    @ObservationIgnored var previewDelay: Duration = AgentsModule.previewDelay
     /// Whether this copy peeks for alerts. The center tells one module, so Home's live copy doesn't.
     @ObservationIgnored private let peeks: Bool
     /// Rendering off-screen: a plain list instead of a scroll view.
@@ -190,8 +191,9 @@ public final class AgentsModule: NotchModule {
             if previewed != threadID { previewed = nil }
             previewWait?.cancel()
             guard previewed == nil else { return }
+            let delay = previewDelay
             previewWait = Task { [weak self] in
-                try? await Task.sleep(for: Self.previewDelay)
+                try? await Task.sleep(for: delay)
                 guard !Task.isCancelled, let self, self.hovered == threadID, self.reviewing == nil,
                       self.center.threads.contains(where: { $0.id == threadID }) else { return }
                 self.previewed = threadID

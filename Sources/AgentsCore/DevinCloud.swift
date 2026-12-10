@@ -7,8 +7,8 @@ import Observation
 /// Devin's API. Off until connected, and it asks only when there's a reason to:
 /// - when connecting, when the Agents list or AI Usage comes on screen, and when the user comes back to
 ///   the Mac or switches apps (at most every two minutes);
-/// - and, only while a session works or waits for the user, once a minute (one sleeping Task).
-/// With every session finished and nobody looking, it doesn't ask at all.
+/// - and, only while a session works, once a minute (one sleeping Task).
+/// With every session inactive and nobody looking, it doesn't ask at all.
 @MainActor
 @Observable
 public final class DevinCloud {
@@ -36,11 +36,10 @@ public final class DevinCloud {
     @ObservationIgnored private weak var usage: UsageCenter?
     @ObservationIgnored private var token: String?
     @ObservationIgnored private var identity: DevinCloudIdentity?
-    /// The threads it put in the Agents list, and whether the last check saw each one still going.
+    /// The threads it put in the Agents list.
     @ObservationIgnored private var shownIDs: Set<String> = []
-    /// The cloud sessions that were waiting on the user, kept over relaunches so a session that
-    /// fell asleep while waiting still shows "!".
-    @ObservationIgnored private var waitingIDs: Set<String>
+    /// Local dismissal times, kept across relaunches to recognize later results.
+    @ObservationIgnored private var clearedIDs: [String: Date]
     @ObservationIgnored private var actions: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var hasCheckedOnce = false
     @ObservationIgnored private var lastCheck: Date?
@@ -51,8 +50,6 @@ public final class DevinCloud {
 
     /// While a session works.
     nonisolated static let workingGap: TimeInterval = 60
-    /// While sessions only wait for the user.
-    nonisolated static let waitingGap: TimeInterval = 120
     /// After Devin asked to slow down, or couldn't be reached while something runs.
     nonisolated static let slowGap: TimeInterval = 300
     /// The least time between checks caused by switching apps or waking.
@@ -64,7 +61,7 @@ public final class DevinCloud {
     nonisolated static let idPrefix = "devin-cloud:"
     private static let connectedKey = "devinCloud.connected"
     private static let userNameKey = "devinCloud.userName"
-    private static let waitingKey = "devinCloud.waiting"
+    private static let clearedKey = "devinCloud.cleared"
 
     public convenience init() {
         self.init(defaults: .standard, store: DevinKeychain(), send: DevinCloudAPI.ephemeralSend)
@@ -89,7 +86,8 @@ public final class DevinCloud {
         let connected = defaults.bool(forKey: Self.connectedKey)
         phase = connected ? .connected : .notConnected
         userName = connected ? defaults.string(forKey: Self.userNameKey) : nil
-        waitingIDs = connected ? Set(defaults.stringArray(forKey: Self.waitingKey) ?? []) : []
+        clearedIDs = connected ? (defaults.dictionary(forKey: Self.clearedKey) as? [String: Date] ?? [:]) : [:]
+        defaults.removeObject(forKey: "devinCloud.waiting")
     }
 
     // MARK: Connecting
@@ -160,8 +158,8 @@ public final class DevinCloud {
         let removed = store.delete()
         defaults.removeObject(forKey: Self.connectedKey)
         defaults.removeObject(forKey: Self.userNameKey)
-        defaults.removeObject(forKey: Self.waitingKey)
-        waitingIDs = []
+        defaults.removeObject(forKey: Self.clearedKey)
+        clearedIDs = [:]
         for task in actions.values { task.cancel() }
         actions.removeAll()
         phase = .notConnected
@@ -193,9 +191,11 @@ public final class DevinCloud {
         if agents !== self.agents {
             forgetShown()
             self.agents?.onListShown = nil
+            self.agents?.onFinishedCleared = nil
             self.agents?.quickReplySenders[Self.idPrefix] = nil
             self.agents = agents
             agents?.onListShown = { [weak self] in self?.checkIfOlder(than: Self.lookGap) }
+            agents?.onFinishedCleared = { [weak self] ids in self?.recordCleared(ids) }
             agents?.quickReplySenders[Self.idPrefix] = { [weak self] id, reply in self?.send(reply, to: id) }
         }
         if usage !== self.usage {
@@ -345,47 +345,38 @@ public final class DevinCloud {
             return .init(id: session.sessionId, title: Self.title(session), started: started, acus: session.acusConsumed ?? 0)
         }, updatedAt: now, isComplete: complete))
 
-        var stillGoing = false, working = false
+        var working = false
         if let agents {
             var seen: Set<String> = []
+            var cleared = clearedIDs.filter { now.timeIntervalSince($0.value) < Self.history }
             for session in sessions {
                 guard let mapped = session.agentStatus else { continue }
                 var (status, reason) = mapped
                 let id = Self.idPrefix + session.sessionId
                 let previous = agents.thread(id)
                 let changed = min(now, session.updatedAt ?? now)
-                // A session that fell asleep while waiting still needs a reply, even after a relaunch.
-                if session.isAsleep {
-                    let need: AgentNeed? = if case .needsYou(let waiting)? = previous?.status { waiting } else { nil }
-                    if need != nil || waitingIDs.contains(session.sessionId) {
-                        status = .needsYou(need ?? .input)
-                        reason = String(localized: "Asleep, waiting for you", comment: "Devin cloud session: paused while it waited for the user")
-                    } else if previous?.status == .done {
-                        (status, reason) = (.done, nil)
-                    }
+                if session.isAsleep, previous?.status == .done { (status, reason) = (.done, nil) }
+                if status == .working { working = true }
+                if let clearedAt = cleared[id] {
+                    // Devin can resume and finish entirely between checks.
+                    let finishedSinceClear = (status == .done || status == .failed)
+                        && session.updatedAt != nil && changed > clearedAt
+                    guard status == .working || finishedSinceClear else { continue }
+                    cleared.removeValue(forKey: id)
                 }
                 // A session that finished a while before it was first seen isn't news.
                 if previous == nil, status.isFinished, now.timeIntervalSince(changed) > AgentsCenter.keepAfterSeen { continue }
                 seen.insert(id)
-                if status.needsYou {
-                    waitingIDs.insert(session.sessionId)
-                } else {
-                    waitingIDs.remove(session.sessionId)
-                }
-                if !status.isFinished, !session.isAsleep { stillGoing = true }
-                if status == .working { working = true }
                 // Working rows count from the start; the others from when they began waiting or stopped.
                 let at = previous == nil && status == .working ? (session.createdAt ?? changed) : changed
                 agents.apply(.init(
                     id: id, tool: .devin, at: at, title: Self.title(session),
-                    status: status, request: .some(status.needsYou ? reason : nil),
-                    project: Self.byline(session, reason: status.needsYou ? nil : reason),
+                    status: status, project: Self.byline(session, reason: reason),
                     hostName: String(localized: "the cloud", comment: "Where a cloud agent runs, after 'Devin in'"),
                     link: .some(session.link),
-                    pullRequest: .some(status.isFinished ? session.pullRequest : nil),
+                    pullRequest: .some(session.finishedPullRequest),
                     quickReplies: actions[id] == nil ? Self.replies(for: status) : [],
-                    // The first look shows what's going on without popping up, except for what needs you.
-                    quietly: !hasCheckedOnce && !status.needsYou
+                    quietly: !hasCheckedOnce
                 ))
             }
             // A session gone from the list (archived, deleted) while it still ran is over.
@@ -397,11 +388,21 @@ public final class DevinCloud {
                 }
             }
             shownIDs.formUnion(seen)
-            defaults.set(waitingIDs.sorted(), forKey: Self.waitingKey)
+            if cleared != clearedIDs {
+                clearedIDs = cleared
+                defaults.set(cleared, forKey: Self.clearedKey)
+            }
         }
         hasCheckedOnce = true
         if working { schedule(after: Self.workingGap) }
-        else if stillGoing { schedule(after: Self.waitingGap) }
+    }
+
+    private func recordCleared(_ ids: [String]) {
+        let devinIDs = ids.filter { $0.hasPrefix(Self.idPrefix) }
+        guard !devinIDs.isEmpty else { return }
+        let now = Date()
+        for id in devinIDs { clearedIDs[id] = now }
+        defaults.set(clearedIDs, forKey: Self.clearedKey)
     }
 
     private static func replies(for status: AgentStatus) -> [AgentQuickReply] {
@@ -446,8 +447,6 @@ public final class DevinCloud {
             }
             guard let self, !Task.isCancelled else { return }
             self.actions[id] = nil
-            self.waitingIDs.remove(session)
-            self.defaults.set(self.waitingIDs.sorted(), forKey: Self.waitingKey)
             if reply == .archive {
                 self.agents?.forget(id)
             } else {
@@ -465,7 +464,7 @@ public final class DevinCloud {
         agents?.setQuickReplyFeedback(message, replies: Self.replies(for: thread.status), for: thread.id)
     }
 
-    /// A check is planned (something runs or waits).
+    /// A check is planned.
     var hasScheduledCheck: Bool { next != nil }
 
     private func schedule(after seconds: TimeInterval) {
