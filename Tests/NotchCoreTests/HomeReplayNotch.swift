@@ -104,6 +104,68 @@ extension HomeReplayNotch {
         m.close(); m.home.layout = m.home.layout.removing(.battery)
         m.open(); #expect(m.homePage == 0)
     }
+
+    /// The remembered page is the stored page the person was looking at, not only its place after
+    /// earlier empty pages disappear; emptying it chooses the nearest page left.
+    @Test func removingPagesKeepsIdentityAndChoosesNearest() async {
+        let m = model()
+        m.home.layout = HomeLayout(placements: [
+            HomePlacement(kind: .clock, size: .small, slot: .init(page: 0, column: 0, row: 0)),
+            HomePlacement(kind: .battery, size: .small, slot: .init(page: 1, column: 0, row: 0)),
+            HomePlacement(kind: .timer, size: .small, slot: .init(page: 2, column: 0, row: 0))
+        ])
+        m.open(); m.showHomePage(1)
+        #expect(m.homePages[m.homePage] == 1)
+        let threePages = m.home.layout
+        m.home.layout = threePages.removing(.clock)
+        for _ in 0..<5 { await Task.yield() }
+        #expect(m.homePages[m.homePage] == 1)
+        m.home.layout = threePages
+        for _ in 0..<5 { await Task.yield() }
+        m.home.layout = threePages.removing(.battery)
+        for _ in 0..<5 { await Task.yield() }
+        #expect(m.homePages[m.homePage] == 0)
+    }
+
+    /// A saved sparse layout starts on its only page; filling an earlier page later doesn't pull Home
+    /// away from it.
+    @Test func initiallySparseHomeKeepsItsOnlyPage() async {
+        let settings = HomeSettings()
+        settings.layout = HomeLayout(placements: [
+            HomePlacement(kind: .battery, size: .small, slot: .init(page: 2, column: 0, row: 0))
+        ])
+        let layout = NotchLayout(geometry: .simulated(in: CGRect(x: 0, y: 0, width: 1512, height: 982)))
+        let m = NotchViewModel(layout: layout, home: settings)
+        m.modules = [RankedModule("timer")]
+        m.home.opening = .home
+        m.open()
+        #expect(m.homePages[m.homePage] == 2)
+        m.home.layout = HomeLayout(placements: [
+            HomePlacement(kind: .clock, size: .small, slot: .init(page: 0, column: 0, row: 0)),
+            HomePlacement(kind: .battery, size: .small, slot: .init(page: 2, column: 0, row: 0))
+        ])
+        for _ in 0..<5 { await Task.yield() }
+        #expect(m.homePages[m.homePage] == 2)
+    }
+
+    /// Once Home has fallen back because its page went away, putting a widget back later must not
+    /// jump away from the fallback page.
+    @Test func readdingARemovedPageDoesNotResurrectIt() async {
+        let m = model()
+        m.home.layout = HomeLayout(placements: [
+            HomePlacement(kind: .clock, size: .small, slot: .init(page: 0, column: 0, row: 0)),
+            HomePlacement(kind: .battery, size: .small, slot: .init(page: 1, column: 0, row: 0))
+        ])
+        m.open(); m.showHomePage(1)
+        m.home.layout = m.home.layout.removing(.battery)
+        #expect(m.homePage == 0)
+        for _ in 0..<5 { await Task.yield() }
+        m.home.layout = HomeLayout(placements: [
+            HomePlacement(kind: .clock, size: .small, slot: .init(page: 0, column: 0, row: 0)),
+            HomePlacement(kind: .battery, size: .small, slot: .init(page: 1, column: 0, row: 0))
+        ])
+        #expect(m.homePage == 0)
+    }
 }
 
 
