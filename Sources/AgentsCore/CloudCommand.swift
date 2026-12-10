@@ -1,8 +1,8 @@
 import Foundation
 import os
 
-/// Runs a coding service's own command-line tool for a moment (issue #55): `codex cloud list` for Codex
-/// cloud, `gh agent-task list` and `gh pr checks` for GitHub. Each tool uses its own sign-in, so
+/// Runs a coding service's own command-line tool for a moment (issue #55): `gh agent-task list` and
+/// `gh pr checks` for GitHub. Each tool uses its own sign-in, so
 /// PancakeNotch never sees a token. Blocking, so it runs on a background queue.
 enum CloudCommand {
     /// How long a tool gets to answer before it's stopped.
@@ -17,7 +17,7 @@ enum CloudCommand {
     }
 
     enum Program: String, Sendable {
-        case gh, codex
+        case gh
     }
 
     /// Runs `program` with `arguments`; nil when the program isn't installed or couldn't start.
@@ -79,10 +79,7 @@ enum CloudCommand {
     /// Find the tool directly in supported install locations.
     static func binary(_ program: Program, home: URL) -> URL? {
         switch program {
-        case .codex:
-            return CodexLimitsRequest.binary(home: home)
-        case .gh:
-            return ghBinary(in: ghFolders(home: home))
+        case .gh: ghBinary(in: ghFolders(home: home))
         }
     }
 

@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 import Observation
 
-/// Grok Build's (once Cursor's) cloud agents, Codex cloud tasks and GitHub's coding agent in the Agents list (issue #55),
+/// Grok Build's (once Cursor's) cloud agents and GitHub's coding agent in the Agents list (issue #55),
 /// after the user turns each on in Settings: read through the service's own command-line tool, or
 /// through its API with a key of the user's (`CloudAccountAPI`). Also the CI checks of the pull
 /// requests finished cloud agents made (Devin's too), read with the GitHub CLI.
@@ -222,7 +222,6 @@ public final class CloudAgents {
     static func missing(_ service: CloudService) -> String {
         switch service {
         case .cursor: String(localized: "Connect with a Grok Build API key", comment: "Grok Build cloud agents in Settings: no key is stored")
-        case .codex: String(localized: "Install Codex, then sign in with ChatGPT", comment: "Codex cloud in Settings: the Codex CLI or app isn't on this Mac")
         case .github: String(localized: "Couldn't find the GitHub CLI (gh). Install it in a standard location, or connect with a token instead.", comment: "GitHub Copilot in Settings: gh was not found")
         }
     }
@@ -230,26 +229,12 @@ public final class CloudAgents {
     static func signedOut(_ service: CloudService) -> String {
         switch service {
         case .cursor: String(localized: "Connect with a Grok Build API key", comment: "Grok Build cloud agents in Settings: no key is stored")
-        case .codex: String(localized: "Sign in to Codex with ChatGPT first", comment: "Codex cloud in Settings: codex cloud list failed")
         case .github: String(localized: "Sign in with gh auth login first", comment: "GitHub coding agent in Settings: gh agent-task list failed")
         }
     }
 
     /// Why the tool's list didn't work, going by what it printed: not always "signed out".
     static func failed(_ service: CloudService, saying message: String) -> String {
-        if service == .codex {
-            // Codex says "Not signed in" for a sign-in with an API key too: its cloud only takes ChatGPT's.
-            if message.localizedCaseInsensitiveContains("Not signed in") {
-                return String(localized: "Codex isn't signed in with ChatGPT. Run codex login in Terminal and pick ChatGPT (an API key can't list cloud tasks).", comment: "Codex cloud in Settings: codex cloud list said it isn't signed in")
-            }
-            if message.contains("401") || message.contains("403") {
-                return String(localized: "Codex's ChatGPT sign-in was turned down. Run codex login in Terminal again.", comment: "Codex cloud in Settings: the saved sign-in expired or has no access")
-            }
-            if message.localizedCaseInsensitiveContains("unrecognized subcommand") || message.localizedCaseInsensitiveContains("unexpected argument") {
-                return String(localized: "This Codex is too old to list its cloud tasks. Update Codex, then try again.", comment: "Codex cloud in Settings: codex has no cloud list --json")
-            }
-            return String(localized: "Codex couldn't list its cloud tasks. Run codex cloud list in Terminal to see why.", comment: "Codex cloud in Settings: codex cloud list failed for another reason")
-        }
         guard service == .github else { return signedOut(service) }
         if message.localizedCaseInsensitiveContains("unknown command") {
             return String(localized: "This GitHub CLI is too old to list Copilot's tasks. Update it (brew upgrade gh), then try again.", comment: "GitHub Copilot in Settings: gh has no agent-task command")
@@ -331,7 +316,6 @@ public final class CloudAgents {
                     switch service {
                     case .cursor: return .lost(String(localized: "Use a Grok Build API key starting with crsr_.", comment: "Grok Build could not use this saved or pasted key"))
                     case .github: return .lost(String(localized: "Use a fine-grained GitHub token starting with github_pat_.", comment: "Copilot could not use this saved or pasted token"))
-                    case .codex: return .lost(Self.missing(service))
                     }
                 case .rejected, .forbidden: return .lost(Self.turnedDown(service, error))
                 case .slowDown(let until): return .later(until: until ?? Date(timeIntervalSinceNow: Self.unavailableGap))

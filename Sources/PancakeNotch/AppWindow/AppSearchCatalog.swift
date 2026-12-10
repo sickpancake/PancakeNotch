@@ -239,7 +239,7 @@ enum AppSearchCatalog {
             moduleSetting("agents.connect", String(localized: "Connect your tools"),
                           String(localized: "hooks, Claude Code, Codex, Cursor, Devin, connect, disconnect", comment: "Search words")),
             moduleSetting("agents.cloud", String(localized: "Cloud accounts"),
-                          String(localized: "Devin cloud, Grok Build, GitHub Copilot, Codex cloud, token, API key, Keychain", comment: "Search words")),
+                          String(localized: "Devin cloud, Grok Build, GitHub Copilot, token, API key, Keychain", comment: "Search words")),
             moduleSetting("agents.nameBy", String(localized: "Name agents by"),
                           String(localized: "title, last message, branch, names", comment: "Search words")),
             moduleSetting("agents.underName", String(localized: "Under the name"),
