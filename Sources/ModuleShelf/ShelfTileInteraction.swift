@@ -5,7 +5,7 @@ import SwiftUI
 /// Invisible AppKit layer over a tile (or the drag-all handle, `itemID == nil`) that handles clicks,
 /// the right-click menu, Quick Look and dragging items out. SwiftUI draws the tile underneath.
 ///
-/// Clicks: one click shows the item in the tall notch, ⌘/⇧-click selects.
+/// Clicks: one click shows the item in the tall notch, a double-click opens a file, ⌘/⇧-click selects.
 struct ShelfTileInteraction: NSViewRepresentable {
     let module: ShelfModule
     let itemID: UUID?
@@ -65,10 +65,39 @@ final class ShelfTileNSView: NSView, NSDraggingSource {
 
     override func mouseUp(with event: NSEvent) {
         if narrowSelectionOnMouseUp, let itemID { module.click(itemID, modifiers: []) }
-        if expandOnMouseUp, let itemID { module.openDetail(itemID) }
+        if expandOnMouseUp, let itemID {
+            module.openDetail(itemID)
+            Self.watchSecondClick(on: itemID, module: module)
+        }
         narrowSelectionOnMouseUp = false
         expandOnMouseUp = false
         mouseDownEvent = nil
+    }
+
+    // MARK: Double-click opens the file
+    //
+    // One click shows the preview at once, with no wait to see if a second click comes. If it does,
+    // the preview has already taken the tile's place, so a one-shot monitor catches that next
+    // mouse-down: macOS marks it `clickCount == 2` only within the user's double-click speed and
+    // distance. Then the file opens and the preview steps back to the tiles.
+
+    private nonisolated(unsafe) static var secondClickMonitor: Any?
+
+    private static func watchSecondClick(on itemID: UUID, module: ShelfModule) {
+        if let old = secondClickMonitor { NSEvent.removeMonitor(old) }
+        secondClickMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak module] event in
+            let isDoubleClick = event.clickCount == 2 && event.modifierFlags.intersection([.command, .shift]).isEmpty
+            let opened = MainActor.assumeIsolated { () -> Bool in
+                if let monitor = secondClickMonitor { NSEvent.removeMonitor(monitor) }
+                secondClickMonitor = nil
+                guard isDoubleClick, let module, module.detailID == itemID,
+                      let item = module.detailItem, item.isFile else { return false }
+                module.open([item])
+                module.closeDetail()
+                return true
+            }
+            return opened ? nil : event
+        }
     }
 
     override func mouseDragged(with event: NSEvent) {
