@@ -12,12 +12,14 @@ struct SidebarSearchButton: View {
 
     var body: some View {
         Button(action: open) {
-            HStack(spacing: 6) {
+            // Same columns as the sidebar rows, so the icon and word line up with theirs.
+            HStack(spacing: SidebarRow.iconSpacing) {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.app(size: 13, weight: .medium))
+                    .frame(width: SidebarRow.iconWidth)
                     .accessibilityHidden(true)
                 Text("Search")
-                    .font(.app(size: 13))
+                    .font(.app(size: 13.5, weight: .medium))
                 Spacer(minLength: 4)
                 Text("⌘K")
                     .font(.app(size: 11.5, weight: .medium))
@@ -25,11 +27,11 @@ struct SidebarSearchButton: View {
             }
             .foregroundStyle(isHovered ? AppPalette.secondaryText : AppPalette.tertiaryText)
             .padding(.horizontal, 10)
-            .frame(height: 30)
-            .background(isHovered ? AppPalette.selection : AppPalette.hover, in: .rect(cornerRadius: 8, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+            .frame(height: 32)
+            .background(Color.black, in: .rect(cornerRadius: 9, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
                 .strokeBorder(isHovered ? AppPalette.hairlineStrong : AppPalette.hairline))
-            .contentShape(.rect(cornerRadius: 8))
+            .contentShape(.rect(cornerRadius: 9))
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
