@@ -353,6 +353,8 @@ private struct DevinCloudRow: View {
     /// The token being pasted; nil when not connecting.
     @State private var draft: String?
     @State private var failure: String?
+    /// Disconnect was clicked once: a second click removes the token.
+    @State private var confirmingDisconnect = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -389,9 +391,14 @@ private struct DevinCloudRow: View {
                         .accessibilityLabel(Text("Connect Devin cloud"))
                 } else if cloud.phase == .connected {
                     ConnectedBadge()
-                    Button(String(localized: "Disconnect")) { cloud.disconnect() }
-                        .accessibilityLabel(Text("Disconnect Devin cloud"))
-                        .accessibilityHint(Text("Removes the token from the Keychain. Your sessions stay on Devin."))
+                    // Two clicks, like Clear Shelf: the token leaves the Keychain.
+                    Button(confirmingDisconnect ? String(localized: "Disconnect?", comment: "Second click confirms disconnecting and removing the key")
+                           : String(localized: "Disconnect")) {
+                        if confirmingDisconnect { cloud.disconnect() }
+                        confirmingDisconnect.toggle()
+                    }
+                    .accessibilityLabel(confirmingDisconnect ? Text("Disconnect Devin cloud?") : Text("Disconnect Devin cloud"))
+                    .accessibilityHint(Text("Removes the token from the Keychain. Your sessions stay on Devin."))
                 } else {
                     Button(String(localized: "Connect…")) {
                         failure = nil
@@ -404,6 +411,7 @@ private struct DevinCloudRow: View {
         }
         .animation(.easeInOut(duration: 0.2), value: draft != nil)
         .settingsRowPadding()
+        .onChange(of: cloud.phase) { confirmingDisconnect = false }
     }
 
     private var subtitle: String {
@@ -721,6 +729,8 @@ private struct CloudServiceRow: View {
     let revealKey: () -> Void
     /// The key being pasted; nil when not connecting with one.
     @State private var draft: String?
+    /// Disconnect was clicked once: a second click removes the key.
+    @State private var confirmingDisconnect = false
 
     var body: some View {
         let state = cloud.state(service)
@@ -794,15 +804,21 @@ private struct CloudServiceRow: View {
         .animation(.easeInOut(duration: 0.2), value: state)
         .animation(.easeInOut(duration: 0.2), value: draft != nil)
         .settingsRowPadding()
+        .onChange(of: state) { confirmingDisconnect = false }
     }
 
     /// "Disconnect" removes a key; "Turn Off" only stops using the command-line tool.
     @ViewBuilder
     private func offButton(usesKey: Bool) -> some View {
         if usesKey {
-            Button(String(localized: "Disconnect")) { cloud.turnOff(service) }
-                .accessibilityLabel(Text("Disconnect \(service.name)"))
-                .accessibilityHint(Text("Removes the key from the Keychain. Your agents stay on the service."))
+            // Two clicks, like Clear Shelf: the key leaves the Keychain.
+            Button(confirmingDisconnect ? String(localized: "Disconnect?", comment: "Second click confirms disconnecting and removing the key")
+                   : String(localized: "Disconnect")) {
+                if confirmingDisconnect { cloud.turnOff(service) }
+                confirmingDisconnect.toggle()
+            }
+            .accessibilityLabel(confirmingDisconnect ? Text("Disconnect \(service.name)?") : Text("Disconnect \(service.name)"))
+            .accessibilityHint(Text("Removes the key from the Keychain. Your agents stay on the service."))
         } else {
             Button(String(localized: "Turn Off")) { cloud.turnOff(service) }
                 .accessibilityLabel(Text("Turn off \(service.name)"))

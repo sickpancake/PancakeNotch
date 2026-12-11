@@ -9,6 +9,8 @@ struct UsageHubSettings: View {
     @State private var name = ""
     @State private var token = ""
     @State private var problem: String?
+    /// The hub whose Disconnect was clicked once: a second click removes its key.
+    @State private var confirmingDisconnect: UsageHub.ID?
     @FocusState private var focusesAddress: Bool
 
     var body: some View {
@@ -40,8 +42,16 @@ struct UsageHubSettings: View {
                         Button(String(localized: "Refresh")) { hubs.refresh(hub) }
                             .disabled(reading?.isRefreshing == true)
                             .accessibilityLabel(Text("Refresh \(EmailPrivacy.masked(hub.name))"))
-                        Button(String(localized: "Disconnect")) { problem = hubs.disconnect(hub) }
-                            .accessibilityLabel(Text("Disconnect \(EmailPrivacy.masked(hub.name))"))
+                        // Two clicks, like Clear Shelf: the key leaves the Keychain.
+                        let confirming = confirmingDisconnect == hub.id
+                        Button(confirming ? String(localized: "Disconnect?", comment: "Second click confirms disconnecting and removing the key")
+                               : String(localized: "Disconnect")) {
+                            if confirming { problem = hubs.disconnect(hub) }
+                            confirmingDisconnect = confirming ? nil : hub.id
+                        }
+                        .accessibilityLabel(confirming ? Text("Disconnect \(EmailPrivacy.masked(hub.name))?")
+                                            : Text("Disconnect \(EmailPrivacy.masked(hub.name))"))
+                        .accessibilityHint(Text("Removes the key from the Keychain."))
                     }
                 }
             }
