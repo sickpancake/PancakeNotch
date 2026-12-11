@@ -145,6 +145,7 @@ struct AppSearchPanel: View {
             let count = search.results.count
             AccessibilityNotification.Announcement(count == 0
                 ? String(localized: "No results")
+                : count == 1 ? String(localized: "1 result")
                 : String(localized: "\(count) results")).post()
         }
     }

@@ -93,7 +93,9 @@ struct UsageHubSettings: View {
         if reading?.isRefreshing == true { return String(localized: "\(address) · Refreshing…") }
         if let problem = reading?.problem { return String(localized: "\(address) · \(problem)") }
         if let reading, reading.checkedAt != nil {
-            return String(localized: "\(address) · \(reading.accounts.count) linked accounts")
+            let count = reading.accounts.count
+            return count == 1 ? String(localized: "\(address) · 1 linked account")
+                : String(localized: "\(address) · \(count) linked accounts")
         }
         return hub.name == address ? hub.kind.label : "\(address) · \(hub.kind.label)"
     }
