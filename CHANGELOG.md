@@ -5,26 +5,29 @@ so write them for people using the app: short, plain, no code talk.
 
 ## Unreleased
 
+## 0.7.0
+
+**This is a beta.** PancakeNotch is still being tested, so expect bugs: some things may not work as they should yet. If something goes wrong, please report it on GitHub.
+
 - **Search the PancakeNotch window with ⌘K.** Click Search at the top of the sidebar, or press ⌘K, to find any setting, module, lesson or Help topic. Typos and other words work too, like "music" for Now Playing. Pick a result to go straight there, and the setting lights up for a moment. Your last few picks show first.
-- **Lower CPU in Now Playing, faster AI Usage imports and snappier Notes search.** Keeping the notch open while music plays uses far less CPU and battery, first-time AI Usage log imports finish much faster, and searching long notes highlights previews more quickly.
 - **Home opens where you left it.** Reopening the notch shows the Home page you were last on, instead of always the first.
+- **Module settings open in a sheet.** Choosing Settings for a module opens its controls in a focused sheet in the PancakeNotch window.
+- **Number keys are easier to learn.** Rest the pointer on a tab to see its name and number key, like "Shelf — press 1". VoiceOver reads the key too.
+- **Open Shelf files faster.** In the Shelf, double-click a file tile, or select files and press ⌘O, to open them in their default apps.
+- **Notes are quicker to use.** Press ⌘N inside a note to start the next one, and click a note in the large Notes widget to open it.
+- **Usage hubs in AI Usage.** Connect CLIProxyAPI or an HTTP quota source under AI Usage settings, and the accounts and quota windows it reports appear in the notch, with percent left and reset times when the hub reports them. Keys stay in your Keychain.
 - **Grok Build cloud agents and Copilot sign-in in Agents.** Agents settings now has a Cloud accounts section: connect Devin, Grok Build (Cursor's cloud agents, renamed) and GitHub Copilot there, and their cloud agents show up next to your other agents. Grok Build and Copilot take a key you paste, kept in your Keychain; Copilot still works with the GitHub CLI too. The open Agents list has a Cloud accounts button that takes you there.
-- **Cleared Devin cloud sessions stay cleared.** A session paused for a reply or approval counts as stopped. After you click Clear finished, it stays hidden until Devin starts working again.
-- **Stop a running Devin cloud session, archive a finished one.** A running session's row has Stop, which puts it to sleep. Once it's done or stopped the button is Archive, which archives it in Devin and takes it off the list.
-- **The GitHub CLI is found in more places.** PancakeNotch now checks common locations for `gh`, including MacPorts, Nix, mise and asdf. It tells you when `gh` is too old or signed in with a token.
-- **Copilot with a token says what GitHub answered.** Its row in Cloud accounts now shows how many tasks GitHub lists for the token, so an empty list is plain to see.
-- **An expired key shows up in Agents.** When Grok Build or GitHub turns your key down (a token past its expiry date, say), a failed row in the Agents list says so, and Cloud accounts says to make a new one.
-- **The GitHub token steps are spelled out.** Cloud accounts and Help now say which permission to tick: Agent tasks, under Repository permissions, Read-only.
-- **Key links go to the right page.** Make a token in Devin, Grok Build or GitHub now opens the page where the key is made.
+- **Control Devin cloud sessions from Agents.** A session paused for a reply or approval counts as stopped. Stop puts a running session to sleep, Archive archives a finished one in Devin and takes it off the list, and cleared sessions stay hidden until Devin starts working again. The Continue quick reply is gone; open the session in Devin to answer.
+- **Cloud accounts explain themselves.** Rows show how many tasks the service lists, expired keys say to make a new one, GitHub token steps name the permission to tick (Agent tasks, under Repository permissions, Read-only), and key links open the page where the key is made. The GitHub CLI is found in more places, including MacPorts, Nix, mise and asdf.
 - **Copied API keys stay out of the Shelf's clipboard history.** A Devin, Grok Build or GitHub key you copy to paste into Cloud accounts isn't kept.
-- **Cloud accounts say more and link out.** Each row shows how many tasks the service lists, with a link to the service's own page (its keys, or your GitHub token's permissions) and one to Help.
 - **Codex cloud is gone from Cloud accounts.** New versions of Codex no longer let other apps list your cloud tasks, so it couldn't work anymore. Codex running on your Mac still shows up in Agents as before.
+- **Faster everywhere.** Keeping the notch open while music plays uses far less CPU and battery. AI Usage imports and scans, long notes, Agents widgets, Shelf clipboard images, and PDF and GIF conversions all move faster.
+- **Help is easier to browse.** The Help site now has a page for each topic, with search and breadcrumbs.
+- **New favorites keep the notch steady.** Adding a favorite moves it up just below your other favorites without taking the first two places, so the modules beside the notch stay where they were.
+- **Copy Version in About.** About now has a Copy Version button for bug reports and support.
 - **Icons beside the notch have more room.** Status icons and counts stay readable when several modules are active.
 - **Install from the ZIP.** Unzip PancakeNotch.zip and move PancakeNotch to Applications.
-- **Long notes feel faster.** Notes with lots of text now show titles and title-only search results without reading the whole note first, and unchanged search highlights aren't found again.
-- **Searching long notes is quicker.** Notes with lots of text now answer each keystroke faster.
-- **⌘N makes a new note while you write.** Press ⌘N inside a note to start the next one; the note you were writing keeps its text.
-- **The keyboard goes back after the notch.** Closing the notch after typing in it returns typing to the app you were using.
+- **Fixes and polish.** Long video times fit in Now Playing, a paused timer keeps its ring colour, Notes highlights land in the right place with emoji and accented letters, Codex is found in your own Applications folder, closing the notch after typing returns typing to the app you were using, and ⌘/⇧ clicks on Shelf tiles no longer close the notch.
 
 ## 0.6.0
 
