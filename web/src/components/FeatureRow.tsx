@@ -13,15 +13,16 @@ type Feature = { title: string; line: string; art: ReactNode; top?: boolean; fre
 
 const FEATURES: Feature[] = [
   { title: 'Now Playing', line: 'Music from any app: the cover and sound bars beside the notch, the controls inside.', art: <NowPlayingArt />, top: true },
-  { title: 'Library', line: 'Every module in one place, a swipe from Home. Search, star favorites, open any one.', art: <LibraryArt />, fresh: true },
-  { title: 'Notes', line: 'Jot things down right in the notch. Pin, search with ⌘F, and drop text files in.', art: <NotesArt /> },
-  { title: 'Shelf', line: 'Drop files right at the top edge, or paste them. Pin what matters, and catch screenshots.', art: <ShelfArt />, fresh: true },
+  { title: 'Library', line: 'Every module in one place, a swipe from Home. Search, star favorites, open any one.', art: <LibraryArt /> },
+  { title: 'Notes', line: 'Jot things down right in the notch. Pin, search with ⌘F, and press ⌘N for the next one.', art: <NotesArt />, fresh: true },
+  { title: 'Shelf', line: 'Drop files right at the top edge, or paste them. Double-click or press ⌘O to open one.', art: <ShelfArt />, fresh: true },
   { title: 'Convert', line: 'Turn pictures, PDFs, sound and video into another format in one click.', art: <ConvertArt /> },
-  { title: 'Timers and Stopwatch', line: 'Name several timers or keep laps. Each shades to yellow, orange, then red as it runs out.', art: <TimerArt />, top: true, fresh: true },
+  { title: 'Timers and Stopwatch', line: 'Name several timers or keep laps. Each shades to yellow, orange, then red as it runs out.', art: <TimerArt />, top: true },
   { title: 'Keep Awake', line: 'Keep your Mac and its screen awake while your agents work.', art: <KeepAwakeArt /> },
-  { title: 'Agents', line: 'Claude Code, Codex, Cursor and Devin, local or in the cloud. It spots Devin and offers to connect it.', art: <AgentsArt />, fresh: true },
-  { title: 'AI Usage', line: 'Your Claude and Codex limits and tokens, and the ACUs your Devin sessions use.', art: <UsageArt /> },
-  { title: 'Home', line: 'Every module as a widget, in the open notch. Drag them where you want.', art: <MenuArt /> },
+  { title: 'Agents', line: 'Claude Code, Codex, Cursor and Devin, plus cloud agents from Devin, Grok Build and Copilot.', art: <AgentsArt />, fresh: true },
+  { title: 'AI Usage', line: 'Claude and Codex limits, Devin ACUs, and quota accounts from connected usage hubs.', art: <UsageArt />, fresh: true },
+  { title: 'Home', line: 'Every module as a widget, in the open notch. It opens on the page you were last on.', art: <MenuArt />, fresh: true },
+  { title: 'Window search', line: 'Press ⌘K in the PancakeNotch window to find any setting, module, lesson or Help topic.', art: <WindowSearchArt />, fresh: true },
   { title: 'Statistics', line: 'What you listen to, and how light the app stays.', art: <StatsArt /> },
   { title: 'Full screen', line: 'Steps aside while you watch a video.', art: <FullScreenArt /> },
   { title: 'Reduce motion', line: 'Fades instead of springs and still sound bars. Follows your Mac’s setting too.', art: <ReduceMotionArt /> },
@@ -273,6 +274,38 @@ function LibraryArt() {
             <span key={i} className="h-10 rounded-xl border border-dashed border-white/30" />
           ),
         )}
+      </div>
+    </div>
+  )
+}
+
+/** The PancakeNotch window's ⌘K search: a field and results over the sidebar. */
+function WindowSearchArt() {
+  const rows = [26, 18, 22]
+  return (
+    <div aria-hidden="true" className={cn('flex w-[14.5rem] gap-2.5 rounded-2xl p-3', SURFACE)}>
+      <div className="flex w-11 flex-none flex-col gap-1.5 pt-1">
+        {[0, 1, 2, 3].map((row) => (
+          <span key={row} className="h-5 rounded-md bg-[#1f1f1f]" />
+        ))}
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex h-7 items-center gap-2 rounded-full bg-[#1f1f1f] px-2.5">
+          <svg viewBox="0 0 24 24" className="size-3 fill-none stroke-current stroke-2 text-white/50" strokeLinecap="round">
+            <circle cx="10.5" cy="10.5" r="6" />
+            <path d="m15 15 4.5 4.5" />
+          </svg>
+          <span className="h-1.5 w-14 rounded-full bg-white/18" />
+          <kbd className="ml-auto rounded-md bg-black/40 px-1.5 py-0.5 font-sans text-[10px] leading-none text-white/60">⌘K</kbd>
+        </div>
+        <div className="mt-2.5 space-y-1.5">
+          {rows.map((width, i) => (
+            <div key={i} className={cn('flex h-7 items-center gap-2 rounded-lg px-2', i === 0 ? 'bg-white/14' : 'bg-[#1f1f1f]')}>
+              <span className="size-3 rounded-sm bg-white/25" />
+              <span className="h-1.5 rounded-full bg-white/25" style={{ width }} />
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   )

@@ -45,8 +45,9 @@ const QUESTIONS: { question: string; answer: ReactNode }[] = [
         Agents follows Claude Code and Codex with no setup, and Cursor and Devin once you connect them (it offers
         to connect Devin when it finds it on your Mac). Connect
         Claude Code, Codex or Devin, and you can Allow or Deny their requests from the notch. Cloud agents show up
-        too: Devin cloud sessions, Codex cloud and GitHub’s coding agent. AI Usage shows how much of your Claude
-        and Codex limits is left, and the ACUs Devin used. <More href={`${HELP}agents/overview/`}>How Agents works</More>
+        too: Devin cloud sessions, Grok Build cloud agents and Copilot’s tasks on GitHub, with Stop and Archive for
+        Devin cloud. AI Usage shows how much of your Claude and Codex limits is left, Devin’s ACUs and connected
+        usage hubs. <More href={`${HELP}agents/overview/`}>How Agents works</More>
       </>
     ),
   },
@@ -54,8 +55,9 @@ const QUESTIONS: { question: string; answer: ReactNode }[] = [
     question: 'Why does macOS warn me the first time?',
     answer: (
       <>
-        PancakeNotch isn’t notarized by Apple, because that needs a paid developer account. You confirm it once in
-        System Settings, and updates don’t need it again. <More href={`${HELP}getting-started/install/`}>The steps</More>
+        The download is a ZIP: unzip it and move PancakeNotch to Applications. PancakeNotch isn’t notarized by Apple,
+        because that needs a paid developer account, so you confirm it once in System Settings; updates don’t need it
+        again. <More href={`${HELP}getting-started/install/`}>The steps</More>
       </>
     ),
   },
@@ -63,8 +65,9 @@ const QUESTIONS: { question: string; answer: ReactNode }[] = [
     question: 'Does it collect anything?',
     answer: (
       <>
-        No analytics, no tracking and no account. Your history stays on your Mac, and the once-a-day update check
-        can be switched off. <More href={`${HELP}privacy-and-support/privacy/`}>Privacy, in full</More>
+        No analytics, no tracking and no PancakeNotch account. Your history stays on your Mac, and the once-a-day
+        update check can be switched off. Keys for cloud accounts and usage hubs stay in your Keychain and go only
+        to the service you connect. <More href={`${HELP}privacy-and-support/privacy/`}>Privacy, in full</More>
       </>
     ),
   },
