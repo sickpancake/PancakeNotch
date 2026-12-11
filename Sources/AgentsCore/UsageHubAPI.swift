@@ -68,7 +68,18 @@ struct UsageHubAPI: Sendable {
         }
     }
 
-    private func request(_ url: URL, token: String?, body: ProxyCall? = nil) async throws -> Data {
+    /// Takes one linked account off a CLIProxyAPI hub. `accountID` is the auth file's name when the
+    /// hub provides one, or its id on older hubs.
+    func disconnectAccount(_ accountID: String, hub: UsageHub, token: String?) async throws {
+        guard hub.kind == .cliProxyAPI, let token, !token.isEmpty else { throw UsageHubError.missingToken }
+        let management = hub.url.appending(path: "v0/management/auth-files")
+        guard var parts = URLComponents(url: management, resolvingAgainstBaseURL: false) else { throw UsageHubError.invalidURL }
+        parts.queryItems = [URLQueryItem(name: "name", value: accountID)]
+        guard let url = parts.url else { throw UsageHubError.invalidURL }
+        _ = try await request(url, token: token, method: "DELETE")
+    }
+
+    private func request(_ url: URL, token: String?, body: ProxyCall? = nil, method: String = "GET") async throws -> Data {
         try Task.checkCancellation()
         var request = URLRequest(url: url)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -77,6 +88,8 @@ struct UsageHubAPI: Sendable {
             request.httpMethod = "POST"
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONEncoder().encode(body)
+        } else {
+            request.httpMethod = method
         }
         let (data, response) = try await send(request)
         guard let http = response as? HTTPURLResponse, http.url == url else { throw UsageHubError.unavailable }
@@ -234,7 +247,7 @@ struct UsageHubAPI: Sendable {
         let failed: Int?
         let id_token: Identity?
 
-        var identifier: String { id ?? name ?? "" }
+        var identifier: String { name ?? id ?? "" }
 
         var isAPIKey: Bool {
             ["api_key", "apikey", "api-key"].contains(account_type?.lowercased() ?? "")
