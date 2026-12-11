@@ -97,6 +97,7 @@ public final class UsageHubs {
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let read: @Sendable (UsageHub, String?) async throws -> [UsageHubAccount]
+    @ObservationIgnored private let deleteAccount: @Sendable (UsageHub, String, String?) async throws -> Void
     @ObservationIgnored private let tokenStore: @MainActor (UUID) -> any UsageHubTokenStore
     @ObservationIgnored private var tasks: [UUID: Task<Void, Never>] = [:]
 
@@ -107,10 +108,14 @@ public final class UsageHubs {
          tokenStore: @escaping @MainActor (UUID) -> any UsageHubTokenStore = { id in
              DevinKeychain(service: "io.github.sickpancake.PancakeNotch.usage-hub",
                            label: "PancakeNotch: AI Usage hub", account: id.uuidString)
+         },
+         deleteAccount: @escaping @Sendable (UsageHub, String, String?) async throws -> Void = { hub, accountID, token in
+             try await UsageHubAPI().disconnectAccount(accountID, hub: hub, token: token)
          }) {
         self.defaults = defaults
         self.read = read
         self.tokenStore = tokenStore
+        self.deleteAccount = deleteAccount
         if let data = defaults.data(forKey: Self.defaultsKey),
            let saved = try? JSONDecoder().decode([UsageHub].self, from: data) {
             connections = saved
@@ -144,6 +149,35 @@ public final class UsageHubs {
         readings.removeValue(forKey: hub.id)
         connections.removeAll { $0.id == hub.id }
         return nil
+    }
+
+    /// Takes one linked account off a CLIProxyAPI hub, then removes it from the reading here.
+    public func disconnect(_ account: UsageHubAccount, from hub: UsageHub) async -> String? {
+        guard connections.contains(hub), hub.kind == .cliProxyAPI else { return nil }
+        let token: String?
+        do {
+            token = hub.hasToken ? try tokenStore(hub.id).read() : nil
+        } catch {
+            readings[hub.id, default: Reading()].problem = UsageHubError.keychain.message
+            return UsageHubError.keychain.message
+        }
+        guard !hub.hasToken || token != nil else {
+            readings[hub.id, default: Reading()].problem = UsageHubError.missingToken.message
+            return UsageHubError.missingToken.message
+        }
+        do {
+            // A refresh already in flight can have read the account before the hub forgets it.
+            tasks.removeValue(forKey: hub.id)?.cancel()
+            readings[hub.id]?.isRefreshing = false
+            try await deleteAccount(hub, account.id, token)
+            readings[hub.id]?.accounts.removeAll { $0.id == account.id }
+            readings[hub.id]?.problem = nil
+            return nil
+        } catch {
+            let message = (error as? UsageHubError ?? .unavailable).message
+            readings[hub.id, default: Reading()].problem = message
+            return message
+        }
     }
 
     public func refreshAll() {

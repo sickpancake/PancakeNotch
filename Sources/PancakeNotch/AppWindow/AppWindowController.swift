@@ -277,6 +277,18 @@ extension AppWindowController {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background(AppPalette.background)
         try render("aiusage-card", rootView: usageCard.appWindowStyle(), size: CGSize(width: 1000, height: 1500))
+        // The usage hub form is PancakeNotch controls, not the system's picker and fields. This center
+        // is never started, so it does not read real accounts.
+        let snapshotUsage = UsageCenter(settings: agentsSettings, stats: nil)
+        if let hubs = snapshotUsage.hubs {
+            let hubForm = UsageHubSettings(hubs: hubs, adding: true)
+                .frame(width: 760)
+                .glassPanel()
+                .padding(24)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .background(AppPalette.background)
+            try render("aiusage-hub-form", rootView: hubForm.appWindowStyle(), size: CGSize(width: 820, height: 700))
+        }
         try render("learn-agents", section: .learn, lesson: .agents)
         try render("learn-aiusage", section: .learn, lesson: .aiUsage)
         try render("learn-timer", section: .learn, lesson: .timer)

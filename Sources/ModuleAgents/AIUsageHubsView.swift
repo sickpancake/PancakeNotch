@@ -1,10 +1,14 @@
 import AgentsCore
+import AppKit
 import NotchCore
 import SwiftUI
 
 struct AIUsageHubsView: View {
     let hubs: UsageHubs
     let module: AIUsageModule
+    /// The hub account whose Disconnect was clicked once: a second click removes it from the hub.
+    @State private var confirmingDisconnect: String?
+    @State private var disconnectingAccounts: Set<String> = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -52,7 +56,7 @@ struct AIUsageHubsView: View {
             if let problem = reading?.problem { note(problem) }
             if let reading, !reading.accounts.isEmpty {
                 ForEach(reading.accounts) { account in
-                    accountRow(account, now: now)
+                    accountRow(account, in: hub, now: now)
                 }
             } else if reading?.checkedAt != nil {
                 note(String(localized: "No linked accounts reported by this hub."))
@@ -60,7 +64,7 @@ struct AIUsageHubsView: View {
         }
     }
 
-    private func accountRow(_ account: UsageHubAccount, now: Date) -> some View {
+    private func accountRow(_ account: UsageHubAccount, in hub: UsageHub, now: Date) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
                 PrivateText(account.label, revealed: module.revealsEmails, toggle: module.toggleEmails)
@@ -74,6 +78,7 @@ struct AIUsageHubsView: View {
                 }
                 Spacer(minLength: 0)
                 if let provider = account.provider { note(provider) }
+                if hub.kind == .cliProxyAPI { disconnectButton(account, in: hub) }
             }
             if account.isDisabled {
                 note(String(localized: "Disabled on the hub"))
@@ -102,6 +107,39 @@ struct AIUsageHubsView: View {
         .padding(8)
         .background(.white.opacity(0.07), in: .rect(cornerRadius: 8))
         .accessibilityElement(children: .contain)
+    }
+
+    @ViewBuilder
+    private func disconnectButton(_ account: UsageHubAccount, in hub: UsageHub) -> some View {
+        let key = disconnectKey(account, in: hub)
+        if disconnectingAccounts.contains(key) {
+            note(String(localized: "Disconnecting…"))
+        } else {
+            let confirming = confirmingDisconnect == key
+            let name = EmailPrivacy.masked(account.label)
+            NotchPill(title: confirming ? String(localized: "Disconnect?", comment: "Second click confirms disconnecting a hub account")
+                      : String(localized: "Disconnect"), prominent: confirming) {
+                if confirming {
+                    confirmingDisconnect = nil
+                    disconnectingAccounts.insert(key)
+                    Task { @MainActor in
+                        _ = await hubs.disconnect(account, from: hub)
+                        disconnectingAccounts.remove(key)
+                    }
+                } else {
+                    confirmingDisconnect = key
+                    AccessibilityNotification.Announcement(String(localized: "Disconnect \(name)? Click again to disconnect.", comment: "VoiceOver announcement after the first click arms disconnecting a usage hub account")).post()
+                }
+            }
+            .accessibilityLabel(confirming ? Text("Disconnect \(name)?") : Text("Disconnect \(name)"))
+            .accessibilityHint(Text(confirming
+                ? String(localized: "Click again to remove this account from the hub.")
+                : String(localized: "Removes this account from the hub. Asks once more first.")))
+        }
+    }
+
+    private func disconnectKey(_ account: UsageHubAccount, in hub: UsageHub) -> String {
+        "\(hub.id.uuidString)|\(account.id)"
     }
 
     private func resetLabel(_ reset: Date, now: Date) -> String {

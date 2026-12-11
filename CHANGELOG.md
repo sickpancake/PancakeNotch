@@ -6,6 +6,7 @@ so write them for people using the app: short, plain, no code talk.
 ## Unreleased
 
 - **Disconnecting asks once more.** Removing a usage hub or cloud account's key now takes a second click, and VoiceOver announces the confirmation.
+- **CLIProxyAPI accounts can disconnect in AI Usage.** A linked account in Hubs now has a two-click Disconnect, and the usage hub form uses PancakeNotch's monochrome controls.
 
 ## 0.7.0
 
