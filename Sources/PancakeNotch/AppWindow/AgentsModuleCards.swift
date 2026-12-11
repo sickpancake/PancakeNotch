@@ -425,16 +425,17 @@ private struct DevinCloudRow: View {
         if cloud.phase == .connecting { return String(localized: "Checking the token with Devin…") }
         if let failure { return failure }
         if draft != nil {
-            return String(localized: "Paste a personal access token from Devin. It's kept in your Keychain, and PancakeNotch only ever sends it to Devin.")
+            return String(localized: "Paste a personal access token from Devin. It stays in your Keychain.")
         }
         if cloud.phase == .connected {
             if let problem = cloud.problem { return problem }
-            let what = String(localized: "Your Devin sessions in the cloud show up in Agents, and what they use in AI Usage. PancakeNotch asks Devin while one runs, and when you're back at your Mac.")
-            guard let name = cloud.userName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return what }
-            return String(localized: "Connected as \(name). \(what)", comment: "Devin cloud: the Devin account's name, then what connecting does")
+            guard let name = cloud.userName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else {
+                return String(localized: "Sessions are in Agents and AI Usage.")
+            }
+            return String(localized: "\(name) · sessions in Agents and AI Usage.", comment: "Devin cloud: the Devin account's name, then what connecting does")
         }
         if let problem = cloud.problem { return problem }
-        return String(localized: "Sessions that run on Devin's servers, from the web, Slack or anywhere else. Needs a personal access token, since nothing on this Mac hears about them.")
+        return String(localized: "Sessions that run on Devin's servers. Needs a personal access token.")
     }
 
     private func cancel() {
@@ -862,26 +863,26 @@ private struct CloudServiceRow: View {
         if let problem = cloud.problems[service] { return problem }
         if draft != nil {
             return service == .cursor
-                ? String(localized: "Paste an API key from Grok's dashboard (API Keys). It's kept in your Keychain, and PancakeNotch only ever sends it to Grok Build's API, which is still at api.cursor.com.")
-                : String(localized: "Paste a fine-grained token. On GitHub, pick the repositories, then under Repository permissions (not Account) add \"Agent tasks\" and leave it Read-only. It's kept in your Keychain, and PancakeNotch only ever sends it to GitHub.")
+                ? String(localized: "Paste an API key from Grok's dashboard. It stays in your Keychain.")
+                : String(localized: "Paste a fine-grained token to read \"Agent tasks\". Keychain keeps it.")
         }
         switch (service, state == .off) {
         case (.cursor, true):
-            return String(localized: "Agents you start in Grok Build (it was Cursor), on the web or from Slack that run on its servers. Needs an API key, since nothing on this Mac hears about them.")
+            return String(localized: "Grok Build (was Cursor) agents on its servers. Needs an API key.")
         case (.github, false) where usesKey && cloud.listed[.github] == 0:
-            return String(localized: "Connected, but GitHub lists no Copilot tasks for this token. Check that it can read \"Agent tasks\" on the repository Copilot works in, or use the GitHub CLI (gh) instead.")
+            return String(localized: "Connected, but this token sees no Copilot tasks. See Help.")
         case (_, false) where cloud.listed[service] == 0:
-            return String(localized: "Connected. \(service.toolName) lists no cloud tasks right now. A new one shows up in Agents when you open it or come back to your Mac.", comment: "A cloud account in Settings: the service answered with an empty list")
+            return String(localized: "Connected. \(service.toolName) lists no cloud tasks right now.", comment: "A cloud account in Settings: the service answered with an empty list")
         case (_, false) where cloud.listed[service] != nil:
-            return String(localized: "Connected. Tasks \(service.toolName) lists: \(cloud.listed[service] ?? 0). Running ones show in Agents, finished ones for half an hour after. PancakeNotch asks again while one runs, and when you're back at your Mac.", comment: "A cloud account in Settings: the service's name, then how many tasks its last answer held")
+            return String(localized: "Connected. Tasks \(service.toolName) lists: \(cloud.listed[service] ?? 0).", comment: "A cloud account in Settings: the service's name, then how many tasks its last answer held")
         case (.cursor, false):
-            return String(localized: "Your Grok Build cloud agents show up in Agents. PancakeNotch asks Grok Build while one runs, and when you're back at your Mac.")
+            return String(localized: "Your Grok Build cloud agents show up in Agents.")
         case (.github, false) where usesKey:
-            return String(localized: "Copilot's tasks show up in Agents. PancakeNotch asks GitHub while one runs, and when you're back at your Mac.")
+            return String(localized: "Copilot's tasks show up in Agents.")
         case (.github, true):
-            return String(localized: "Tasks you give Copilot on GitHub. Connect with a fine-grained token, or use the GitHub CLI (gh) and its sign-in, which also shows CI checks on finished pull requests.")
+            return String(localized: "Tasks you give Copilot on GitHub, with a token or the GitHub CLI.")
         case (.github, false):
-            return String(localized: "Copilot's tasks show up in Agents, with the checks on finished pull requests. PancakeNotch asks GitHub while one runs, and when you're back at your Mac.")
+            return String(localized: "Copilot's tasks and their checks show up in Agents.")
         }
     }
 
