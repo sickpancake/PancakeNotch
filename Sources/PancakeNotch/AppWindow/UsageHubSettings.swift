@@ -46,12 +46,19 @@ struct UsageHubSettings: View {
                         let confirming = confirmingDisconnect == hub.id
                         Button(confirming ? String(localized: "Disconnect?", comment: "Second click confirms disconnecting and removing the key")
                                : String(localized: "Disconnect")) {
-                            if confirming { problem = hubs.disconnect(hub) }
-                            confirmingDisconnect = confirming ? nil : hub.id
+                            if confirming {
+                                problem = hubs.disconnect(hub)
+                                confirmingDisconnect = nil
+                            } else {
+                                confirmingDisconnect = hub.id
+                                AccessibilityNotification.Announcement(String(localized: "Disconnect \(EmailPrivacy.masked(hub.name))? Click again to disconnect.", comment: "VoiceOver announcement after the first click arms disconnecting a usage hub")).post()
+                            }
                         }
                         .accessibilityLabel(confirming ? Text("Disconnect \(EmailPrivacy.masked(hub.name))?")
                                             : Text("Disconnect \(EmailPrivacy.masked(hub.name))"))
-                        .accessibilityHint(Text("Removes this hub, and its key from the Keychain if it has one."))
+                        .accessibilityHint(Text(confirming
+                            ? String(localized: "Click again to remove this hub, and its key from the Keychain if it has one.")
+                            : String(localized: "Removes this hub, and its key from the Keychain if it has one. Asks once more first.")))
                     }
                 }
             }

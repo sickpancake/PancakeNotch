@@ -394,11 +394,18 @@ private struct DevinCloudRow: View {
                     // Two clicks, like Clear Shelf: the token leaves the Keychain.
                     Button(confirmingDisconnect ? String(localized: "Disconnect?", comment: "Second click confirms disconnecting and removing the key")
                            : String(localized: "Disconnect")) {
-                        if confirmingDisconnect { cloud.disconnect() }
-                        confirmingDisconnect.toggle()
+                        if confirmingDisconnect {
+                            cloud.disconnect()
+                            confirmingDisconnect = false
+                        } else {
+                            confirmingDisconnect = true
+                            AccessibilityNotification.Announcement(String(localized: "Disconnect Devin cloud? Click again to disconnect.", comment: "VoiceOver announcement after the first click arms disconnecting Devin cloud")).post()
+                        }
                     }
                     .accessibilityLabel(confirmingDisconnect ? Text("Disconnect Devin cloud?") : Text("Disconnect Devin cloud"))
-                    .accessibilityHint(Text("Removes the token from the Keychain. Your sessions stay on Devin."))
+                    .accessibilityHint(Text(confirmingDisconnect
+                        ? String(localized: "Click again to remove the token from the Keychain. Your sessions stay on Devin.")
+                        : String(localized: "Removes the token from the Keychain. Your sessions stay on Devin. Asks once more first.")))
                 } else {
                     Button(String(localized: "Connect…")) {
                         failure = nil
@@ -814,11 +821,18 @@ private struct CloudServiceRow: View {
             // Two clicks, like Clear Shelf: the key leaves the Keychain.
             Button(confirmingDisconnect ? String(localized: "Disconnect?", comment: "Second click confirms disconnecting and removing the key")
                    : String(localized: "Disconnect")) {
-                if confirmingDisconnect { cloud.turnOff(service) }
-                confirmingDisconnect.toggle()
+                if confirmingDisconnect {
+                    cloud.turnOff(service)
+                    confirmingDisconnect = false
+                } else {
+                    confirmingDisconnect = true
+                    AccessibilityNotification.Announcement(String(localized: "Disconnect \(service.name)? Click again to disconnect.", comment: "VoiceOver announcement after the first click arms disconnecting a cloud account")).post()
+                }
             }
             .accessibilityLabel(confirmingDisconnect ? Text("Disconnect \(service.name)?") : Text("Disconnect \(service.name)"))
-            .accessibilityHint(Text("Removes the key from the Keychain. Your agents stay on the service."))
+            .accessibilityHint(Text(confirmingDisconnect
+                ? String(localized: "Click again to remove the key from the Keychain. Your agents stay on the service.")
+                : String(localized: "Removes the key from the Keychain. Your agents stay on the service. Asks once more first.")))
         } else {
             Button(String(localized: "Turn Off")) { cloud.turnOff(service) }
                 .accessibilityLabel(Text("Turn off \(service.name)"))

@@ -5,6 +5,8 @@ so write them for people using the app: short, plain, no code talk.
 
 ## Unreleased
 
+- **Disconnecting asks once more.** Removing a usage hub or cloud account's key now takes a second click, and VoiceOver announces the confirmation.
+
 ## 0.7.0
 
 **This is a beta.** PancakeNotch is still being tested, so expect bugs: some things may not work as they should yet. If something goes wrong, please report it on GitHub.
