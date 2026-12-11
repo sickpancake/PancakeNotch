@@ -414,9 +414,10 @@ private struct DevinCloudRow: View {
         }
         if cloud.phase == .connected {
             if let problem = cloud.problem { return problem }
-            let what = String(localized: "Sessions are in Agents and AI Usage.")
-            guard let name = cloud.userName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return what }
-            return String(localized: "Connected as \(name). \(what)", comment: "Devin cloud: the Devin account's name, then what connecting does")
+            guard let name = cloud.userName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else {
+                return String(localized: "Sessions are in Agents and AI Usage.")
+            }
+            return String(localized: "\(name) · sessions in Agents and AI Usage.", comment: "Devin cloud: the Devin account's name, then what connecting does")
         }
         if let problem = cloud.problem { return problem }
         return String(localized: "Sessions that run on Devin's servers. Needs a personal access token.")
