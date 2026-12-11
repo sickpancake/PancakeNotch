@@ -21,7 +21,7 @@ so write them for people using the app: short, plain, no code talk.
 - **Cloud accounts explain themselves.** Rows show how many tasks the service lists, expired keys say to make a new one, GitHub token steps name the permission to tick (Agent tasks, under Repository permissions, Read-only), and key links open the page where the key is made. The GitHub CLI is found in more places, including MacPorts, Nix, mise and asdf.
 - **Copied API keys stay out of the Shelf's clipboard history.** A Devin, Grok Build or GitHub key you copy to paste into Cloud accounts isn't kept.
 - **Codex cloud is gone from Cloud accounts.** New versions of Codex no longer let other apps list your cloud tasks, so it couldn't work anymore. Codex running on your Mac still shows up in Agents as before.
-- **Faster everywhere.** Keeping the notch open while music plays uses far less CPU and battery. AI Usage imports and scans, long notes, Agents widgets, Shelf clipboard images, and PDF and GIF conversions all move faster.
+- **Faster everywhere.** Keeping the notch open while music plays uses far less CPU and battery. AI Usage imports and scans, long notes, Agents widgets, Shelf clipboard images, PDF conversion setup, and GIF conversion all move faster.
 - **Help is easier to browse.** The Help site now has a page for each topic, with search and breadcrumbs.
 - **New favorites keep the notch steady.** Adding a favorite moves it up just below your other favorites without taking the first two places, so the modules beside the notch stay where they were.
 - **Copy Version in About.** About now has a Copy Version button for bug reports and support.
