@@ -35,7 +35,7 @@ function describe({ open, module, item }: NotchStatus) {
   if (!open) return 'A song is playing and your AI agents are at work. The cover sits left of the notch; the sound, an agent count and a limit that’s nearly used up sit on the right.'
   if (module === 'np') return 'Pause, skip or drag through the song, without leaving the app you’re in.'
   if (module === 'agents') return 'Every AI agent at work, in one list. When one asks for permission, answer it right here.'
-  if (module === 'usage') return 'How much of your Claude and Codex limits are left, and the tokens you’ve used, for each account. Pick one, or all of them.'
+  if (module === 'usage') return 'How much of your Claude and Codex limits are left, the ACUs Devin used, and quotas from connected usage hubs. Pick one account, or all of them.'
   if (module === 'menu') return 'Home shows every module as a widget. Click one to open it, or arrange them however you like.'
   if (item === 'text') return 'Notes open right in the notch, to read, change or copy.'
   if (item) return 'Every item opens in place, to check it, copy it or take it off the Shelf.'
