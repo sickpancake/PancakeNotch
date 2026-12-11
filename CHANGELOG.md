@@ -5,6 +5,8 @@ so write them for people using the app: short, plain, no code talk.
 
 ## Unreleased
 
+- **Right-click recent copies.** In the Shelf's Clipboard row, right-click a copy to copy it again, pin it, keep it on the Shelf, AirDrop it, or open a copied link.
+
 ## 0.7.0
 
 **This is a beta.** PancakeNotch is still being tested, so expect bugs: some things may not work as they should yet. If something goes wrong, please report it on GitHub.

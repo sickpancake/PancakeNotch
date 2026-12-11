@@ -109,7 +109,7 @@ struct ShelfClipboardTile: View {
             // The Shelf's right-click menu, as on its own tiles.
             if !module.isSnapshot {
                 ShelfRightClickCatcher {
-                    module.requestFocus()
+                    module.focusClipboardEntry(entry)
                     module.showMenu(ShelfMenu.entries(forClipboard: entry, module: module))
                 }
                 .accessibilityHidden(true)
@@ -127,6 +127,9 @@ struct ShelfClipboardTile: View {
         .accessibilityAddTraits(isCursor ? .isSelected : [])
         .accessibilityAction { module.copyClipboardEntry(entry) }
         .accessibilityActions {
+            if case .link = entry.item.kind {
+                Button(String(localized: "Open Link")) { module.open([entry.item]) }
+            }
             Button(entry.isPinned ? String(localized: "Unpin") : String(localized: "Pin")) { module.clipboard?.togglePin(entry.id) }
             Button(String(localized: "Keep on Shelf")) { module.keepClipboardEntry(entry) }
             Button(String(localized: "AirDrop")) { module.airDropClipboardEntry(entry) }
