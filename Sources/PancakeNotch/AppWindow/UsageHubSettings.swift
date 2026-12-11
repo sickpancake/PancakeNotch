@@ -74,9 +74,9 @@ struct UsageHubSettings: View {
             HStack {
                 Link(String(localized: "Usage hub setup help"), destination: HelpLinks.url(.aiUsageHubs))
                 Spacer()
-                // No .cancelAction: that's the sheet's Done. Esc in the form cancels it through onExitCommand
-                // below, and the sheet leaves Esc alone while the form is open (settingsFormOwnsEscape).
+                // While this is the sheet's only Esc owner, the key cancels the form wherever focus is in the sheet.
                 Button(String(localized: "Cancel"), action: resetForm)
+                    .keyboardShortcut(.cancelAction)
                 Button(String(localized: "Connect"), action: connect)
                     .buttonStyle(ProminentPillButtonStyle())
                     .disabled(address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||

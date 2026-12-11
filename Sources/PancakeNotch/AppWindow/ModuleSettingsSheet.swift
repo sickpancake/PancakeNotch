@@ -80,6 +80,9 @@ struct ModuleSettingsSheet<Rows: View>: View {
                     .buttonStyle(ProminentPillButtonStyle())
                     // Esc closes it too, unless a form in the rows is open: then Esc cancels that form.
                     .keyboardShortcut(formOwnsEscape ? nil : .cancelAction)
+                    // Rebuild the button when ownership changes; updating the shortcut in place
+                    // can leave Esc registered.
+                    .id(formOwnsEscape)
             }
             .padding(AppMetrics.cardInset)
             AppPalette.hairline.frame(height: 1)
