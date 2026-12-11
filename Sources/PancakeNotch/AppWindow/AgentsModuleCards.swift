@@ -414,7 +414,7 @@ private struct DevinCloudRow: View {
         }
         if cloud.phase == .connected {
             if let problem = cloud.problem { return problem }
-            let what = String(localized: "Sessions show up in Agents and AI Usage.")
+            let what = String(localized: "Sessions are in Agents and AI Usage.")
             guard let name = cloud.userName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return what }
             return String(localized: "Connected as \(name). \(what)", comment: "Devin cloud: the Devin account's name, then what connecting does")
         }
@@ -833,7 +833,7 @@ private struct CloudServiceRow: View {
         if draft != nil {
             return service == .cursor
                 ? String(localized: "Paste an API key from Grok's dashboard. It stays in your Keychain.")
-                : String(localized: "Paste a fine-grained token that can read \"Agent tasks\".")
+                : String(localized: "Paste a fine-grained token to read \"Agent tasks\". Keychain keeps it.")
         }
         switch (service, state == .off) {
         case (.cursor, true):
