@@ -3,7 +3,7 @@ import ImageIO
 import SwiftUI
 
 /// The Shelf's Clipboard row (#79): recent copies, newest first. Click one to copy it again, drag it out,
-/// or use its buttons to pin it, keep it on the Shelf, or AirDrop it.
+/// or use its buttons (or its right-click menu) to pin it, keep it on the Shelf, or AirDrop it.
 struct ShelfClipboardRow: View {
     let module: ShelfModule
     let clipboard: ShelfClipboard
@@ -105,6 +105,16 @@ struct ShelfClipboardTile: View {
         .onHover { isHovering = $0 }
         .onTapGesture { module.clipboardTileClicked(entry) }
         .onDrag { module.clipboardDragProvider(entry) }
+        .overlay {
+            // The Shelf's right-click menu, as on its own tiles.
+            if !module.isSnapshot {
+                ShelfRightClickCatcher {
+                    module.requestFocus()
+                    module.showMenu(ShelfMenu.entries(forClipboard: entry, module: module))
+                }
+                .accessibilityHidden(true)
+            }
+        }
         .help(entry.item.displayName)
         .task(id: imageURL) {
             guard let imageURL else { image = nil; return }
