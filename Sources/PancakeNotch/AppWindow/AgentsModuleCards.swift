@@ -414,7 +414,7 @@ private struct DevinCloudRow: View {
         }
         if cloud.phase == .connected {
             if let problem = cloud.problem { return problem }
-            let what = String(localized: "Your cloud sessions show up in Agents and AI Usage.")
+            let what = String(localized: "Sessions show up in Agents and AI Usage.")
             guard let name = cloud.userName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return what }
             return String(localized: "Connected as \(name). \(what)", comment: "Devin cloud: the Devin account's name, then what connecting does")
         }
@@ -837,9 +837,9 @@ private struct CloudServiceRow: View {
         }
         switch (service, state == .off) {
         case (.cursor, true):
-            return String(localized: "Agents that run on Grok Build's servers (it was Cursor). Needs an API key.")
+            return String(localized: "Grok Build (was Cursor) agents on its servers. Needs an API key.")
         case (.github, false) where usesKey && cloud.listed[.github] == 0:
-            return String(localized: "Connected, but this token sees no Copilot tasks. Help has the permissions it needs.")
+            return String(localized: "Connected, but this token sees no Copilot tasks. See Help.")
         case (_, false) where cloud.listed[service] == 0:
             return String(localized: "Connected. \(service.toolName) lists no cloud tasks right now.", comment: "A cloud account in Settings: the service answered with an empty list")
         case (_, false) where cloud.listed[service] != nil:
@@ -851,7 +851,7 @@ private struct CloudServiceRow: View {
         case (.github, true):
             return String(localized: "Tasks you give Copilot on GitHub, with a token or the GitHub CLI.")
         case (.github, false):
-            return String(localized: "Copilot's tasks and their pull requests' checks show up in Agents.")
+            return String(localized: "Copilot's tasks and their checks show up in Agents.")
         }
     }
 
