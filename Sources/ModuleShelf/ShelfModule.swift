@@ -1103,10 +1103,15 @@ public final class ShelfModule: NotchModule {
         }
     }
 
-    /// A click on a recent copy: it becomes the keyboard's place in the row, and is copied again.
-    func clipboardTileClicked(_ entry: ShelfClipboardEntry) {
+    /// Makes a recent copy the keyboard's place in the row without copying it (right-click).
+    func focusClipboardEntry(_ entry: ShelfClipboardEntry) {
         clipboardCursor = entry.id
         notch?.requestKeyFocus?()
+    }
+
+    /// A click on a recent copy: it becomes the keyboard's place in the row, and is copied again.
+    func clipboardTileClicked(_ entry: ShelfClipboardEntry) {
+        focusClipboardEntry(entry)
         copyClipboardEntry(entry)
     }
 

@@ -211,4 +211,67 @@ enum ShelfMenu {
             : String(localized: "Remove"), "trash", destructive: true) { module.remove(items.map(\.id)) }
         return entries
     }
+
+    /// The same menu for a recent copy in the Clipboard row, with the actions a copy has.
+    static func entries(forClipboard entry: ShelfClipboardEntry, module: ShelfModule) -> [ShelfMenuEntry] {
+        var entries: [ShelfMenuEntry] = []
+        var group = false
+
+        func add(_ title: String, _ symbol: String, destructive: Bool = false, _ action: @escaping @MainActor () -> Void) {
+            entries.append(ShelfMenuEntry(title: title, symbol: symbol, isDestructive: destructive, startsGroup: group && !entries.isEmpty, action: action))
+            group = false
+        }
+
+        if case .link = entry.item.kind {
+            add(String(localized: "Open Link"), "safari") { module.open([entry.item]) }
+        }
+        add(String(localized: "Copy"), "doc.on.doc") { module.copyClipboardEntry(entry) }
+        add(String(localized: "Keep on Shelf"), "tray.and.arrow.down") { module.keepClipboardEntry(entry) }
+        group = true
+        add(String(localized: "AirDrop"), "dot.radiowaves.left.and.right") { module.airDropClipboardEntry(entry) }
+        group = true
+        add(entry.isPinned ? String(localized: "Unpin") : String(localized: "Pin"), entry.isPinned ? "pin.slash" : "pin") {
+            module.clipboard?.togglePin(entry.id)
+        }
+        add(String(localized: "Remove"), "trash", destructive: true) { module.clipboard?.remove(entry.id) }
+        return entries
+    }
+}
+
+/// Catches only right-clicks and Control-clicks over a view, letting every other click, hover and drag
+/// through to SwiftUI underneath (the Clipboard row's tiles, whose clicks are SwiftUI gestures).
+struct ShelfRightClickCatcher: NSViewRepresentable {
+    let action: @MainActor () -> Void
+
+    func makeNSView(context: Context) -> CatcherView {
+        CatcherView(action: action)
+    }
+
+    func updateNSView(_ view: CatcherView, context: Context) {
+        view.action = action
+    }
+
+    final class CatcherView: NSView {
+        var action: @MainActor () -> Void
+
+        init(action: @escaping @MainActor () -> Void) {
+            self.action = action
+            super.init(frame: .zero)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            guard let event = NSApp.currentEvent,
+                  event.type == .rightMouseDown || (event.type == .leftMouseDown && event.modifierFlags.contains(.control))
+            else { return nil }
+            return super.hitTest(point)
+        }
+
+        override func rightMouseDown(with event: NSEvent) { action() }
+        override func mouseDown(with event: NSEvent) { action() }
+    }
 }

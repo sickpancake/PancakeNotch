@@ -100,6 +100,44 @@ import Testing
         #expect(clipboard.entries.count == 3)
     }
 
+    @Test func focusedCopyIsWhatSpaceCopies() throws {
+        let clipboard = ShelfClipboard(directory: folder.appending(path: "Clipboard", directoryHint: .isDirectory), pasteboard: pasteboard())
+        let first = try #require(clipboard.record(.text("first")))
+        let second = try #require(clipboard.record(.text("second")))
+        let module = ShelfModule(
+            store: ShelfStore(directory: folder.appending(path: "Shelf", directoryHint: .isDirectory)),
+            settings: ShelfSettings(defaults: UserDefaults(suiteName: "ShelfClipboardTests-\(UUID().uuidString)")!),
+            clipboard: clipboard
+        )
+        module.showClipboard(true)
+
+        module.focusClipboardEntry(first)
+        module.focusClipboardEntry(second)
+        #expect(module.clipboardCursor == second.id)
+        #expect(module.copiedID == nil)
+        #expect(module.handleKey(try ShelfKey.event(ShelfKey.space)))
+        #expect(module.copiedID == second.id)
+    }
+
+    @Test func clipboardMenuOpensLinksOnly() throws {
+        let clipboard = ShelfClipboard(directory: folder.appending(path: "Clipboard", directoryHint: .isDirectory), pasteboard: pasteboard())
+        let url = URL(string: "https://example.com")!
+        let link = try #require(clipboard.record(.link(url)))
+        let text = try #require(clipboard.record(.text("plain text")))
+        let module = ShelfModule(
+            store: ShelfStore(directory: folder.appending(path: "Shelf", directoryHint: .isDirectory)),
+            settings: ShelfSettings(defaults: UserDefaults(suiteName: "ShelfClipboardTests-\(UUID().uuidString)")!),
+            clipboard: clipboard
+        )
+        var opened: [URL] = []
+        module.openDefaultURL = { opened.append($0) }
+
+        let openLink = try #require(ShelfMenu.entries(forClipboard: link, module: module).first { $0.title == "Open Link" })
+        openLink.action()
+        #expect(opened == [url])
+        #expect(!ShelfMenu.entries(forClipboard: text, module: module).contains { $0.title == "Open Link" })
+    }
+
     @Test func keepsHistoryLengthButNotPinned() {
         let clipboard = ShelfClipboard(directory: folder, pasteboard: pasteboard(), length: 3)
         let first = clipboard.record(.text("1"))!
