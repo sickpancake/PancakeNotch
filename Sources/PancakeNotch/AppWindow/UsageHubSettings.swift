@@ -91,6 +91,7 @@ struct UsageHubSettings: View {
             HStack {
                 Link(String(localized: "Usage hub setup help"), destination: HelpLinks.url(.aiUsageHubs))
                 Spacer()
+                // While this is the sheet's only Esc owner, the key cancels the form wherever focus is in the sheet.
                 Button(String(localized: "Cancel"), action: resetForm)
                     .keyboardShortcut(.cancelAction)
                 Button(String(localized: "Connect"), action: connect)
@@ -102,6 +103,7 @@ struct UsageHubSettings: View {
         }
         .settingsRowPadding()
         .onExitCommand(perform: resetForm)
+        .settingsFormOwnsEscape(true)
     }
 
     private func subtitle(_ hub: UsageHub, _ reading: UsageHubs.Reading?) -> String {
