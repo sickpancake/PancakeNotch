@@ -42,7 +42,7 @@ struct UsageHubSettings: View {
                         Button(String(localized: "Refresh")) { hubs.refresh(hub) }
                             .disabled(reading?.isRefreshing == true)
                             .accessibilityLabel(Text("Refresh \(EmailPrivacy.masked(hub.name))"))
-                        // Two clicks, like Clear Shelf: the key leaves the Keychain.
+                        // Two clicks, like Clear Shelf: its key, if it has one, leaves the Keychain.
                         let confirming = confirmingDisconnect == hub.id
                         Button(confirming ? String(localized: "Disconnect?", comment: "Second click confirms disconnecting and removing the key")
                                : String(localized: "Disconnect")) {
@@ -51,7 +51,7 @@ struct UsageHubSettings: View {
                         }
                         .accessibilityLabel(confirming ? Text("Disconnect \(EmailPrivacy.masked(hub.name))?")
                                             : Text("Disconnect \(EmailPrivacy.masked(hub.name))"))
-                        .accessibilityHint(Text("Removes the key from the Keychain."))
+                        .accessibilityHint(Text("Removes this hub, and its key from the Keychain if it has one."))
                     }
                 }
             }
