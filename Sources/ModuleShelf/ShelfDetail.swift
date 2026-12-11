@@ -102,11 +102,17 @@ extension ShelfModule {
         watchClicksAway()
     }
 
+    /// "1 character", "12 characters": a text item's length.
+    private static func characterCount(_ count: Int) -> String {
+        count == 1 ? String(localized: "1 character", comment: "Text item length")
+            : String(localized: "\(count) characters", comment: "Text item length")
+    }
+
     private static func info(for item: ShelfItem, url: URL?) -> ShelfDetailInfo {
         let app = ShelfOpenWith.defaultApp(for: item, url: url)
         switch item.kind {
         case .text(let text):
-            return ShelfDetailInfo(kind: String(localized: "Text"), size: String(localized: "\(text.count) characters", comment: "Text item length"), defaultApp: app)
+            return ShelfDetailInfo(kind: String(localized: "Text"), size: Self.characterCount(text.count), defaultApp: app)
         case .link:
             return ShelfDetailInfo(kind: String(localized: "Link"), defaultApp: app)
         case .file:
@@ -147,7 +153,7 @@ extension ShelfModule {
     /// The editor's text changed: keep it in memory now, write it to disk shortly after typing stops.
     func editText(_ id: UUID, _ text: String) {
         store.update(id, kind: .text(text), save: false)
-        if detailID == id { detailInfo?.size = String(localized: "\(text.count) characters", comment: "Text item length") }
+        if detailID == id { detailInfo?.size = Self.characterCount(text.count) }
         saveSoon()
     }
 

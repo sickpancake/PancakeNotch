@@ -8,6 +8,12 @@ struct AboutView: View {
     @State private var copied = false
     @State private var copyCount = 0
 
+    /// "PancakeNotch Version 0.7.1 (42), macOS 15.2.0": what a bug report needs.
+    private static var versionForCopying: String {
+        let os = ProcessInfo.processInfo.operatingSystemVersion
+        return "PancakeNotch \(AppInfo.version), macOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion)"
+    }
+
     var body: some View {
         PageScroll {
             VStack(spacing: 0) {
@@ -27,18 +33,23 @@ struct AboutView: View {
                     Text(AppInfo.version)
                     Button {
                         NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(AppInfo.version, forType: .string)
+                        NSPasteboard.general.setString(Self.versionForCopying, forType: .string)
                         copied = true
                         copyCount += 1
+                        AccessibilityNotification.Announcement(String(localized: "Copied", comment: "VoiceOver; the app and macOS versions were copied")).post()
                     } label: {
                         Image(systemName: copied ? "checkmark" : "doc.on.doc")
                             .contentTransition(.symbolEffect(.replace))
                             .frame(width: 16, height: 16)
+                            // A 24 pt target around the 16 pt icon, without moving the line.
+                            .padding(4)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .padding(-4)
                     .accessibilityLabel(String(localized: "Copy Version"))
                     .help(String(localized: "Copy Version"))
+                    .accessibilityHint(Text("Copies the PancakeNotch and macOS versions, for a bug report."))
                 }
                 .font(.app(size: 13, weight: .medium))
                 .foregroundStyle(AppPalette.secondaryText)

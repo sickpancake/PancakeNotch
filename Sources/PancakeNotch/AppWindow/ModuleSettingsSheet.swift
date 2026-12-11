@@ -52,6 +52,8 @@ struct ModuleSettingsSheet<Rows: View>: View {
     let close: () -> Void
     @ViewBuilder let rows: Rows
     @State private var rowsHeight: CGFloat = 0
+    /// A row's own form is open and takes Esc (`settingsFormOwnsEscape`).
+    @State private var formOwnsEscape = false
     /// Watches for clicks outside the sheet while it's open.
     @State private var clickOutside: Any?
     @Environment(\.settingsSheetInline) private var inline
@@ -76,7 +78,11 @@ struct ModuleSettingsSheet<Rows: View>: View {
                 Spacer(minLength: 8)
                 Button(String(localized: "Done"), action: close)
                     .buttonStyle(ProminentPillButtonStyle())
-                    .keyboardShortcut(.cancelAction) // Esc closes it too.
+                    // Esc closes it too, unless a form in the rows is open: then Esc cancels that form.
+                    .keyboardShortcut(formOwnsEscape ? nil : .cancelAction)
+                    // Rebuild the button when ownership changes; updating the shortcut in place
+                    // can leave Esc registered.
+                    .id(formOwnsEscape)
             }
             .padding(AppMetrics.cardInset)
             AppPalette.hairline.frame(height: 1)
@@ -90,6 +96,10 @@ struct ModuleSettingsSheet<Rows: View>: View {
         .background(AppPalette.background)
         .appControlStyle()
         .followsMotionSettings() // A sheet is its own window.
+        .onPreferenceChange(SettingsFormOwnsEscapeKey.self) { owns in
+            // Delivered on the main thread; the closure is @Sendable in the macOS 15 SDK.
+            MainActor.assumeIsolated { formOwnsEscape = owns }
+        }
         .onAppear {
             guard !inline else { return }
             clickOutside = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { event in
@@ -137,6 +147,21 @@ struct ModuleSettingsSheet<Rows: View>: View {
 // Plain keys rather than `@Entry`: that macro's plugin ships only with Xcode (AGENTS.md).
 private struct SettingsSheetInlineKey: EnvironmentKey {
     static let defaultValue = false
+}
+
+/// True while a row's own form is open, so the settings sheet's Done leaves Esc to it.
+struct SettingsFormOwnsEscapeKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        value = value || nextValue()
+    }
+}
+
+extension View {
+    /// Tells the settings sheet around this view that it handles Esc itself while `owns` (a form being filled in).
+    func settingsFormOwnsEscape(_ owns: Bool) -> some View {
+        preference(key: SettingsFormOwnsEscapeKey.self, value: owns)
+    }
 }
 
 private struct RevealInSettingsKey: EnvironmentKey {
