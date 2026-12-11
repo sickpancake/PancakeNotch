@@ -44,8 +44,10 @@ struct SettingsSheetEscapeTests {
                         HStack {
                             Text("Usage hub form")
                             Button("Cancel") {
-                                model.cancelled += 1
-                                model.formOpen = false
+                                if model.formOpen {
+                                    model.cancelled += 1
+                                    model.formOpen = false
+                                }
                             }
                             .keyboardShortcut(.cancelAction)
                         }
