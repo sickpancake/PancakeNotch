@@ -653,3 +653,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return nil
     }
 }
+
+extension AppDelegate: NSMenuItemValidation {
+    /// Dims Search… (⌘K) while it can't open, so the shortcut doesn't look like it does nothing.
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if menuItem.action == #selector(toggleSearch) { return appWindow.canToggleSearch }
+        return true
+    }
+}
