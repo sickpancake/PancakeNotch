@@ -140,8 +140,10 @@ struct AppSearchPanel: View {
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
         .accessibilityLabel(Text("Search"))
-        .onChange(of: search.query) { _, query in
-            guard !query.isEmpty else { return }
+        .task(id: search.query) {
+            // Once typing pauses, not on every keystroke: each new letter cancels the wait.
+            let search = context.navigation.search
+            guard !search.query.isEmpty, (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
             let count = search.results.count
             AccessibilityNotification.Announcement(count == 0
                 ? String(localized: "No results")
