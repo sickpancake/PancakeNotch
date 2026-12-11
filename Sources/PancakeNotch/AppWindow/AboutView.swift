@@ -48,8 +48,8 @@ struct AboutView: View {
                     .buttonStyle(.plain)
                     .padding(-4)
                     .accessibilityLabel(String(localized: "Copy Version"))
-                    .accessibilityHint(Text("Copies the PancakeNotch and macOS versions, for a bug report."))
                     .help(String(localized: "Copy Version"))
+                    .accessibilityHint(Text("Copies the PancakeNotch and macOS versions, for a bug report."))
                 }
                 .font(.app(size: 13, weight: .medium))
                 .foregroundStyle(AppPalette.secondaryText)
