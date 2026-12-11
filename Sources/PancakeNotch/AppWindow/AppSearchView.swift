@@ -160,6 +160,7 @@ struct AppSearchPanel: View {
         .accessibilityLabel(Text("Search"))
         .task(id: search.query) {
             // Once typing pauses, not on every keystroke: each new letter cancels the wait.
+            let search = context.navigation.search
             await search.announceResultsAfterPause()
         }
     }
