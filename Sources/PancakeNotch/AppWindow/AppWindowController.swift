@@ -43,10 +43,15 @@ final class AppWindowController: NSObject, NSWindowDelegate {
         window.makeKeyAndOrderFront(nil)
     }
 
-    /// Opens or closes the search over the window (⌘K). Not during the welcome, which has no sidebar, nor
-    /// while a module's settings sheet covers the window.
+    /// Whether ⌘K can open the search: not during the welcome, which has no sidebar, nor while a module's
+    /// settings sheet covers the window. The Search… menu item is dimmed otherwise.
+    var canToggleSearch: Bool {
+        context.progress.onboardingDone && window?.attachedSheet == nil
+    }
+
+    /// Opens or closes the search over the window (⌘K), when `canToggleSearch`.
     func toggleSearch() {
-        guard context.progress.onboardingDone, window?.attachedSheet == nil else { return }
+        guard canToggleSearch else { return }
         if window?.isVisible != true { show() }
         context.navigation.search.toggle()
     }
