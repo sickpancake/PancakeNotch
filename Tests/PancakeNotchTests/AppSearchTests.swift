@@ -232,6 +232,24 @@ struct AppSearchTests {
         }
     }
 
+    @Test func closingSearchDuringTheAnnouncementPausePostsNothing() async throws {
+        let suite = "PancakeNotch.AppSearchTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let search = AppSearch(defaults: defaults)
+        search.open()
+        search.query = "music"
+
+        async let closedAnnouncement = search.announceResultsAfterPause(debounce: .milliseconds(200))
+        try await Task.sleep(for: .milliseconds(50))
+        search.close()
+        #expect(await closedAnnouncement == nil)
+
+        search.open()
+        search.query = "music"
+        #expect(await search.announceResultsAfterPause(debounce: .milliseconds(1)) != nil)
+    }
+
     @Test func escapeClearsBeforeClosingAndToggleWorksBothWays() throws {
         try withDefaults { defaults in
             let search = AppSearch(defaults: defaults)

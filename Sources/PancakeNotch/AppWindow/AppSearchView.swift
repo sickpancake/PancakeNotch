@@ -75,6 +75,24 @@ struct AppSearchOverlay: View {
     }
 }
 
+extension AppSearch {
+    /// Posts the result count once typing pauses. Returns what it posted, or nil when cancelled or closed.
+    @discardableResult
+    func announceResultsAfterPause(debounce: Duration = .milliseconds(500)) async -> String? {
+        guard isOpen, !query.isEmpty else { return nil }
+        do { try await Task.sleep(for: debounce) } catch { return nil }
+        // The panel outlives close for its exit transition, so check the state after the wait.
+        guard !Task.isCancelled, isOpen, !query.isEmpty else { return nil }
+        let count = results.count
+        let announcement = count == 0
+            ? String(localized: "No results")
+            : count == 1 ? String(localized: "1 result")
+            : String(localized: "\(count) results")
+        AccessibilityNotification.Announcement(announcement).post()
+        return announcement
+    }
+}
+
 /// The field, the results in groups and the keys that work. Before anything is typed it shows the recent
 /// picks and the pages.
 struct AppSearchPanel: View {
@@ -142,13 +160,7 @@ struct AppSearchPanel: View {
         .accessibilityLabel(Text("Search"))
         .task(id: search.query) {
             // Once typing pauses, not on every keystroke: each new letter cancels the wait.
-            let search = context.navigation.search
-            guard !search.query.isEmpty, (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
-            let count = search.results.count
-            AccessibilityNotification.Announcement(count == 0
-                ? String(localized: "No results")
-                : count == 1 ? String(localized: "1 result")
-                : String(localized: "\(count) results")).post()
+            await search.announceResultsAfterPause()
         }
     }
 
