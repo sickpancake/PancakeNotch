@@ -145,9 +145,12 @@ public final class NotesModule: NotchModule {
         keptID = nil
         if !settings.keepsSearch { endSearch() }
         store.removeEmpty()
+        dropRefused = false
+    }
+
+    public func notchWasClosed() {
         store.clearUndo()
         clearShelfSent()
-        dropRefused = false
     }
 
     public func userSwitchedAway() {

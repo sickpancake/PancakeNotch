@@ -136,11 +136,20 @@ struct NotesSendToShelfTests {
         #expect(!module.canSendToShelf)
     }
 
-    @Test func closingTheNotchClearsTheRow() {
+    @Test func switchingAwayKeepsUndoUntilTheNotchCloses() {
         let (module, ids) = makeModule(["Plan"])
-        _ = addingShelf(module)
+        let shelf = addingShelf(module)
         module.sendToShelf(ids[0])
+        // A module switch hides the page but does not close the notch.
         module.notchDidClose()
+        #expect(module.shelfSent?.outcome == .added)
+        module.undoSendToShelf()
+        #expect(shelf.undos == 1)
+
+        module.sendToShelf(ids[0])
+        module.notchWasClosed()
         #expect(module.shelfSent == nil)
+        module.undoSendToShelf()
+        #expect(shelf.undos == 1)
     }
 }

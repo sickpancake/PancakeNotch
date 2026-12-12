@@ -1806,6 +1806,7 @@ public final class NotchViewModel {
         endHomeEditing()
         releaseKeyFocus?()
         if showsModule { selectedModule?.notchDidClose() }
+        modules.forEach { $0.notchWasClosed() }
         showsHome = false
         showsLibrary = false
         resetHub()
