@@ -392,7 +392,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if agentsSettings.usageEnabled { modules.append(AIUsageModule(center: usage, peeks: false)) }
         if timerSettings.isEnabled { modules.append(TimerModule(center: timers, settings: timerSettings, presents: false)) }
         if keepAwakeSettings.isEnabled { modules.append(KeepAwakeModule(center: keepAwake, presents: false)) }
-        if notesSettings.isEnabled { modules.append(NotesModule(store: notesStore, settings: notesSettings)) }
+        if notesSettings.isEnabled {
+            let notes = NotesModule(store: notesStore, settings: notesSettings)
+            if shelfSettings.isEnabled { notes.sendsToShelf = sendNoteToShelf }
+            modules.append(notes)
+        }
         observeWork()
         return modules
     }
@@ -483,6 +487,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if notesOn {
             if notesModule == nil { notesModule = NotesModule(store: notesStore, settings: notesSettings) }
+            // Send to Shelf shows only while the Shelf is on.
+            if let notesModule, (notesModule.sendsToShelf != nil) != shelfOn {
+                notesModule.sendsToShelf = shelfOn ? sendNoteToShelf : nil
+            }
         } else {
             notesModule = nil
         }
@@ -493,6 +501,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .compactMap { $0 }
         observeWork(startsTail: !(hadWorkModules.0 && agentsModule == nil) && !(hadWorkModules.1 && shelf == nil))
         menuBar.updateIcon()
+    }
+
+    /// A note's Send to Shelf (issue #146). Checks the Shelf is still on: Home's live notch keeps its
+    /// Notes until it's made again.
+    private var sendNoteToShelf: @MainActor (String, String) -> NotesShelfResult {
+        { [weak self] fileName, text in
+            guard let self, self.shelfSettings.isEnabled else { return .failed }
+            return NotesShelf.send(fileName: fileName, text: text, to: self.shelfStore)
+        }
     }
 
     /// Text dropped on the Shelf that Notes' settings turn into notes.
