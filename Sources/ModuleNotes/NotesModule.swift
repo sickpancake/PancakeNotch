@@ -34,6 +34,12 @@ public final class NotesModule: NotchModule {
     /// The note opened from a search stays in the list while you change it so it stops matching, until
     /// the search changes.
     public internal(set) var keptID: Note.ID?
+    /// Hands a note's text to the Shelf as a file (issue #146): set by the app while the Shelf is on, nil
+    /// otherwise, which hides Send to Shelf. Notes doesn't know the Shelf; the app joins the two.
+    public var sendsToShelf: (@MainActor (_ fileName: String, _ text: String) -> NotesShelfResult)?
+    /// What the last Send to Shelf did, shown under the list (with Undo once it's there) until the notch closes.
+    public internal(set) var shelfSent: NotesShelfSent?
+    @ObservationIgnored private var shelfUndo: (@MainActor () -> Void)?
     /// Told each time a search finds notes (the Learn lesson).
     @ObservationIgnored public var onFound: (() -> Void)?
     @ObservationIgnored public var isSnapshot = false
@@ -140,6 +146,7 @@ public final class NotesModule: NotchModule {
         if !settings.keepsSearch { endSearch() }
         store.removeEmpty()
         store.clearUndo()
+        clearShelfSent()
         dropRefused = false
     }
 
@@ -425,6 +432,45 @@ public final class NotesModule: NotchModule {
         NSPasteboard.general.setString(note.text, forType: .string)
     }
 
+    /// Whether Send to Shelf shows: the Shelf is on (and this isn't a picture of the page).
+    public var canSendToShelf: Bool { sendsToShelf != nil && !isSnapshot }
+
+    /// Puts a copy of the note on the Shelf as "<first line>.md". The note stays; sending again adds
+    /// another file. An empty note has nothing to send.
+    public func sendToShelf(_ id: Note.ID) {
+        guard let send = sendsToShelf, !isSnapshot, let note = store.note(id), !note.isEmpty else { return }
+        notch?.userInteracted()
+        let fileName = NotesExport.fileName(for: note)
+        let outcome: NotesShelfSent.Outcome
+        switch send(fileName, note.text) {
+        case .added(let undo):
+            shelfUndo = undo
+            outcome = .added
+        case .full:
+            shelfUndo = nil
+            outcome = .full
+        case .failed:
+            shelfUndo = nil
+            outcome = .failed
+        }
+        let sent = NotesShelfSent(fileName: fileName, outcome: outcome)
+        shelfSent = sent
+        AccessibilityNotification.Announcement(NotesText.shelfSent(sent)).post()
+    }
+
+    /// Undo on the Send to Shelf row: takes the file back off the Shelf. The note was never touched.
+    public func undoSendToShelf() {
+        guard shelfSent?.outcome == .added, let undo = shelfUndo else { return }
+        notch?.userInteracted()
+        undo()
+        clearShelfSent()
+    }
+
+    func clearShelfSent() {
+        shelfUndo = nil
+        if shelfSent != nil { shelfSent = nil }
+    }
+
     private func moveSelection(by step: Int) {
         let list = shownNotes
         guard !list.isEmpty else { return }
@@ -472,8 +518,43 @@ public extension NotesModule {
     }
 }
 
+/// What the Shelf did with a note sent to it. `undo` takes the new file back off the Shelf.
+public enum NotesShelfResult {
+    case added(undo: @MainActor () -> Void)
+    /// The Shelf has no room: nothing was added.
+    case full
+    /// The file couldn't be written or kept.
+    case failed
+}
+
+/// The last Send to Shelf, for the row under the list.
+public struct NotesShelfSent: Equatable, Identifiable, Sendable {
+    public enum Outcome: Equatable, Sendable { case added, full, failed }
+
+    public let id = UUID()
+    public let fileName: String
+    public let outcome: Outcome
+
+    public init(fileName: String, outcome: Outcome) {
+        self.fileName = fileName
+        self.outcome = outcome
+    }
+}
+
 /// Words about notes, shared by the page, widgets and the app window.
 public enum NotesText {
+    /// "Shelf · Meeting notes.md added", or why nothing was added.
+    public static func shelfSent(_ sent: NotesShelfSent) -> String {
+        switch sent.outcome {
+        case .added:
+            String(localized: "Shelf · \(sent.fileName) added", comment: "Notes: a note was sent to the Shelf as this file")
+        case .full:
+            String(localized: "Shelf is full, note not sent", comment: "Notes: Send to Shelf found no room on the Shelf")
+        case .failed:
+            String(localized: "Couldn't send to the Shelf", comment: "Notes: Send to Shelf couldn't write the file")
+        }
+    }
+
     public static func count(_ count: Int) -> String {
         count == 1 ? String(localized: "1 note", comment: "Notes: one note")
             : String(localized: "\(count) notes", comment: "Notes: how many notes there are")

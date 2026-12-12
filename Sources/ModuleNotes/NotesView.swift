@@ -228,12 +228,18 @@ private struct NotesList: View {
                 }
                 .scrollIndicators(.never)
             }
+            if let sent = module.shelfSent {
+                NotesShelfRow(module: module, sent: sent)
+                    .id(sent.id)
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+            }
             if module.store.lastDeleted != nil {
                 NotesUndoRow(module: module)
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
         .animation(.easeInOut(duration: 0.2), value: module.store.lastDeleted?.id)
+        .animation(.easeInOut(duration: 0.2), value: module.shelfSent?.id)
         .animation(.easeInOut(duration: 0.2), value: notes.map(\.id))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(module.isFiltering ? Text("Matching notes") : Text("Notes list"))
@@ -286,6 +292,12 @@ private struct NotesRow: View {
         .contextMenu {
             Button(note.isPinned ? String(localized: "Unpin") : String(localized: "Pin")) { module.togglePin(note.id) }
             Button(String(localized: "Copy Text")) { module.copy(note.id) }
+            if module.canSendToShelf {
+                Button(String(localized: "Send to Shelf", comment: "Notes: put a copy of the note on the Shelf as a file")) {
+                    module.sendToShelf(note.id)
+                }
+                .disabled(note.isEmpty)
+            }
             Divider()
             Button(String(localized: "Delete"), role: .destructive) { module.delete(note.id) }
         }
@@ -325,7 +337,35 @@ private struct NotesUndoRow: View {
     }
 }
 
-/// The note you picked: its text, editable, with Pin, Copy and Delete above it.
+/// What Send to Shelf did: "Shelf · Plan.md added" with Undo, or why nothing was added.
+private struct NotesShelfRow: View {
+    let module: NotesModule
+    let sent: NotesShelfSent
+
+    var body: some View {
+        let text = NotesText.shelfSent(sent)
+        HStack(spacing: 6) {
+            Text(text)
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle(.white.opacity(0.6))
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .help(Text(text))
+            Spacer(minLength: 0)
+            if sent.outcome == .added {
+                Button(String(localized: "Undo", comment: "Notes: take the note's file back off the Shelf")) { module.undoSendToShelf() }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .accessibilityLabel(Text("Undo Send to Shelf"))
+            }
+        }
+        .padding(.horizontal, 8)
+        .frame(height: 22)
+        .background(.white.opacity(0.07), in: Capsule())
+    }
+}
+
+/// The note you picked: its text, editable, with Pin, Copy, Send to Shelf and Delete above it.
 private struct NotesEditor: View {
     private struct CountRevision: Equatable {
         let edit: UInt
@@ -367,6 +407,16 @@ private struct NotesEditor: View {
                 }
                 .help(Text("Copy the note's text"))
                 .disabled(note.isEmpty)
+                if module.canSendToShelf {
+                    NotchRoundButton(symbol: "tray.and.arrow.down",
+                                     label: String(localized: "Send to Shelf", comment: "Notes: put a copy of the note on the Shelf as a file"),
+                                     size: 22) {
+                        module.sendToShelf(note.id)
+                    }
+                    .help(note.isEmpty ? Text("Write something to send it to the Shelf")
+                        : Text("Put a copy on the Shelf as \(NotesExport.fileName(for: note))"))
+                    .disabled(note.isEmpty)
+                }
                 NotchRoundButton(symbol: "trash", label: String(localized: "Delete"), size: 22) {
                     module.delete(note.id)
                 }
