@@ -53,6 +53,13 @@ enum AppSection: String, CaseIterable, Identifiable {
 struct AppWindowView: View {
     let context: AppContext
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    /// Whether the chosen theme lets the desktop show through (never with Reduce transparency or Increase contrast).
+    private var isThemed: Bool {
+        ThemeSettings.shared.theme.resolved(reduceTransparency: reduceTransparency, increaseContrast: contrast == .increased) != .monochrome
+    }
 
     static let defaultSize = CGSize(width: 1000, height: 780)
     static let minimumSize = CGSize(width: 860, height: 600)
@@ -86,7 +93,7 @@ struct AppWindowView: View {
         return HStack(spacing: 0) {
             AppSidebar(selection: $navigation.section) { navigation.search.open() }
                 .frame(width: 232)
-                .background(AppPalette.sidebar)
+                .background(AppPalette.sidebar.opacity(isThemed ? 0.55 : 1))
 
             AppPalette.hairline
                 .frame(width: 1)
@@ -111,8 +118,11 @@ struct AppWindowView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(AppPalette.background)
+            .background(AppPalette.background.opacity(isThemed ? 0.55 : 1))
         }
+        // A see-through theme lets a blur of the desktop show behind the sidebar and the page.
+        .background { if isThemed { ThemeBackdrop(theme: .frosted) } }
+        .animation(.easeInOut(duration: 0.25), value: isThemed)
         .overlay { AppSearchOverlay(context: context) }
         // Rows a search result points at find it here (`searchTarget`).
         .environment(navigation)

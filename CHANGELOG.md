@@ -5,6 +5,7 @@ so write them for people using the app: short, plain, no code talk.
 
 ## Unreleased
 
+- **Themes: Frosted and Liquid Glass.** Under Notch › Theme, pick Frosted (matte black fading into a soft blur of what's behind) or Liquid Glass (macOS 26 or later; older Macs get Frosted) for the open notch and the PancakeNotch window. Monochrome stays the default, the closed notch stays black, and Reduce transparency or Increase contrast keeps everything solid.
 - **Right-click recent copies.** In the Shelf's Clipboard row, right-click a copy to copy it again, pin it, keep it on the Shelf, AirDrop it, or open a copied link.
 - **Disconnecting asks once more.** Removing a usage hub or cloud account's key now takes a second click, and VoiceOver announces the confirmation.
 

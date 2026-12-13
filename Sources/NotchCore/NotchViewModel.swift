@@ -250,6 +250,8 @@ public final class NotchViewModel {
     /// The Mac's or PancakeNotch's own Reduce Motion: Home's page scrolling follows it.
     @ObservationIgnored public let motion: MotionSettings
     @ObservationIgnored private var motionToken: NotificationToken?
+    /// The chosen theme: the open notch's background follows it.
+    @ObservationIgnored public let themes: ThemeSettings
 
     public init(
         layout: NotchLayout,
@@ -258,6 +260,7 @@ public final class NotchViewModel {
         arrangement: ModuleArrangement? = nil,
         home: HomeSettings? = nil,
         motion: MotionSettings? = nil,
+        themes: ThemeSettings? = nil,
         pointerLocation: @escaping @MainActor () -> CGPoint = { NSEvent.mouseLocation },
         isMissionControlActive: @escaping @MainActor () -> Bool = { MissionControlDetector.isActive }
     ) {
@@ -268,6 +271,7 @@ public final class NotchViewModel {
         self.arrangement = arrangement ?? ModuleArrangement()
         self.home = home ?? HomeSettings()
         self.motion = motion ?? .shared
+        self.themes = themes ?? .shared
         self.pointerLocation = pointerLocation
         self.isMissionControlActive = isMissionControlActive
         chosenHomeLayoutPage = homePages.first ?? 0

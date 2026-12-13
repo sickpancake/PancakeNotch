@@ -20,7 +20,10 @@ public enum NotchSnapshot {
         moduleRows: (NotchLayout) -> [NotchViewModel] = { _ in [] }
     ) throws {
         let layout = NotchLayout(geometry: geometry)
-        let models = (includesStates ? NotchState.allCases.map { NotchViewModel(layout: layout, state: $0) } : []) + moduleRows(layout)
+        // The bare states in the default look, then the open notch in each see-through theme (issue #166).
+        let states = NotchState.allCases.map { NotchViewModel(layout: layout, state: $0, themes: ThemeSettings(fixed: .monochrome)) }
+            + [NotchTheme.frosted, .liquidGlass].map { NotchViewModel(layout: layout, state: .expanded, themes: ThemeSettings(fixed: $0)) }
+        let models = (includesStates ? states : []) + moduleRows(layout)
         // Every row is a picture: a fixed time, and nothing that only works on screen (AppKit views, scrolling).
         for model in models where model.snapshotClock == nil { model.snapshotClock = Self.clock }
         let rows = models.map { (view: AnyView(NotchView(model: $0)), size: $0.layout.windowFrame(for: .expanded).size) }

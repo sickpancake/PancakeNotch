@@ -132,6 +132,8 @@ enum AppSearchCatalog {
             setting("general.updates", String(localized: "Updates"), on: .general,
                     String(localized: "check for updates, automatically, new version, upgrade, check now", comment: "Search words")),
 
+            setting("notch.theme", String(localized: "Theme"), on: .notch,
+                    String(localized: "appearance, look, frosted, blur, liquid glass, transparent, see-through, monochrome, black, color, colour", comment: "Search words")),
             setting("notch.clickOnly", String(localized: "Open on click only"), on: .notch,
                     String(localized: "hover, click, accidental, opens by itself", comment: "Search words")),
             setting("notch.openDelay", String(localized: "Open after hovering for"), on: .notch,

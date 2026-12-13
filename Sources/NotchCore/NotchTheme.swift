@@ -1,0 +1,120 @@
+import AppKit
+import Observation
+import SwiftUI
+
+/// How the open notch and the app window's background look (issue #166). The closed notch and its
+/// ears are pure black in every theme, so they keep matching the camera cutout.
+public enum NotchTheme: String, CaseIterable, Sendable {
+    /// Solid black: the look PancakeNotch has always had, and the default.
+    case monochrome
+    /// Matte black at the cutout, fading down into a blurred, see-through white.
+    case frosted
+    /// The Mac's Liquid Glass (macOS 26); on older Macs it draws as `frosted`.
+    case liquidGlass
+
+    /// Whether this Mac can draw real Liquid Glass.
+    public static var supportsLiquidGlass: Bool {
+        if #available(macOS 26, *) { true } else { false }
+    }
+
+    /// What is drawn. Reduce Transparency and Increase Contrast turn every theme solid, and a Mac
+    /// without Liquid Glass gets the frosted look in its place.
+    public func resolved(reduceTransparency: Bool, increaseContrast: Bool,
+                         supportsLiquidGlass: Bool = NotchTheme.supportsLiquidGlass) -> NotchTheme {
+        if reduceTransparency || increaseContrast { return .monochrome }
+        if self == .liquidGlass, !supportsLiquidGlass { return .frosted }
+        return self
+    }
+}
+
+/// The chosen theme, saved in the standard defaults.
+@MainActor
+@Observable
+public final class ThemeSettings {
+    public static let shared = ThemeSettings()
+
+    static let key = "theme"
+
+    public var theme: NotchTheme {
+        didSet { defaults?.set(theme.rawValue, forKey: Self.key) }
+    }
+
+    @ObservationIgnored private let defaults: UserDefaults?
+
+    public init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        // A theme saved by a newer version that this one doesn't know reads as the default.
+        theme = defaults.string(forKey: Self.key).flatMap(NotchTheme.init(rawValue:)) ?? .monochrome
+    }
+
+    /// A theme that is never saved, for off-screen pictures.
+    public init(fixed theme: NotchTheme) {
+        defaults = nil
+        self.theme = theme
+    }
+}
+
+/// The surface behind a themed panel: the desktop behind the window, blurred or seen through glass,
+/// under a tint that keeps white text readable. `fadeHeight` is how far the matte black reaches down
+/// from the top edge before it has faded away (the notch passes its cutout; the app window, 0).
+public struct ThemeBackdrop: View {
+    let theme: NotchTheme
+    let fadeHeight: CGFloat
+    /// Off-screen pictures can't draw AppKit views: the tint alone stands in for the blur.
+    let isSnapshot: Bool
+
+    public init(theme: NotchTheme, fadeHeight: CGFloat = 0, isSnapshot: Bool = false) {
+        self.theme = theme
+        self.fadeHeight = fadeHeight
+        self.isSnapshot = isSnapshot
+    }
+
+    public var body: some View {
+        ZStack(alignment: .top) {
+            if !isSnapshot { BackdropEffect(isGlass: theme == .liquidGlass) }
+            // Darkens whatever is behind, so white text keeps its contrast over a bright desktop.
+            Color.black.opacity(0.4)
+            LinearGradient(
+                stops: [
+                    .init(color: .white.opacity(0), location: 0),
+                    .init(color: .white.opacity(theme == .liquidGlass ? 0.03 : 0.18), location: 1),
+                ],
+                startPoint: .top, endPoint: .bottom
+            )
+            if fadeHeight > 0 {
+                LinearGradient(
+                    stops: [
+                        .init(color: .black, location: 0),
+                        .init(color: .black, location: 0.5),
+                        .init(color: .black.opacity(0), location: 1),
+                    ],
+                    startPoint: .top, endPoint: .bottom
+                )
+                .frame(height: fadeHeight)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// The desktop behind the window, blurred (or through Liquid Glass on macOS 26). The window server
+/// draws it, so it costs nothing while the picture behind stays still.
+private struct BackdropEffect: NSViewRepresentable {
+    let isGlass: Bool
+
+    func makeNSView(context: Context) -> NSView {
+        if isGlass, #available(macOS 26, *) {
+            let glass = NSGlassEffectView()
+            glass.style = .clear
+            glass.cornerRadius = 0
+            return glass
+        }
+        let blur = NSVisualEffectView()
+        blur.material = .hudWindow
+        blur.blendingMode = .behindWindow
+        blur.state = .active // the notch's panel never becomes the active window
+        return blur
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {}
+}
