@@ -4,6 +4,7 @@ import SwiftUI
 /// morphing between states and revealing its content.
 struct NotchView: View {
     let model: NotchViewModel
+    var snapshotTheme: NotchTheme?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
@@ -51,7 +52,9 @@ struct NotchView: View {
         let shape = NotchShape(layout.radii(for: state))
         let size = layout.shapeSize(for: state)
         let ears = model.ears(layout: layout)
-        let theme = model.themes.theme.resolved(reduceTransparency: reduceTransparency, increaseContrast: contrast == .increased)
+        let theme = snapshotTheme ?? ThemeSettings.shared.theme.resolved(
+            reduceTransparency: reduceTransparency, increaseContrast: contrast == .increased
+        )
         // Only the open notch is themed; closed and compact stay pure black like the camera cutout.
         let isThemed = state == .expanded && theme != .monochrome
         return ZStack(alignment: .top) {
@@ -64,6 +67,7 @@ struct NotchView: View {
             // Fades away over the backdrop as the notch opens, and back before it closes.
             Color.black.opacity(isThemed ? 0 : 1)
             content(layout: layout, state: state)
+                .environment(\.hasTranslucentBackdrop, isThemed)
             if ears.left != nil || ears.right != nil {
                 CompactEarsView(left: ears.left, right: ears.right,
                                 overflow: model.earOverflow,

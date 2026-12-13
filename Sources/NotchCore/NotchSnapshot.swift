@@ -20,13 +20,18 @@ public enum NotchSnapshot {
         moduleRows: (NotchLayout) -> [NotchViewModel] = { _ in [] }
     ) throws {
         let layout = NotchLayout(geometry: geometry)
-        // The bare states in the default look, then the open notch in each see-through theme (issue #166).
-        let states = NotchState.allCases.map { NotchViewModel(layout: layout, state: $0, themes: ThemeSettings(fixed: .monochrome)) }
-            + [NotchTheme.frosted, .liquidGlass].map { NotchViewModel(layout: layout, state: .expanded, themes: ThemeSettings(fixed: $0)) }
-        let models = (includesStates ? states : []) + moduleRows(layout)
-        // Every row is a picture: a fixed time, and nothing that only works on screen (AppKit views, scrolling).
-        for model in models where model.snapshotClock == nil { model.snapshotClock = Self.clock }
-        let rows = models.map { (view: AnyView(NotchView(model: $0)), size: $0.layout.windowFrame(for: .expanded).size) }
+        var models: [(NotchViewModel, NotchTheme)] = []
+        if includesStates {
+            models += NotchState.allCases.map { (NotchViewModel(layout: layout, state: $0), .monochrome) }
+            models += NotchTheme.allCases.filter { $0 != .monochrome }.map {
+                (NotchViewModel(layout: layout, state: .expanded), $0)
+            }
+        }
+        models += moduleRows(layout).map { ($0, .monochrome) }
+        let rows = models.map { model, theme in
+            if model.snapshotClock == nil { model.snapshotClock = Self.clock }
+            return (view: AnyView(NotchView(model: model, snapshotTheme: theme)), size: model.layout.windowFrame(for: .expanded).size)
+        }
             + additionalRows(layout).map { (view: $0, size: layout.windowFrame(for: .expanded).size) }
         let view = VStack(spacing: 12) {
             ForEach(rows.indices, id: \.self) { index in

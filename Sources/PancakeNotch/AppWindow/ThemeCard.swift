@@ -48,7 +48,7 @@ struct ThemeCard: View {
         case .frosted:
             String(localized: "The open notch and this window fade from matte black into a soft blur of what's behind them. The closed notch stays black.")
         case .liquidGlass where NotchTheme.supportsLiquidGlass:
-            String(localized: "The open notch turns to Liquid Glass, and this window shows a soft blur of what's behind it. The closed notch stays black.")
+            String(localized: "The open notch and this window use Liquid Glass. The closed notch stays black.")
         case .liquidGlass:
             String(localized: "Liquid Glass needs macOS 26 or later. On this Mac it shows as Frosted until you update.")
         }

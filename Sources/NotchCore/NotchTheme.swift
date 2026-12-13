@@ -36,22 +36,20 @@ public final class ThemeSettings {
     static let key = "theme"
 
     public var theme: NotchTheme {
-        didSet { defaults?.set(theme.rawValue, forKey: Self.key) }
+        didSet { defaults.set(theme.rawValue, forKey: Self.key) }
     }
 
-    @ObservationIgnored private let defaults: UserDefaults?
+    @ObservationIgnored private let defaults: UserDefaults
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         // A theme saved by a newer version that this one doesn't know reads as the default.
         theme = defaults.string(forKey: Self.key).flatMap(NotchTheme.init(rawValue:)) ?? .monochrome
     }
+}
 
-    /// A theme that is never saved, for off-screen pictures.
-    public init(fixed theme: NotchTheme) {
-        defaults = nil
-        self.theme = theme
-    }
+extension EnvironmentValues {
+    @Entry var hasTranslucentBackdrop = false
 }
 
 /// The surface behind a themed panel: the desktop behind the window, blurred or seen through glass,
@@ -73,11 +71,11 @@ public struct ThemeBackdrop: View {
         ZStack(alignment: .top) {
             if !isSnapshot { BackdropEffect(isGlass: theme == .liquidGlass) }
             // Darkens whatever is behind, so white text keeps its contrast over a bright desktop.
-            Color.black.opacity(0.4)
+            Color.black.opacity(0.68)
             LinearGradient(
                 stops: [
                     .init(color: .white.opacity(0), location: 0),
-                    .init(color: .white.opacity(theme == .liquidGlass ? 0.03 : 0.18), location: 1),
+                    .init(color: .white.opacity(theme == .liquidGlass ? 0.02 : 0.09), location: 1),
                 ],
                 startPoint: .top, endPoint: .bottom
             )
@@ -103,11 +101,9 @@ private struct BackdropEffect: NSViewRepresentable {
     let isGlass: Bool
 
     func makeNSView(context: Context) -> NSView {
-        if isGlass, #available(macOS 26, *) {
-            let glass = NSGlassEffectView()
-            glass.style = .clear
-            glass.cornerRadius = 0
-            return glass
+        // Release builds use the macOS 15 SDK, which doesn't declare this macOS 26 class.
+        if isGlass, #available(macOS 26, *), let glass = NSClassFromString("NSGlassEffectView") as? NSView.Type {
+            return glass.init()
         }
         let blur = NSVisualEffectView()
         blur.material = .hudWindow

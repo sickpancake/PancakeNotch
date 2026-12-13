@@ -34,13 +34,13 @@ App icons shown in the notch (the playing app, the media apps menu) are drawn **
 
 Monochrome is the default and the look every rule in this guide describes. A theme (`NotchTheme`,
 `Sources/NotchCore/NotchTheme.swift`, picked under Notch › Theme) only swaps the **surface behind**
-the open notch and the app window for `ThemeBackdrop`; text, cards and controls stay white on dark.
+the open notch and the app window for `ThemeBackdrop`; text and controls stay white on dark. Home cards add a dark backing to keep muted labels readable over white windows.
 
 | Theme | Open notch | App window |
 | --- | --- | --- |
 | Monochrome | `Color.black` | `AppPalette.background` / `sidebar` |
-| Frosted | Matte black at the cutout fading into a blur of the desktop under a dark tint | The same blur behind the page and sidebar at 55% |
-| Liquid Glass | `NSGlassEffectView` (macOS 26); Frosted on older Macs | As Frosted |
+| Frosted | Matte black at the cutout fading into a blur of the desktop under a dark tint | The same blur behind the page and sidebar at 35% |
+| Liquid Glass | `NSGlassEffectView` (macOS 26); Frosted on older Macs | Same glass behind the page and sidebar |
 
 - The closed notch, the compact notch and its ears are **pure black in every theme**.
 - Reduce transparency or Increase contrast draws every theme as Monochrome; the choice is kept, and the Theme card says why.

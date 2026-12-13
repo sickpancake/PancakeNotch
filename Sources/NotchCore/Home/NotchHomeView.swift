@@ -247,6 +247,7 @@ public struct HomeWidgetCard<Content: View>: View {
     let content: Content
     let open: () -> Void
     @State private var isHovered = false
+    @Environment(\.hasTranslucentBackdrop) private var translucent
 
     public init(kind: HomeWidgetKind, size: CGSize, opens: Bool, @ViewBuilder content: () -> Content,
                 open: @escaping () -> Void) {
@@ -261,8 +262,12 @@ public struct HomeWidgetCard<Content: View>: View {
         content
             .padding(HomeWidgetMetrics.padding)
             .frame(width: size.width, height: size.height, alignment: .topLeading)
-            .background(.white.opacity(opens && isHovered ? 0.1 : 0.06),
-                        in: .rect(cornerRadius: HomeWidgetMetrics.cornerRadius, style: .continuous))
+            .background {
+                // Keep secondary labels readable even over a white window.
+                let shade = opens && isHovered ? 0.1 : 0.06
+                RoundedRectangle(cornerRadius: HomeWidgetMetrics.cornerRadius, style: .continuous)
+                    .fill(translucent ? Color(white: shade).opacity(0.85) : .white.opacity(shade))
+            }
             .overlay {
                 RoundedRectangle(cornerRadius: HomeWidgetMetrics.cornerRadius, style: .continuous)
                     .strokeBorder(.white.opacity(0.06))

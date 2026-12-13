@@ -1,4 +1,5 @@
-import Foundation
+import AppKit
+import SwiftUI
 import Testing
 @testable import NotchCore
 
@@ -32,6 +33,24 @@ struct NotchThemeTests {
             #expect(theme.resolved(reduceTransparency: true, increaseContrast: false, supportsLiquidGlass: true) == .monochrome)
             #expect(theme.resolved(reduceTransparency: false, increaseContrast: true, supportsLiquidGlass: true) == .monochrome)
         }
+    }
+
+    @Test(arguments: [NotchTheme.frosted, .liquidGlass])
+    func mutedHomeLabelsOverWhiteWindows(_ theme: NotchTheme) throws {
+        let sample = HomeWidgetCard(kind: .nowPlaying, size: CGSize(width: 100, height: 60), opens: false) {
+            // Half-opacity white like HomeWidgetEmptyLine, beside the bare card.
+            HStack(spacing: 0) { Color.white.opacity(0.5); Color.clear }
+        } open: {}
+        .environment(\.hasTranslucentBackdrop, true)
+        .background(ThemeBackdrop(theme: theme, isSnapshot: true))
+        .background(.white)
+        let image = NSBitmapImageRep(cgImage: try #require(ImageRenderer(content: sample).cgImage))
+        func luminance(_ x: Int) throws -> CGFloat {
+            let color = try #require(image.colorAt(x: x, y: 30)?.usingColorSpace(.sRGB))
+            return pow((color.redComponent + 0.055) / 1.055, 2.4)
+        }
+        let ratio = try (luminance(25) + 0.05) / (luminance(75) + 0.05)
+        #expect(ratio >= 4.5)
     }
 
     @Test func liquidGlassFallsBackToFrostedOnOlderMacs() {

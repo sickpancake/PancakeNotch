@@ -56,9 +56,8 @@ struct AppWindowView: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
-    /// Whether the chosen theme lets the desktop show through (never with Reduce transparency or Increase contrast).
-    private var isThemed: Bool {
-        ThemeSettings.shared.theme.resolved(reduceTransparency: reduceTransparency, increaseContrast: contrast == .increased) != .monochrome
+    private var theme: NotchTheme {
+        ThemeSettings.shared.theme.resolved(reduceTransparency: reduceTransparency, increaseContrast: contrast == .increased)
     }
 
     static let defaultSize = CGSize(width: 1000, height: 780)
@@ -93,7 +92,7 @@ struct AppWindowView: View {
         return HStack(spacing: 0) {
             AppSidebar(selection: $navigation.section) { navigation.search.open() }
                 .frame(width: 232)
-                .background(AppPalette.sidebar.opacity(isThemed ? 0.55 : 1))
+                .background(AppPalette.sidebar.opacity(theme == .monochrome ? 1 : 0.35))
 
             AppPalette.hairline
                 .frame(width: 1)
@@ -118,11 +117,11 @@ struct AppWindowView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(AppPalette.background.opacity(isThemed ? 0.55 : 1))
+            .background(AppPalette.background.opacity(theme == .monochrome ? 1 : 0.35))
         }
         // A see-through theme lets a blur of the desktop show behind the sidebar and the page.
-        .background { if isThemed { ThemeBackdrop(theme: .frosted) } }
-        .animation(.easeInOut(duration: 0.25), value: isThemed)
+        .background { if theme != .monochrome { ThemeBackdrop(theme: theme).id(theme) } }
+        .animation(.easeInOut(duration: 0.25), value: theme)
         .overlay { AppSearchOverlay(context: context) }
         // Rows a search result points at find it here (`searchTarget`).
         .environment(navigation)
