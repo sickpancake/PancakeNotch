@@ -5,6 +5,7 @@ so write them for people using the app: short, plain, no code talk.
 
 ## Unreleased
 
+- **Keep Awake shows time left beside the notch.** Timed Keep Awake sessions now display the rounded remaining time (like `25m` or `2h`) next to the dial when the spot has room, and fall back to the dial alone when sharing space.
 - **Right-click recent copies.** In the Shelf's Clipboard row, right-click a copy to copy it again, pin it, keep it on the Shelf, AirDrop it, or open a copied link.
 - **Disconnecting asks once more.** Removing a usage hub or cloud account's key now takes a second click, and VoiceOver announces the confirmation.
 

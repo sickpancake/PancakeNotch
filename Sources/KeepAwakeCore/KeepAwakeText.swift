@@ -20,6 +20,17 @@ public enum KeepAwakeText {
         return String(localized: "\(duration(minutes * 60, style: .short)) left", comment: "Keep Awake: time left")
     }
 
+    /// Short time left for the compact ear: "25m", "1m", "2h". Under an hour, rounded up to the minute
+    /// (matching `left(_:)`); an hour or more, rounded to the nearest hour so it stays at most three characters.
+    public static func earLeft(_ seconds: TimeInterval) -> String {
+        let minutes = max(1, Int((max(0, seconds) / 60).rounded(.up)))
+        if minutes < 60 {
+            return String(localized: "\(minutes)m", comment: "Keep Awake ear: minutes left, e.g. 25m")
+        }
+        let hours = (minutes + 30) / 60
+        return String(localized: "\(hours)h", comment: "Keep Awake ear: hours left, e.g. 2h")
+    }
+
     /// Said by VoiceOver: "1 hour, 12 minutes".
     public static func spoken(_ seconds: TimeInterval) -> String {
         duration(max(1, (seconds / 60).rounded(.up)) * 60, style: .full)
