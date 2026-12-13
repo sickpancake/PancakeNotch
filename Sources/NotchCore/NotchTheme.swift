@@ -60,8 +60,12 @@ public struct ThemeBackdrop: View {
     let fadeHeight: CGFloat
     /// Off-screen pictures can't draw AppKit views: the tint alone stands in for the blur.
     let isSnapshot: Bool
+    /// A module's page has no cards of its own to darken (Home's do): the area below the cutout is
+    /// shaded so its grey labels stay readable over a white window.
+    let shadesPage: Bool
 
-    public init(theme: NotchTheme, fadeHeight: CGFloat = 0, isSnapshot: Bool = false) {
+    public init(theme: NotchTheme, fadeHeight: CGFloat = 0, isSnapshot: Bool = false, shadesPage: Bool = false) {
+        self.shadesPage = shadesPage
         self.theme = theme
         self.fadeHeight = fadeHeight
         self.isSnapshot = isSnapshot
@@ -79,6 +83,7 @@ public struct ThemeBackdrop: View {
                 ],
                 startPoint: .top, endPoint: .bottom
             )
+            Color.black.opacity(shadesPage ? 0.6 : 0).padding(.top, fadeHeight / 2)
             if fadeHeight > 0 {
                 LinearGradient(
                     stops: [

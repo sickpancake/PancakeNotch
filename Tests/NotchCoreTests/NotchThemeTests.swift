@@ -57,6 +57,26 @@ struct NotchThemeTests {
         #expect(ratio >= 4.5)
     }
 
+    /// A module's own card (white at 6%) with a muted label (white at 55%), as Timer and Shelf draw them.
+    @Test(arguments: [NotchTheme.frosted, .liquidGlass])
+    func mutedModuleLabelsOverWhiteWindows(_ theme: NotchTheme) throws {
+        let sample = HStack(spacing: 0) { Color.white.opacity(0.55); Color.clear }
+            .frame(width: 100, height: 60)
+            .background(.white.opacity(0.06))
+            .background(ThemeBackdrop(theme: theme, isSnapshot: true, shadesPage: true))
+            .background(.white)
+        let renderer = ImageRenderer(content: sample)
+        renderer.scale = 1
+        let image = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+        func luminance(_ fraction: Double) throws -> CGFloat {
+            let x = Int(Double(image.pixelsWide) * fraction), y = image.pixelsHigh / 2
+            let color = try #require(image.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
+            return pow((color.redComponent + 0.055) / 1.055, 2.4)
+        }
+        let ratio = try (luminance(0.25) + 0.05) / (luminance(0.75) + 0.05)
+        #expect(ratio >= 4.5)
+    }
+
     @Test func liquidGlassFallsBackToFrostedOnOlderMacs() {
         #expect(NotchTheme.liquidGlass.resolved(reduceTransparency: false, increaseContrast: false, supportsLiquidGlass: false) == .frosted)
         #expect(NotchTheme.liquidGlass.resolved(reduceTransparency: false, increaseContrast: false, supportsLiquidGlass: true) == .liquidGlass)

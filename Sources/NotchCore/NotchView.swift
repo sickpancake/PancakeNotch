@@ -60,7 +60,7 @@ struct NotchView: View {
         return ZStack(alignment: .top) {
             if isThemed {
                 ThemeBackdrop(theme: theme, fadeHeight: layout.geometry.notchRect.height * 2,
-                              isSnapshot: model.snapshotClock != nil)
+                              isSnapshot: model.snapshotClock != nil, shadesPage: model.showsModule)
                     .id(theme)
                     .transition(.opacity)
             }
