@@ -5,6 +5,7 @@ so write them for people using the app: short, plain, no code talk.
 
 ## Unreleased
 
+- **Named timers show beside the notch.** When the timer ending soonest has a name, its name appears above the time beside the notch, including while paused and in End time mode.
 - **Right-click recent copies.** In the Shelf's Clipboard row, right-click a copy to copy it again, pin it, keep it on the Shelf, AirDrop it, or open a copied link.
 - **Disconnecting asks once more.** Removing a usage hub or cloud account's key now takes a second click, and VoiceOver announces the confirmation.
 
