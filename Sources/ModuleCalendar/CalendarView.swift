@@ -70,14 +70,19 @@ struct CalendarView: View {
             HStack(spacing: 0) {
                 Spacer(minLength: 0)
                 if count > 0 {
-                    Text(CalendarText.left(count))
-                        .font(.system(size: 11, weight: .medium))
-                        .monospacedDigit()
-                        .foregroundStyle(.white.opacity(0.55))
-                        .lineLimit(1)
-                        .motionContentTransition(.numericText(countsDown: true))
-                        .animation(.easeInOut(duration: 0.2), value: count)
-                        .accessibilityLabel(Text("\(count) events left today"))
+                    // The tab beside the camera can leave room for the number alone.
+                    ViewThatFits(in: .horizontal) {
+                        Text(CalendarText.left(count))
+                        Text(verbatim: "\(count)")
+                    }
+                    .font(.system(size: 11, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(.white.opacity(0.55))
+                    .lineLimit(1)
+                    .motionContentTransition(.numericText(countsDown: true))
+                    .animation(.easeInOut(duration: 0.2), value: count)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text("\(count) events left today"))
                 }
             }
             .notchBandRightSide(width: layout.bandSideWidth)
@@ -127,8 +132,7 @@ private struct CalendarCard: View {
                     CalendarRing(module: module, event: event, size: 11, lineWidth: 1.5)
                         .transition(.opacity)
                 }
-                Text(isNow || center.phase.event?.id == event.id ? CalendarText.when(event, center) + " · " + CalendarText.range(event)
-                     : CalendarText.range(event))
+                Text(CalendarText.line(event, center))
                     .font(.system(size: 10.5, weight: .medium))
                     .monospacedDigit()
                     .foregroundStyle(.white.opacity(isDue ? 0.8 : 0.55))

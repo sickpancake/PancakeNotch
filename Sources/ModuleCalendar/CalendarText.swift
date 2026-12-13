@@ -27,6 +27,17 @@ enum CalendarText {
         return time(event.start)
     }
 
+    /// A card's top line: "10:00 – 10:30 AM", and for the one that's due "in 2 min · 10:00 AM" or
+    /// "now · until 10:30 AM", short enough for a third of the panel.
+    static func line(_ event: CalendarEvent, _ center: CalendarCenter) -> String {
+        if event.isAllDay { return range(event) }
+        if center.isNow(event) {
+            return when(event, center) + " · " + String(localized: "until \(time(event.end))", comment: "Calendar: when the event that's on now ends")
+        }
+        if center.phase.event?.id == event.id { return when(event, center) + " · " + time(event.start) }
+        return range(event)
+    }
+
     static func join(_ link: MeetingLink) -> String {
         String(localized: "Join \(link.provider.name)", comment: "Calendar: join the video call, e.g. Join Zoom")
     }
