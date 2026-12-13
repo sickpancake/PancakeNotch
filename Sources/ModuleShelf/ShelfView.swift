@@ -423,19 +423,30 @@ private struct ShelfTileRow: View {
     private func tileViews(limit: Int) -> some View {
         let maxAge = module.settings.autoClear.maxAge
         return ForEach(module.store.items.prefix(limit)) { item in
-            ShelfTile(
-                module: module,
-                item: item,
-                thumbnail: module.thumbnails.images[item.id],
-                isSelected: module.selection.contains(item.id),
-                isChoosing: module.isChoosing,
-                isCursor: module.selectionCursor == item.id,
-                isCopied: module.copiedID == item.id,
-                expiry: module.store.expiry(for: item, maxAge: maxAge)
-            )
+            Group {
+                // A countdown badge redraws on the hours it can change, so an open Shelf never shows a stale one.
+                if let next = module.store.nextExpiryChange(for: item, maxAge: maxAge) {
+                    TimelineView(.periodic(from: next, by: 3_600)) { _ in tile(item, maxAge: maxAge) }
+                } else {
+                    tile(item, maxAge: maxAge)
+                }
+            }
             .id(item.id)
             .onAppear { module.thumbnails.load(CollectionOfOne(item), scale: 2) }
         }
+    }
+
+    private func tile(_ item: ShelfItem, maxAge: TimeInterval?) -> ShelfTile {
+        ShelfTile(
+            module: module,
+            item: item,
+            thumbnail: module.thumbnails.images[item.id],
+            isSelected: module.selection.contains(item.id),
+            isChoosing: module.isChoosing,
+            isCursor: module.selectionCursor == item.id,
+            isCopied: module.copiedID == item.id,
+            expiry: module.store.expiry(for: item, maxAge: maxAge)
+        )
     }
 }
 

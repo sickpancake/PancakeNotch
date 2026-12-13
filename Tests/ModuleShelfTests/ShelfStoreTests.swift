@@ -258,6 +258,23 @@ struct ShelfStoreTests {
         #expect(unpinStore.expiry(for: unpinned, maxAge: week)?.badgeText == "7d")
     }
 
+    @Test func expiryBadgeNextChangesOnTheHourBeforeTheDeadline() {
+        let item = ShelfItem(kind: .text("item"), addedAt: Date(timeIntervalSince1970: 0))
+        let week = ShelfSettings.AutoClear.week.maxAge
+        let deadline = Date(timeIntervalSince1970: 7 * 86_400)
+        // 36h left: the next whole hour; day badges change on those hours too (2d → 1d → 23h).
+        let atTwoDays = deadline.addingTimeInterval(-36 * 3_600)
+        #expect(ShelfStore.nextExpiryChange(for: item, maxAge: week, now: atTwoDays) == deadline.addingTimeInterval(-35 * 3_600))
+        #expect(ShelfStore.expiry(for: item, maxAge: week, now: deadline.addingTimeInterval(-86_400 - 1)) == .days(2))
+        #expect(ShelfStore.expiry(for: item, maxAge: week, now: deadline.addingTimeInterval(-86_400)) == .days(1))
+        #expect(ShelfStore.expiry(for: item, maxAge: week, now: deadline.addingTimeInterval(-86_400 + 1)) == .hours(23))
+        // 1h (90 min left) becomes soon with an hour left; then the deadline; nothing after it, or when off.
+        #expect(ShelfStore.nextExpiryChange(for: item, maxAge: week, now: deadline.addingTimeInterval(-5_400)) == deadline.addingTimeInterval(-3_600))
+        #expect(ShelfStore.nextExpiryChange(for: item, maxAge: week, now: deadline.addingTimeInterval(-60)) == deadline)
+        #expect(ShelfStore.nextExpiryChange(for: item, maxAge: week, now: deadline) == nil)
+        #expect(ShelfStore.nextExpiryChange(for: item, maxAge: nil, now: atTwoDays) == nil)
+    }
+
     /// The real notch's Shelf and the app window's live one both hear about every change.
     @Test func twoShelvesOnOneStoreBothHearChanges() throws {
         let fixture = try ShelfFixture()

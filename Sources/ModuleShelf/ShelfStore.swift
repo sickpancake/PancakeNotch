@@ -334,6 +334,19 @@ public final class ShelfStore {
         Self.expiry(for: item, maxAge: maxAge, now: now())
     }
 
+    /// When `item`'s badge next changes: badges only move on whole hours before the deadline. Nil when it has none.
+    public func nextExpiryChange(for item: ShelfItem, maxAge: TimeInterval?) -> Date? {
+        Self.nextExpiryChange(for: item, maxAge: maxAge, now: now())
+    }
+
+    public static func nextExpiryChange(for item: ShelfItem, maxAge: TimeInterval?, now: Date) -> Date? {
+        guard !item.isPinned, let maxAge, maxAge > 0 else { return nil }
+        let deadline = item.addedAt.addingTimeInterval(maxAge)
+        let remaining = deadline.timeIntervalSince(now)
+        guard remaining > 0 else { return nil }
+        return deadline.addingTimeInterval(-((remaining / 3_600).rounded(.up) - 1) * 3_600)
+    }
+
     /// Time left until auto-clear removes `item` at `now`, or nil when pinned or auto-clear is off.
     public static func expiry(for item: ShelfItem, maxAge: TimeInterval?, now: Date) -> ShelfExpiry? {
         guard !item.isPinned, let maxAge, maxAge > 0 else { return nil }
