@@ -5,6 +5,7 @@ so write them for people using the app: short, plain, no code talk.
 
 ## Unreleased
 
+- **Open Settings from the menu bar.** Click the PancakeNotch menu bar icon and choose Settings… to jump straight to General settings.
 - **Right-click recent copies.** In the Shelf's Clipboard row, right-click a copy to copy it again, pin it, keep it on the Shelf, AirDrop it, or open a copied link.
 - **Disconnecting asks once more.** Removing a usage hub or cloud account's key now takes a second click, and VoiceOver announces the confirmation.
 
