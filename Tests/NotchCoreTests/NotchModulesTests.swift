@@ -19,6 +19,7 @@ final class RankedModule: NotchModule {
     var opens = 0
     var closes = 0
     var switchedAway = 0
+    var notchClosed = 0
     var holds = false
     var holdsOpen: Bool { holds }
     weak var notch: NotchViewModel?
@@ -40,6 +41,7 @@ final class RankedModule: NotchModule {
     func notchDidOpen() { opens += 1 }
     func notchDidClose() { closes += 1 }
     func userSwitchedAway() { switchedAway += 1 }
+    func notchWasClosed() { notchClosed += 1 }
     func canAcceptDrag(_ pasteboard: NSPasteboard) -> Bool { acceptsDrags }
 }
 
@@ -183,6 +185,8 @@ struct NotchModulesTests {
         model.select("shelf")
         #expect(music.closes == 1)
         #expect(music.switchedAway == 1)
+        #expect(music.notchClosed == 0)
+        #expect(shelf.notchClosed == 0)
         #expect(shelf.opens == 1)
         #expect(model.entrance == .slide(forward: true))
         model.select("nowPlaying")
@@ -191,12 +195,21 @@ struct NotchModulesTests {
         #expect(music.opens == 2)
     }
 
-    @Test func closingTellsOnlyTheShownModule() {
+    @Test func closingTellsOnlyTheShownModuleItsPageWentAway() {
         let (model, music, shelf) = makeModel()
         model.open()
         model.close()
         #expect(music.closes == 1)
         #expect(shelf.closes == 0)
+    }
+
+    @Test func closingTellsEveryModuleTheNotchClosed() {
+        let (model, music, shelf) = makeModel()
+        model.open()
+        model.select("shelf")
+        model.close()
+        #expect(music.notchClosed == 1)
+        #expect(shelf.notchClosed == 1)
     }
 
     @Test func theMenuReplacesTheModuleAndEscLeavesIt() throws {
