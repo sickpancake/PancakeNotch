@@ -272,4 +272,118 @@ import Testing
         #expect(clipboard.entries.map(\.item.displayName) == ["fresh"])
         clipboard.setRunning(false)
     }
+
+    @Test func searchFiltersAllWordsCaseInsensitiveAndPinnedFirst() throws {
+        let clipboard = ShelfClipboard(directory: folder, pasteboard: pasteboard())
+        let olderPinned = try #require(clipboard.record(.text("Café notes for Pancake release")))
+        clipboard.togglePin(olderPinned.id)
+        let unpinnedLink = try #require(clipboard.record(.link(URL(string: "https://github.com/sickpancake/PancakeNotch/issues/149")!)))
+        let newerPinned = try #require(clipboard.record(.text("Pancake café checklist")))
+        clipboard.togglePin(newerPinned.id)
+        let image = try #require(clipboard.record(.image(pngData())))
+        let unpinnedText = try #require(clipboard.record(.text("First line\nSecond line mentions pancake café")))
+
+        // Empty or whitespace-only query returns all entries in their original order.
+        #expect(ShelfClipboardSearch("").filter(clipboard.entries).map(\.id) == clipboard.entries.map(\.id))
+        #expect(ShelfClipboardSearch("   \n\t ").filter(clipboard.entries).map(\.id) == clipboard.entries.map(\.id))
+
+        // All words (case- and diacritic-insensitive) across full text; pinned entries come first in newest-first order.
+        let cafeSearch = ShelfClipboardSearch("PANCAKE cafe")
+        #expect(cafeSearch.filter(clipboard.entries).map(\.id) == [newerPinned.id, olderPinned.id, unpinnedText.id])
+
+        // Links match full URL (including path), not just host, and displayText shows a snippet when host doesn't match.
+        let linkSearch = ShelfClipboardSearch("issues 149")
+        #expect(linkSearch.filter(clipboard.entries).map(\.id) == [unpinnedLink.id])
+        let snippet = linkSearch.displayText(for: unpinnedLink)
+        #expect(snippet.contains("149"))
+        #expect(!linkSearch.ranges(in: snippet).isEmpty)
+
+        // File clips match on file name.
+        let imageSearch = ShelfClipboardSearch("copied image")
+        #expect(imageSearch.filter(clipboard.entries).map(\.id) == [image.id])
+
+        // Highlighting marks matched runs.
+        let runs = ShelfClipboardSearch("pan cake").runs(in: "PancakeNotch")
+        #expect(runs.map { (String($0.text), $0.isMatch) }.count == 2)
+        #expect(runs.first?.isMatch == true)
+        #expect(String(runs.first?.text ?? "") == "Pancake")
+    }
+
+    @Test func clipboardSearchKeyboardAndLifecycle() throws {
+        let clipboard = ShelfClipboard(directory: folder.appending(path: "Clipboard", directoryHint: .isDirectory), pasteboard: pasteboard())
+        let first = try #require(clipboard.record(.text("alpha link")))
+        let second = try #require(clipboard.record(.text("beta link")))
+        let pinned = try #require(clipboard.record(.text("pinned link")))
+        clipboard.togglePin(pinned.id)
+        let other = try #require(clipboard.record(.text("unrelated note")))
+        _ = other
+
+        let settings = ShelfSettings(defaults: UserDefaults(suiteName: "ShelfClipboardTests-\(UUID().uuidString)")!)
+        #expect(settings.clipboardSearch)
+        let module = ShelfModule(
+            store: ShelfStore(directory: folder.appending(path: "Shelf", directoryHint: .isDirectory)),
+            settings: settings,
+            clipboard: clipboard
+        )
+        module.showClipboard(true)
+        #expect(module.showsClipboardSearch)
+        #expect(!module.isSearchingClipboard)
+        #expect(!module.holdsOpen)
+
+        // ⌘F focuses search and holds the notch open.
+        let cmdF = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [.command], timestamp: 0, windowNumber: 0,
+            context: nil, characters: "f", charactersIgnoringModifiers: "f", isARepeat: false, keyCode: 3
+        ))
+        #expect(module.handleKey(cmdF))
+        #expect(module.isSearchingClipboard)
+        #expect(module.holdsOpen)
+
+        // Filtering orders pinned first and selects the first match.
+        module.setClipboardQuery("link")
+        #expect(module.shownClipboardEntries.map(\.id) == [pinned.id, second.id, first.id])
+        #expect(module.effectiveClipboardCursor == pinned.id)
+
+        // Down arrow moves to the next match; Return copies it and stops searching.
+        #expect(module.handleKey(try ShelfKey.event(125))) // Down
+        #expect(module.effectiveClipboardCursor == second.id)
+        #expect(module.handleKey(try ShelfKey.event(ShelfKey.return)))
+        #expect(module.copiedID == second.id)
+        #expect(!module.isSearchingClipboard)
+        #expect(!module.holdsOpen)
+
+        // While unfocused with a filter, Delete removes the selected match and advances cursor gracefully.
+        #expect(module.handleKey(try ShelfKey.event(ShelfKey.delete)))
+        #expect(module.shownClipboardEntries.map(\.id) == [pinned.id, first.id])
+        #expect(module.effectiveClipboardCursor == first.id)
+
+        // Re-focusing with ⌘F, then Esc clears query while keeping focus; second Esc leaves field; third exits Clipboard.
+        #expect(module.handleKey(cmdF))
+        #expect(module.isSearchingClipboard)
+        #expect(module.handleKey(try ShelfKey.event(ShelfKey.escape)))
+        #expect(module.clipboardQuery.isEmpty)
+        #expect(module.isSearchingClipboard)
+        #expect(module.handleKey(try ShelfKey.event(ShelfKey.escape)))
+        #expect(!module.isSearchingClipboard)
+        #expect(module.showsClipboard)
+        #expect(module.handleKey(try ShelfKey.event(ShelfKey.escape)))
+        #expect(!module.showsClipboard)
+
+        // Turning off the setting hides the search field and disables ⌘F.
+        module.showClipboard(true)
+        settings.clipboardSearch = false
+        #expect(!module.showsClipboardSearch)
+        #expect(!module.handleKey(cmdF))
+        #expect(!module.isSearchingClipboard)
+
+        // Closing or losing focus releases search hold.
+        settings.clipboardSearch = true
+        #expect(module.handleKey(cmdF))
+        module.setClipboardQuery("pinned")
+        module.keyFocusLost()
+        #expect(!module.isSearchingClipboard)
+        #expect(module.clipboardQuery == "pinned")
+        module.notchDidClose()
+        #expect(module.clipboardQuery.isEmpty)
+    }
 }

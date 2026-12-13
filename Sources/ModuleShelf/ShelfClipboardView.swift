@@ -1,5 +1,6 @@
 import AppKit
 import ImageIO
+import NotchCore
 import SwiftUI
 
 /// The Shelf's Clipboard row (#79): recent copies, newest first. Click one to copy it again, drag it out,
@@ -12,35 +13,92 @@ struct ShelfClipboardRow: View {
     var body: some View {
         if clipboard.entries.isEmpty {
             ShelfClipboardEmptyView(isRunning: clipboard.isRunning)
-        } else if module.isSnapshot {
-            tiles.frame(maxWidth: .infinity, alignment: .leading)
         } else {
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal, showsIndicators: false) { tiles }
-                    .onChange(of: module.clipboardCursor) { _, id in
-                        guard let id else { return }
-                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { proxy.scrollTo(id) }
+            let shown = module.shownClipboardEntries
+            let search = module.isFilteringClipboard ? module.clipboardSearch : ShelfClipboardSearch("")
+            let cursor = module.effectiveClipboardCursor
+            VStack(spacing: 6) {
+                if module.showsClipboardSearch {
+                    ShelfClipboardSearchBar(module: module)
+                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
+                }
+                if shown.isEmpty {
+                    ShelfClipboardNoMatch(module: module)
+                        .transition(.opacity)
+                } else if module.isSnapshot {
+                    tiles(shown, search: search, cursor: cursor)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    ScrollViewReader { proxy in
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            tiles(shown, search: search, cursor: cursor)
+                        }
+                        .onChange(of: cursor) { _, id in
+                            guard let id else { return }
+                            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { proxy.scrollTo(id) }
+                        }
                     }
+                }
             }
+            .animation(reduceMotion ? .easeInOut(duration: 0.15) : .easeInOut(duration: 0.2), value: module.showsClipboardSearch)
+            .animation(.easeOut(duration: 0.15), value: shown.isEmpty)
         }
     }
 
-    private var tiles: some View {
+    private func tiles(_ entries: [ShelfClipboardEntry], search: ShelfClipboardSearch, cursor: UUID?) -> some View {
         HStack(spacing: ShelfLayout.tileSpacing) {
-            ForEach(clipboard.entries) { entry in
+            ForEach(entries) { entry in
                 ShelfClipboardTile(
                     module: module,
                     entry: entry,
                     imageURL: clipboard.fileURL(for: entry),
-                    isCursor: module.clipboardCursor == entry.id,
-                    isCopied: module.copiedID == entry.id
+                    isCursor: cursor == entry.id,
+                    isCopied: module.copiedID == entry.id,
+                    search: search
                 )
                 .id(entry.id)
                 .transition(reduceMotion ? .opacity : .scale(scale: 0.85).combined(with: .opacity))
             }
         }
-        .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.8), value: clipboard.entries.map(\.id))
+        .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.8), value: entries.map(\.id))
         .frame(maxHeight: .infinity)
+    }
+}
+
+private struct ShelfClipboardSearchBar: View {
+    let module: ShelfModule
+
+    var body: some View {
+        NotchSearchBox(
+            text: Binding(get: { module.clipboardQuery }, set: { module.setClipboardQuery($0) }),
+            isActive: module.isSearchingClipboard,
+            focusRequest: module.clipboardSearchFocusRequest,
+            placeholder: String(localized: "Search copies", comment: "Shelf clipboard: placeholder in the search field"),
+            label: String(localized: "Search copies", comment: "Shelf clipboard: VoiceOver label for the search field"),
+            help: String(localized: "Type words to filter recent copies. ↑/↓ and Return copy a match, Esc clears.", comment: "Shelf clipboard: tooltip for the search field"),
+            hint: "⌘F",
+            clearHelp: String(localized: "Clear Search (Esc)"),
+            isSnapshot: module.isSnapshot,
+            start: { module.startSearchingClipboard() },
+            clear: { module.clearClipboardSearch() }
+        )
+    }
+}
+
+private struct ShelfClipboardNoMatch: View {
+    let module: ShelfModule
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Text("No clips match")
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.85))
+            NotchPill(title: String(localized: "Clear Search"), symbol: "xmark") {
+                module.clearClipboardSearch()
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .contain)
     }
 }
 
@@ -50,6 +108,7 @@ struct ShelfClipboardTile: View {
     let imageURL: URL?
     let isCursor: Bool
     let isCopied: Bool
+    let search: ShelfClipboardSearch
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHovering = false
     @State private var image: NSImage?
@@ -87,7 +146,7 @@ struct ShelfClipboardTile: View {
                 .animation(.easeOut(duration: 0.15), value: isHovering)
                 .animation(.easeOut(duration: 0.15), value: isCopied)
                 .animation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.3, dampingFraction: 0.7), value: entry.isPinned)
-            Text(entry.item.displayName)
+            Text(search.highlighted(search.displayText(for: entry)))
                 .font(.system(size: 10.5, weight: .medium))
                 .foregroundStyle(.white.opacity(isCursor ? 1 : 0.8))
                 .lineLimit(2)

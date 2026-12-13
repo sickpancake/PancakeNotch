@@ -176,6 +176,16 @@ public enum ShelfSnapshot {
         row(files: Array(files.prefix(2)), clipboard: PracticeClipboard.make(directory: root.appending(path: "Clipboard"))) { module in
             module.showClipboard(true)
         }
+        row(files: Array(files.prefix(2)), clipboard: PracticeClipboard.make(directory: root.appending(path: "ClipboardSearch"))) { module in
+            module.showClipboard(true)
+            module.isSearchingClipboard = true
+            module.setClipboardQuery("pancake")
+        }
+        row(files: Array(files.prefix(2)), clipboard: PracticeClipboard.make(directory: root.appending(path: "ClipboardNoMatch"))) { module in
+            module.showClipboard(true)
+            module.isSearchingClipboard = true
+            module.setClipboardQuery("zzzz")
+        }
         row(clipboard: PracticeClipboard.make(directory: root.appending(path: "EmptyClipboard"), seeded: false, running: true)) { module in
             module.showClipboard(true)
         }
