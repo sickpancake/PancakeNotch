@@ -221,6 +221,7 @@ struct LessonPlayer: View {
         .onAppear(perform: start)
         .onDisappear(perform: stop)
         .onChange(of: runner.stepIndex) { stepChanged() }
+        .onChange(of: calendar?.center.joined) { stepChanged() }
         .onChange(of: shortcuts.shortcut != nil) { stepChanged() }
         .onChange(of: runner.justTicked) { _, ticked in
             guard let ticked, let step = lesson.steps.first(where: { $0.id == ticked }) else { return }
@@ -333,7 +334,7 @@ struct LessonPlayer: View {
         notes?.store.onEvent = nil
         notes?.onFound = nil
         notes = nil
-        calendar?.center.onJoined = nil
+        calendar?.center.stop()
         calendar = nil
     }
 
@@ -372,10 +373,7 @@ struct LessonPlayer: View {
             return
         }
         if usesCalendar {
-            let module = CalendarModule.practice()
-            let runner = runner
-            module.center.onJoined = { runner.receive(.calendarJoined) }
-            calendar = module
+            calendar = CalendarModule.practice()
             return
         }
         if usesNotes {
@@ -459,6 +457,10 @@ struct LessonPlayer: View {
     /// items on the practice Shelf (say the first step was skipped) get practice files put on it.
     private func stepChanged() {
         guard let step = runner.currentStep else { return }
+        // A quick Join can happen during the pause after ticking the first step.
+        if step.signal == .calendarJoined, calendar?.center.joined.isEmpty == false {
+            runner.receive(.calendarJoined)
+        }
         if step.signal == .shortcutSet, shortcuts.shortcut != nil {
             runner.receive(.shortcutSet)
         }

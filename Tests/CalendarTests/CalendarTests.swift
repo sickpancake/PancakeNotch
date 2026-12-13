@@ -55,21 +55,22 @@ struct CalendarCenterTests {
 
     @Test func joiningStopsTheCountdownAndTheWait() {
         let call = event("call", in: 5)
-        var opened: [MeetingLink] = []
         let center = center([call])
-        center.onJoin = { opened.append($0) }
         center.join(call)
         #expect(center.phase == .idle)
         #expect(center.joined == ["call"])
         clock.advance(6)
         center.refresh()
         #expect(center.phase == .idle)
-        // Joining again reopens the call; once it's over, nothing opens.
+    }
+
+    /// Only a practice copy can be joined: nothing real is ever marked or opened.
+    @Test func joinDoesNothingOutsidePractice() {
+        let call = event("call", in: 5)
+        let center = CalendarCenter(events: [call], now: { [clock] in clock.now })
         center.join(call)
-        #expect(opened.count == 2)
-        clock.advance(60)
-        center.join(call)
-        #expect(opened.count == 2)
+        #expect(center.joined.isEmpty)
+        #expect(center.phase == .soon(call))
     }
 
     @Test func notNowStopsTheWaitButKeepsTheEvent() {

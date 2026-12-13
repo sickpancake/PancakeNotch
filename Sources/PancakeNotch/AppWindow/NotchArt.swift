@@ -1,4 +1,5 @@
 import AgentsCore
+import CalendarCore
 import ModuleCalendar
 import ModuleAgents
 import ModuleKeepAwake
@@ -77,6 +78,7 @@ final class PracticeSet {
         if kinds.contains(.calendar) {
             if calendar == nil { calendar = CalendarModule.practice() }
         } else {
+            calendar?.center.stop()
             calendar = nil
         }
     }
@@ -176,7 +178,12 @@ struct NotchStage: View {
         .onAppear(perform: updatePractice)
         .onChange(of: practice) { updatePractice() }
         .onChange(of: resetExampleRequest) {
-            if isActive { own.usage?.showResetExample() }
+            guard isActive else { return }
+            own.usage?.showResetExample()
+            if let center = own.calendar?.center {
+                center.setEvents([])
+                center.setEvents(CalendarCenter.practiceEvents(from: center.now))
+            }
         }
         .onDisappear { own.close() }
     }
