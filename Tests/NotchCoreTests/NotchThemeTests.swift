@@ -44,12 +44,16 @@ struct NotchThemeTests {
         .environment(\.hasTranslucentBackdrop, true)
         .background(ThemeBackdrop(theme: theme, isSnapshot: true))
         .background(.white)
-        let image = NSBitmapImageRep(cgImage: try #require(ImageRenderer(content: sample).cgImage))
-        func luminance(_ x: Int) throws -> CGFloat {
-            let color = try #require(image.colorAt(x: x, y: 30)?.usingColorSpace(.sRGB))
+        let renderer = ImageRenderer(content: sample)
+        renderer.scale = 1
+        let image = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+        // Sampled by fraction of the picture, so its pixel size doesn't matter.
+        func luminance(_ fraction: Double) throws -> CGFloat {
+            let x = Int(Double(image.pixelsWide) * fraction), y = image.pixelsHigh / 2
+            let color = try #require(image.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
             return pow((color.redComponent + 0.055) / 1.055, 2.4)
         }
-        let ratio = try (luminance(25) + 0.05) / (luminance(75) + 0.05)
+        let ratio = try (luminance(0.25) + 0.05) / (luminance(0.75) + 0.05)
         #expect(ratio >= 4.5)
     }
 
