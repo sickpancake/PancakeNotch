@@ -74,6 +74,8 @@ public final class KeepAwakeSettings {
     public var reopen: KeepAwakeReopen { didSet { defaults.set(reopen.rawValue, forKey: Keys.reopen) } }
     /// On battery, a strip at 20% and 10% reminds you to plug in.
     public var warnsLowCharge: Bool { didSet { defaults.set(warnsLowCharge, forKey: Keys.warnsLowCharge) } }
+    /// Whether the 20% and 10% plug-in strips may briefly reveal over a full-screen app.
+    public var batteryWarningsRevealInFullScreen: Bool { didSet { defaults.set(batteryWarningsRevealInFullScreen, forKey: Keys.batteryWarningsRevealInFullScreen) } }
     /// The length picked last: a plain Turn On uses it.
     public var lastLength: KeepAwakeLength {
         didSet { if let data = try? JSONEncoder().encode(lastLength) { defaults.set(data, forKey: Keys.lastLength) } }
@@ -97,6 +99,7 @@ public final class KeepAwakeSettings {
         plugIn = defaults.string(forKey: Keys.plugIn).flatMap(KeepAwakePlugIn.init(rawValue:)) ?? .turnBackOn
         reopen = defaults.string(forKey: Keys.reopen).flatMap(KeepAwakeReopen.init(rawValue:)) ?? .carryOn
         warnsLowCharge = defaults.object(forKey: Keys.warnsLowCharge) as? Bool ?? true
+        batteryWarningsRevealInFullScreen = defaults.object(forKey: Keys.batteryWarningsRevealInFullScreen) as? Bool ?? true
         let saved = defaults.data(forKey: Keys.lastLength).flatMap { try? JSONDecoder().decode(KeepAwakeLength.self, from: $0) }
         lastLength = saved.flatMap { KeepAwakeLength.choices.contains($0) ? $0 : nil } ?? .standard
         if defaults == UserDefaults.standard { Self.user = self }
@@ -123,6 +126,7 @@ public final class KeepAwakeSettings {
         static let plugIn = "keepAwake.plugIn"
         static let reopen = "keepAwake.reopen"
         static let warnsLowCharge = "keepAwake.warnsLowCharge"
+        static let batteryWarningsRevealInFullScreen = "keepAwake.batteryWarningsRevealInFullScreen"
         static let lastLength = "keepAwake.lastLength"
     }
 }
