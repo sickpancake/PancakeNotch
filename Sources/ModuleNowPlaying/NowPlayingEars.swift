@@ -341,9 +341,15 @@ struct NowPlayingPeek: View {
         if let track = module.center.track {
             HStack(spacing: 6) {
                 ArtworkImage(image: module.center.artwork, artworkID: track.artworkID, size: 14, cornerRadius: 3.5)
-                Text(track.title)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.white)
+                MarqueeText(
+                    track.title,
+                    fontSize: 11,
+                    weight: .semibold,
+                    isActive: !module.isSnapshot,
+                    isSnapshot: module.isSnapshot,
+                    startPause: 0.6,
+                    endPause: 0.8
+                )
                 if !track.artist.isEmpty {
                     Text(track.artist)
                         .font(.system(size: 11))

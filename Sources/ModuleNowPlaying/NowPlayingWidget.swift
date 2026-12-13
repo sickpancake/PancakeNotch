@@ -34,14 +34,17 @@ struct NowPlayingWidget: View {
         HomeSmallFace(caption: subtitle) {
             art(size: 14, corner: 4)
         } value: {
-            Text(track?.title ?? String(localized: "Not playing", comment: "Home widget: Small Now Playing with no song"))
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white.opacity(track == nil ? 0.6 : 1))
-                .truncationMode(.tail)
-                .minimumScaleFactor(1) // a long title is cut off, not shrunk
-                .id(track?.title ?? "nothing")
-                .transition(.opacity)
-                .animation(.easeInOut(duration: 0.3), value: track?.title)
+            MarqueeText(
+                track?.title ?? String(localized: "Not playing", comment: "Home widget: Small Now Playing with no song"),
+                fontSize: 12,
+                weight: .semibold,
+                opacity: track == nil ? 0.6 : 1,
+                isActive: context.isLive && !module.isSnapshot,
+                isSnapshot: context.isSnapshot || module.isSnapshot
+            )
+            .id(track?.title ?? "nothing")
+            .transition(.opacity)
+            .animation(.easeInOut(duration: 0.3), value: track?.title)
         }
         .accessibilityElement(children: .combine)
     }
@@ -95,9 +98,14 @@ struct NowPlayingWidget: View {
 
     private func titles(titleSize: CGFloat, artistSize: CGFloat, showsArtist: Bool) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(track?.title ?? String(localized: "Nothing playing"))
-                .font(.system(size: titleSize, weight: .semibold))
-                .foregroundStyle(.white.opacity(track == nil ? 0.6 : 1))
+            MarqueeText(
+                track?.title ?? String(localized: "Nothing playing"),
+                fontSize: titleSize,
+                weight: .semibold,
+                opacity: track == nil ? 0.6 : 1,
+                isActive: context.isLive && !module.isSnapshot,
+                isSnapshot: context.isSnapshot || module.isSnapshot
+            )
             if showsArtist, let line = subtitle {
                 Text(line)
                     .font(.system(size: artistSize))
