@@ -181,7 +181,8 @@ public final class ShelfClipboard {
     /// Keeps `isRunning` and `length` in step with the Shelf's settings for as long as both exist.
     public func follow(_ settings: ShelfSettings) {
         withObservationTracking {
-            setRunning(settings.isEnabled && settings.remembersCopies)
+            // Only turning off Remember what I copy forgets pins; turning off the Shelf just pauses history.
+            setRunning(settings.isEnabled && settings.remembersCopies, keepingPinned: settings.remembersCopies)
             length = settings.clipboardLength
         } onChange: { [weak self, weak settings] in
             Task { @MainActor in
@@ -191,10 +192,10 @@ public final class ShelfClipboard {
         }
     }
 
-    public func setRunning(_ on: Bool) {
+    public func setRunning(_ on: Bool, keepingPinned: Bool = false) {
         guard on != isRunning else {
             // Pins kept from last time while history is off: forgotten, as turning it off would.
-            if !on, !entries.isEmpty { removeAll(keepingPinned: false) }
+            if !on, !entries.isEmpty { removeAll(keepingPinned: keepingPinned) }
             return
         }
         isRunning = on
@@ -210,7 +211,7 @@ public final class ShelfClipboard {
             RunLoop.main.add(timer, forMode: .common)
             self.timer = timer
         } else {
-            removeAll(keepingPinned: false)
+            removeAll(keepingPinned: keepingPinned)
         }
     }
 
