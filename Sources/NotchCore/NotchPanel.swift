@@ -18,9 +18,10 @@ final class NotchPanel: NSPanel {
             frame.origin.x = open.minX
             frame.size.width = open.width
         } else if showsOverflowPopover, state == .compact {
-            let expanded = layout.windowFrame(for: .expanded)
-            let width = max(frame.width, expanded.width)
-            let height = max(frame.height, expanded.height)
+            // The tallest window any panel height needs, so a long list of hidden modules isn't cut off.
+            let largest = layout.largestWindowSize
+            let width = max(frame.width, largest.width)
+            let height = max(frame.height, largest.height)
             frame = CGRect(
                 x: layout.geometry.notchRect.midX - width / 2,
                 y: layout.geometry.screenFrame.maxY - height,

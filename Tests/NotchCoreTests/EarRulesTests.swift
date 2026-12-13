@@ -341,6 +341,8 @@ struct EarOverflowCountTests {
         let withPopover = NotchPanel.frame(for: layout, state: .compact, showsOverflowPopover: true)
         #expect(withPopover.width > compact.width)
         #expect(withPopover.height > compact.height)
+        // As tall as the tallest panel, so a long hidden-module list fits.
+        #expect(withPopover.height >= layout.largestWindowSize.height)
         #expect(abs(withPopover.midX - layout.geometry.notchRect.midX) < 0.5)
         #expect(abs(withPopover.maxY - (layout.geometry.screenFrame.maxY + NotchPanel.topOutset)) < 0.5)
     }
