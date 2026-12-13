@@ -6,21 +6,35 @@ final class NotchPanel: NSPanel {
     static let topOutset: CGFloat = 1
 
     var preparesForDrop = false
+    /// Expands the compact window symmetrically to host the ear overflow popover without clipping it.
+    var showsOverflowPopover = false
 
-    static func frame(for layout: NotchLayout, state: NotchState, preparesForDrop: Bool = false) -> CGRect {
+    static func frame(for layout: NotchLayout, state: NotchState, preparesForDrop: Bool = false,
+                      showsOverflowPopover: Bool = false) -> CGRect {
         var frame = layout.windowFrame(for: state)
         if preparesForDrop, state != .expanded {
             // Finder chooses a destination at the event location, not the cursor's later warped location.
             let open = layout.outlineFrame(for: .expanded)
             frame.origin.x = open.minX
             frame.size.width = open.width
+        } else if showsOverflowPopover, state == .compact {
+            let expanded = layout.windowFrame(for: .expanded)
+            let width = max(frame.width, expanded.width)
+            let height = max(frame.height, expanded.height)
+            frame = CGRect(
+                x: layout.geometry.notchRect.midX - width / 2,
+                y: layout.geometry.screenFrame.maxY - height,
+                width: width,
+                height: height
+            )
         }
         frame.size.height += topOutset
         return frame
     }
 
     func fit(_ layout: NotchLayout, state: NotchState) {
-        let target = Self.frame(for: layout, state: state, preparesForDrop: preparesForDrop)
+        let target = Self.frame(for: layout, state: state, preparesForDrop: preparesForDrop,
+                                showsOverflowPopover: showsOverflowPopover)
         if frame != target { setFrame(target, display: true) }
     }
 
