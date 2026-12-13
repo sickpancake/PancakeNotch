@@ -13,6 +13,8 @@ struct NotchHomeEditingGrid: View {
     @State private var preview: HomeLayout?
     @State private var note: String?
     @State private var noteTask: Task<Void, Never>?
+    @State private var edgeDwell = HomeDragEdgeDwell()
+    @State private var edgeTask: Task<Void, Never>?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var page: Int { model.homePages[safe: model.homePage] ?? 0 }
@@ -41,8 +43,8 @@ struct NotchHomeEditingGrid: View {
                     .transition(.opacity)
             }
         }
-        .onDisappear { noteTask?.cancel(); dragged = nil; landing = nil; preview = nil }
-        .onChange(of: area) { _, _ in dragged = nil; landing = nil; preview = nil }
+        .onDisappear { noteTask?.cancel(); cancelEdgeDwell(); dragged = nil; landing = nil; preview = nil }
+        .onChange(of: area) { _, _ in cancelEdgeDwell(); dragged = nil; landing = nil; preview = nil }
     }
 
     private var canvas: some View {
@@ -83,6 +85,11 @@ struct NotchHomeEditingGrid: View {
                     .offset(x: frame.minX, y: frame.minY)
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
+            HomeDragEdgeHighlight(
+                edge: edgeDwell.activeEdge ?? (model.snapshotClock != nil ? model.snapshotHomeDragEdge : nil),
+                axis: .vertical
+            )
+            .zIndex(1)
         }
         .frame(width: area.width, height: area.height, alignment: .topLeading)
         .coordinateSpace(name: "notchHomeEdit")
@@ -162,25 +169,78 @@ struct NotchHomeEditingGrid: View {
                 pointer = value.location
                 // The dots occupy the side gutter, vertically centred like HomePageDots.
                 if pointer.x > area.width, pointer.x < area.width + HomeWidgetMetrics.sidePadding {
+                    cancelEdgeDwell()
                     let count = model.homePages.count
                     let top = (area.height - CGFloat(count * 16 - 5)) / 2
                     let index = Int((pointer.y - top) / 16)
                     if index >= 0, index < count { model.showHomePage(index) }
+                } else {
+                    let edge = HomeDragLanding.edge(
+                        pointer: pointer,
+                        grid: CGRect(origin: .zero, size: area),
+                        axis: .vertical,
+                        canGoPrevious: model.homePage > 0,
+                        canGoNext: model.homePage + 1 < model.homePages.count
+                    )
+                    updateEdgeDwell(edge, for: placement)
                 }
-                let cell = HomeWidgetMetrics.cellSize(in: area)
-                let slot = HomeSlot(page: page,
-                    column: min(max(0, Int((pointer.x - anchor.x + cell.width / 2) / (cell.width + HomeWidgetMetrics.gap))), HomeLayout.columns - placement.size.columns),
-                    row: min(max(0, Int((pointer.y - anchor.y + cell.height / 2) / (cell.height + HomeWidgetMetrics.gap))), HomeLayout.rows - placement.size.rows))
-                if slot != landing {
-                    landing = slot
-                    preview = dragged.flatMap { model.homeLayout.previewMoving($0, to: slot) }
-                }
+                updateLanding(for: placement)
             }
             .onEnded { _ in
+                cancelEdgeDwell()
                 if let landing { edit { $0.moving(placement.kind, to: landing) } }
                 dragged = nil; landing = nil; preview = nil
                 turnToWidget(placement.kind)
             }
+    }
+
+    private func updateLanding(for placement: HomePlacement) {
+        let cell = HomeWidgetMetrics.cellSize(in: area)
+        let slot = HomeSlot(page: page,
+            column: min(max(0, Int((pointer.x - anchor.x + cell.width / 2) / (cell.width + HomeWidgetMetrics.gap))), HomeLayout.columns - placement.size.columns),
+            row: min(max(0, Int((pointer.y - anchor.y + cell.height / 2) / (cell.height + HomeWidgetMetrics.gap))), HomeLayout.rows - placement.size.rows))
+        if slot != landing {
+            landing = slot
+            preview = dragged.flatMap { model.homeLayout.previewMoving($0, to: slot) }
+        }
+    }
+
+    private func updateEdgeDwell(_ edge: HomeDragEdge?, for placement: HomePlacement) {
+        guard let edge else {
+            cancelEdgeDwell()
+            return
+        }
+        let now = ProcessInfo.processInfo.systemUptime
+        if let delay = edgeDwell.update(edge: edge, at: now) {
+            scheduleEdgeTurn(delay: delay, scheduledAt: now, for: placement)
+        }
+    }
+
+    private func scheduleEdgeTurn(delay: TimeInterval, scheduledAt: TimeInterval, for placement: HomePlacement) {
+        edgeTask?.cancel()
+        edgeTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled, dragged == placement.kind, let pending = edgeDwell.activeEdge else { return }
+            let target = model.homePage + pending.step
+            guard model.homePages.indices.contains(target) else {
+                cancelEdgeDwell()
+                return
+            }
+            let canContinue = model.homePages.indices.contains(target + pending.step)
+            let now = max(ProcessInfo.processInfo.systemUptime, scheduledAt + delay)
+            guard let fired = edgeDwell.fire(at: now, canContinue: canContinue) else { return }
+            model.showHomePage(target)
+            updateLanding(for: placement)
+            if let nextDelay = fired.nextDelay {
+                scheduleEdgeTurn(delay: nextDelay, scheduledAt: now, for: placement)
+            }
+        }
+    }
+
+    private func cancelEdgeDwell() {
+        edgeTask?.cancel()
+        edgeTask = nil
+        edgeDwell.reset()
     }
 
     private func edit(_ change: (HomeLayout) -> Result<HomeLayout, HomeEditRefusal>) {
