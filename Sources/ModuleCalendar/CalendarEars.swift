@@ -28,13 +28,21 @@ struct CalendarEar: View {
         HStack(spacing: 5) {
             switch center.phase {
             case .soon(let event), .imminent(let event):
-                CalendarRing(module: module, event: event, size: 13, lineWidth: 2)
-                Text(CalendarText.ear(minutes: center.minutesLeft ?? 1))
+                let minutes = Text(CalendarText.ear(minutes: center.minutesLeft ?? 1))
                     .font(.system(size: 10.5, weight: .semibold))
                     .monospacedDigit()
                     .motionContentTransition(.numericText(countsDown: true))
                     .lineLimit(1)
                     .fixedSize()
+                // An ear shared with "+n" is narrower: the minutes alone, then the ring alone.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 5) {
+                        CalendarRing(module: module, event: event, size: 13, lineWidth: 2)
+                        minutes
+                    }
+                    minutes
+                    CalendarRing(module: module, event: event, size: 13, lineWidth: 2)
+                }
             case .waiting:
                 Image(systemName: "video.fill")
                     .font(.system(size: 11, weight: .semibold))

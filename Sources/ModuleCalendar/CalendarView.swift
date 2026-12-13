@@ -156,9 +156,16 @@ private struct CalendarCard: View {
                             .accessibilityHidden(true) // The event's spoken title includes this status.
                             .transition(.opacity)
                     } else {
-                        NotchPill(title: CalendarText.join(link), symbol: "video.fill", prominent: isDue) {
-                            module.user { center.join(event) }
+                        // Beside Not Now a third of the panel can't hold "Join Meet": "Join" alone then.
+                        ViewThatFits(in: .horizontal) {
+                            ForEach([CalendarText.join(link), String(localized: "Join", comment: "Calendar: join the video call, when the provider's name doesn't fit")], id: \.self) { title in
+                                NotchPill(title: title, symbol: "video.fill", prominent: isDue) {
+                                    module.user { center.join(event) }
+                                }
+                                .fixedSize()
+                            }
                         }
+                        .accessibilityLabel(Text(CalendarText.join(link)))
                         .accessibilityHint(Text("A practice call: nothing opens"))
                         .transition(.opacity)
                     }
