@@ -184,7 +184,7 @@ struct ShelfClipboardTile: View {
         .accessibilityLabel(Text(accessibilityLabel))
         .accessibilityHint(Text("Copies it again", comment: "VoiceOver hint for a recent copy in the Shelf"))
         .accessibilityAddTraits(isCursor ? .isSelected : [])
-        .accessibilityAction { module.copyClipboardEntry(entry) }
+        .accessibilityAction { module.clipboardTileClicked(entry) }
         .accessibilityActions {
             if case .link = entry.item.kind {
                 Button(String(localized: "Open Link")) { module.open([entry.item]) }
