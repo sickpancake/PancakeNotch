@@ -133,6 +133,8 @@ public final class CalendarModule: NotchModule {
 public extension CalendarModule {
     /// A practice copy for the app window (Learn, Modules): made-up events, and Join opens nothing.
     static func practice() -> CalendarModule {
-        CalendarModule(center: .practice())
+        let center = CalendarCenter.practice()
+        center.start()
+        return CalendarModule(center: center)
     }
 }

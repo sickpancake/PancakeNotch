@@ -47,10 +47,8 @@ public final class CalendarCenter {
     /// A practice copy: every upcoming event shows, also past midnight, and Join opens nothing.
     public let isPractice: Bool
 
-    /// Join was clicked: open the call. Not set on a practice copy.
-    @ObservationIgnored public var onJoin: ((MeetingLink) -> Void)?
-    /// For lessons: an event was joined.
-    @ObservationIgnored public var onJoined: (() -> Void)?
+    /// A joined event changes from upcoming to current without changing the countdown phase.
+    private var lastRefresh: Date = .distantPast
 
     @ObservationIgnored private var events: [CalendarEvent] = []
     @ObservationIgnored private var dismissed: Set<String> = []
@@ -72,7 +70,8 @@ public final class CalendarCenter {
 
     /// Follows wakes and clock changes, which move every "in 9 min".
     public func start() {
-        guard observers.isEmpty else { return }
+        guard observers.isEmpty, isConnected else { return }
+        refresh()
         let workspace = NSWorkspace.shared.notificationCenter
         observers.append((workspace, workspace.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.timeMayHaveJumped() }
@@ -102,12 +101,10 @@ public final class CalendarCenter {
         refresh()
     }
 
-    /// Joins an event's call (again, if you already did): it stops counting down or waiting.
+    /// Practice only: record the choice locally, never pass a meeting URL to an opener.
     public func join(_ event: CalendarEvent) {
-        guard let link = event.link, event.end > now else { return }
-        joined.insert(event.id)
-        onJoin?(link)
-        onJoined?()
+        guard isPractice, event.link != nil, event.end > now, agenda.contains(event),
+              joined.insert(event.id).inserted else { return }
         refresh()
     }
 
@@ -118,12 +115,12 @@ public final class CalendarCenter {
     }
 
     public func isNow(_ event: CalendarEvent) -> Bool {
-        !event.isAllDay && event.start <= now && now < event.end
+        !event.isAllDay && event.start <= lastRefresh && lastRefresh < event.end
     }
 
     /// On now or starting within ten minutes: its Join is the main thing to click.
     public func isDue(_ event: CalendarEvent) -> Bool {
-        !event.isAllDay && event.start.timeIntervalSince(now) <= Self.leadTime && now < event.end
+        !event.isAllDay && event.start.timeIntervalSince(lastRefresh) <= Self.leadTime && lastRefresh < event.end
     }
 
     /// The event the widgets show: the one that counts down or waits, else the one on now, else the next.
@@ -134,6 +131,7 @@ public final class CalendarCenter {
     /// Works out the agenda and the phase for this moment, then sleeps until the next one that changes them.
     public func refresh() {
         let moment = now
+        lastRefresh = moment
         let dayEnd = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: moment)) ?? .distantFuture
         let agenda = events.filter { $0.end > moment && (isPractice || $0.start < dayEnd) }
         let phase = Self.phase(agenda, handled: joined.union(dismissed), at: moment)
@@ -143,7 +141,7 @@ public final class CalendarCenter {
         if agenda != self.agenda { self.agenda = agenda }
         if phase != self.phase { self.phase = phase }
         if minutes != minutesLeft { minutesLeft = minutes }
-        schedule(Self.nextChange(agenda, dayEnd: isPractice ? nil : dayEnd, after: moment))
+        schedule(Self.nextChange(agenda, dayEnd: isPractice || events.isEmpty ? nil : dayEnd, after: moment))
     }
 
     static func minutes(until start: Date, at now: Date) -> Int {

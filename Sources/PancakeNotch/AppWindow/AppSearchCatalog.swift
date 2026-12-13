@@ -309,12 +309,13 @@ enum AppSearchCatalog {
             moduleSetting("keepAwake.reopen", String(localized: "If PancakeNotch quits"),
                           String(localized: "restart, relaunch, crash, remember", comment: "Search words")),
 
+            moduleSetting("calendar.practice", String(localized: "Practice day"),
+                          String(localized: "restart practice day, sample calendar, design sync", comment: "Search words")),
+
             moduleSetting("notes.shelfText", String(localized: "Text dropped on the Shelf"),
                           String(localized: "txt, markdown, md, drop text", comment: "Search words")),
             moduleSetting("notes.order", String(localized: "Order"),
                           String(localized: "sort, newest, oldest, last edited", comment: "Search words")),
-            moduleSetting("calendar.calendars", String(localized: "Calendars"),
-                          String(localized: "which calendars, work, personal", comment: "Search words")),
             moduleSetting("notes.newNote", String(localized: "Start a new note when Notes opens"),
                           String(localized: "blank note, quick note", comment: "Search words")),
             moduleSetting("notes.searchField", String(localized: "Search field"),

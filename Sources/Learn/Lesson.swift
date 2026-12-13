@@ -477,7 +477,7 @@ public struct Lesson: Identifiable, Sendable {
     public static let calendar = Lesson(
         id: .calendar,
         title: String(localized: "Calendar", comment: "Lesson title"),
-        summary: String(localized: "See your next meeting coming and join it in one click.", comment: "Lesson summary"),
+        summary: String(localized: "See a practice meeting count down, then try Join.", comment: "Lesson summary"),
         symbol: "calendar",
         steps: [
             LessonStep(
@@ -490,7 +490,7 @@ public struct Lesson: Identifiable, Sendable {
             LessonStep(
                 id: "calendar.join",
                 title: String(localized: "Join the meeting", comment: "Lesson step title"),
-                detail: String(localized: "Click Join Meet on Design sync. This one is pretend, so nothing opens. If a meeting starts without you, it waits beside the notch until you join or click Not Now.", comment: "Lesson step detail"),
+                detail: String(localized: "Click Join on a practice meeting, like Design sync. Nothing opens. If a meeting starts without you, it waits beside the notch until you join or click Not Now.", comment: "Lesson step detail"),
                 symbol: "video.fill",
                 signal: .calendarJoined
             ),

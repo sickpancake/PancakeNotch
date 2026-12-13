@@ -146,17 +146,16 @@ private struct CalendarCard: View {
             if let link = event.link {
                 HStack(spacing: 6) {
                     if center.joined.contains(event.id) {
-                        NotchPill(title: String(localized: "Joined", comment: "Calendar: you joined this call"), symbol: "checkmark") {
-                            module.user { center.join(event) }
-                        }
-                        .accessibilityLabel(Text("Joined. \(CalendarText.join(link)) again"))
-                        .help(Text("\(CalendarText.join(link)) again"))
-                        .transition(.opacity)
+                        Label(String(localized: "Joined", comment: "Practice meeting status"), systemImage: "checkmark")
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .frame(height: 24)
+                            .accessibilityHidden(true) // The event's spoken title includes this status.
+                            .transition(.opacity)
                     } else {
                         NotchPill(title: CalendarText.join(link), symbol: "video.fill", prominent: isDue) {
                             module.user { center.join(event) }
                         }
-                        .accessibilityHint(center.isPractice ? Text("A practice call: nothing opens") : Text("Opens the call"))
+                        .accessibilityHint(Text("A practice call: nothing opens"))
                         .transition(.opacity)
                     }
                     if waits {
