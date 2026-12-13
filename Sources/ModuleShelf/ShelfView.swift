@@ -421,7 +421,8 @@ private struct ShelfTileRow: View {
     }
 
     private func tileViews(limit: Int) -> some View {
-        ForEach(module.store.items.prefix(limit)) { item in
+        let maxAge = module.settings.autoClear.maxAge
+        return ForEach(module.store.items.prefix(limit)) { item in
             ShelfTile(
                 module: module,
                 item: item,
@@ -429,7 +430,8 @@ private struct ShelfTileRow: View {
                 isSelected: module.selection.contains(item.id),
                 isChoosing: module.isChoosing,
                 isCursor: module.selectionCursor == item.id,
-                isCopied: module.copiedID == item.id
+                isCopied: module.copiedID == item.id,
+                expiry: module.store.expiry(for: item, maxAge: maxAge)
             )
             .id(item.id)
             .onAppear { module.thumbnails.load(CollectionOfOne(item), scale: 2) }
@@ -446,6 +448,7 @@ struct ShelfTile: View {
     /// The keyboard's tile: ringed while choosing, when nothing else shows where Space would tick.
     let isCursor: Bool
     let isCopied: Bool
+    let expiry: ShelfExpiry?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -458,9 +461,14 @@ struct ShelfTile: View {
                         ShelfPinBadge()
                             .offset(x: -5, y: -5)
                             .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.6)))
+                    } else if let expiry {
+                        ShelfExpiryBadge(text: expiry.badgeText)
+                            .offset(x: -5, y: -5)
+                            .transition(.opacity)
                     }
                 }
                 .animation(.easeOut(duration: 0.2), value: item.isPinned)
+                .animation(.easeInOut(duration: 0.2), value: expiry)
                 .overlay(alignment: .topTrailing) {
                     if isChoosing {
                         Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
@@ -586,7 +594,35 @@ struct ShelfTile: View {
         case .text: String(localized: "Text, \(item.displayName)")
         case .link: String(localized: "Link, \(item.displayName)")
         }
-        return item.isPinned ? String(localized: "Pinned, \(label)", comment: "VoiceOver; a Shelf tile's label") : label
+        if item.isPinned {
+            return String(localized: "Pinned, \(label)", comment: "VoiceOver; a Shelf tile's label")
+        }
+        if let expiry {
+            return String(localized: "\(label), \(expiry.accessibilityText)", comment: "VoiceOver; a Shelf tile's label with time until auto-clear")
+        }
+        return label
+    }
+}
+
+/// Countdown pill on an unpinned tile's top-left corner when auto-clear is on.
+private struct ShelfExpiryBadge: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 9, weight: .semibold).monospacedDigit())
+            .foregroundStyle(.white.opacity(0.85))
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 5)
+            .frame(height: 16)
+            .background(
+                Capsule()
+                    .fill(.black.opacity(0.82))
+                    .overlay(Capsule().fill(.white.opacity(0.14)))
+            )
+            .overlay(Capsule().strokeBorder(.white.opacity(0.16), lineWidth: 0.5))
+            .accessibilityHidden(true)
     }
 }
 
