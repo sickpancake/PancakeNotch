@@ -61,6 +61,9 @@ public protocol NotchModule: AnyObject {
     func notchDidClose()
     /// The user picked another module in the open notch (tab, Menu or swipe).
     func userSwitchedAway()
+    /// The open notch closed, whichever module showed last. Unlike `notchDidClose`, this also reaches
+    /// a module the user switched away from while the notch stayed open.
+    func notchWasClosed()
 
     /// Whether a sideways two-finger scroll at `point` (notch-body coordinates) scrolls something
     /// inside the module, so it mustn't switch modules (e.g. the Shelf's long tile row).
@@ -118,6 +121,7 @@ public extension NotchModule {
     func notchDidOpen() {}
     func notchDidClose() {}
     func userSwitchedAway() {}
+    func notchWasClosed() {}
     func scrollsHorizontally(at point: CGPoint) -> Bool { false }
     func canAcceptDrag(_ pasteboard: NSPasteboard) -> Bool { false }
     var keepsDragsBelowMenuBar: Bool { false }

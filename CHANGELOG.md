@@ -8,6 +8,7 @@ so write them for people using the app: short, plain, no code talk.
 - **Calendar (practice preview).** Try a countdown, meeting reminders and a sample agenda under **Modules** or **Learn**. Join marks a sample meeting as joined without opening a call. Calendar starts off and doesn't read your calendars.
 - **Right-click recent copies.** In the Shelf's Clipboard row, right-click a copy to copy it again, pin it, keep it on the Shelf, AirDrop it, or open a copied link.
 - **Disconnecting asks once more.** Removing a usage hub or cloud account's key now takes a second click, and VoiceOver announces the confirmation.
+- **Send a note to the Shelf.** In Notes, click Send to Shelf above a note, or right-click it in the list, to put a copy on the Shelf as a Markdown file named after its first line. Drag it into an email or chat, AirDrop it or convert it like any file, and click Undo to take it back off.
 
 ## 0.7.0
 
