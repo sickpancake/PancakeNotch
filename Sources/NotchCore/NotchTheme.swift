@@ -106,14 +106,18 @@ private struct BackdropEffect: NSViewRepresentable {
     let isGlass: Bool
 
     func makeNSView(context: Context) -> NSView {
-        // Release builds use the macOS 15 SDK, which doesn't declare this macOS 26 class.
-        if isGlass, #available(macOS 26, *), let glass = NSClassFromString("NSGlassEffectView") as? NSView.Type {
-            return glass.init()
-        }
         let blur = NSVisualEffectView()
         blur.material = .hudWindow
         blur.blendingMode = .behindWindow
         blur.state = .active // the notch's panel never becomes the active window
+        // Glass only bends what its own window draws, and the app window is solid black: it sits
+        // on the blurred desktop so it has something to show.
+        // Release builds use the macOS 15 SDK, which doesn't declare this macOS 26 class.
+        if isGlass, #available(macOS 26, *), let glass = NSClassFromString("NSGlassEffectView") as? NSView.Type {
+            let glass = glass.init(frame: blur.bounds)
+            glass.autoresizingMask = [.width, .height]
+            blur.addSubview(glass)
+        }
         return blur
     }
 
