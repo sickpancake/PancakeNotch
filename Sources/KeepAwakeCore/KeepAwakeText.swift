@@ -23,7 +23,8 @@ public enum KeepAwakeText {
     /// Short time left for the compact ear: "25m", "1m", "2h". Under an hour, rounded up to the minute
     /// (matching `left(_:)`); an hour or more, rounded to the nearest hour so it stays at most three characters.
     public static func earLeft(_ seconds: TimeInterval) -> String {
-        let minutes = max(1, Int((max(0, seconds) / 60).rounded(.up)))
+        // Whole seconds first, so a tick that lands a hair past a minute boundary doesn't show a minute too many.
+        let minutes = max(1, Int((max(0, seconds).rounded() / 60).rounded(.up)))
         if minutes < 60 {
             return String(localized: "\(minutes)m", comment: "Keep Awake ear: minutes left, e.g. 25m")
         }
