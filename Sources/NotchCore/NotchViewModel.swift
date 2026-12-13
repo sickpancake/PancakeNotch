@@ -1192,6 +1192,7 @@ public final class NotchViewModel {
         isHoveringOverflowChip = isHovering
         if isHovering {
             hoverTask?.cancel()
+            hoverTask = nil
             guard state == .compact, !layout.isPeeking, earOverflow != nil, !isPinned else { return }
             if isShowingOverflowPopover {
                 overflowPopoverTask?.cancel()
@@ -1214,9 +1215,10 @@ public final class NotchViewModel {
                 overflowPopoverTask = nil
             }
             // Sliding off "+n" onto the rest of the compact notch starts the usual hover-open.
-            guard hoverTask == nil, !isPinned, !behavior.openOnClickOnly, state == .compact,
-                  !waitsForPointerToLeave, !peekStripContains(pointerLocation()),
-                  !pointerOverEarOverflow(), layout.outline(for: .compact, contains: pointerLocation()) else { return }
+            guard !isPinned, !behavior.openOnClickOnly, state == .compact,
+                  !waitsForPointerToLeave, !isMissionControlActive(),
+                  !peekStripContains(pointerLocation()), !pointerOverEarOverflow(),
+                  layout.outline(for: .compact, contains: pointerLocation()) else { return }
             scheduleHoverOpen()
         }
     }

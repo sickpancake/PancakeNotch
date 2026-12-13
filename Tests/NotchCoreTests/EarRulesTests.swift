@@ -279,7 +279,24 @@ struct EarOverflowCountTests {
         try await waitUntil { !model.isShowingOverflowPopover }
         #expect(!model.isShowingOverflowPopover)
 
+        // Sliding horizontally from "+n" onto the adjacent ear dismisses the popover and opens that ear,
+        // even after a previous hover open left `hoverTask` non-nil.
+        model.transition(to: .compact)
+        pointer.point = CGPoint(x: notch.minX - layout.compactEarWidth + 4, y: notch.maxY - 5)
+        model.hoverChanged(true)
+        model.earOverflowChipHoverChanged(true)
+        try await waitUntil { model.isShowingOverflowPopover }
+        #expect(model.isShowingOverflowPopover)
+        pointer.point = CGPoint(x: notch.minX - 6, y: notch.maxY - 5)
+        model.earOverflowChipHoverChanged(false)
+        try await waitUntil { model.state == .expanded }
+        #expect(!model.isShowingOverflowPopover)
+        #expect(model.state == .expanded)
+        #expect(model.selectedModule?.moduleID == "a")
+
         // If hidden modules finish while the popover is open, it closes once nothing overflows.
+        model.transition(to: .compact)
+        pointer.point = CGPoint(x: notch.minX - layout.compactEarWidth + 4, y: notch.maxY - 5)
         model.earOverflowChipHoverChanged(true)
         try await waitUntil { model.isShowingOverflowPopover }
         #expect(model.isShowingOverflowPopover)
