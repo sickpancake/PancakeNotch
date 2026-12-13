@@ -81,24 +81,30 @@ public struct ShelfClipboardSearch: Equatable, Sendable {
         return runs
     }
 
-    /// The label shown under a tile: normally `displayName`, or a short snippet around the first match
-    /// when a word matched deeper in copied text or a URL's path.
+    /// The label shown under a tile: normally `displayName`, or a short snippet starting near the first
+    /// match when a word matched deeper in copied text or a URL's path so the 2-line tile never clips it.
     public func displayText(for entry: ShelfClipboardEntry) -> String {
         let name = entry.item.displayName
-        guard !isEmpty, ranges(in: name).isEmpty else { return name }
+        guard !isEmpty else { return name }
+        if let matchInName = ranges(in: name).first,
+           name.distance(from: name.startIndex, to: matchInName.lowerBound) <= 12 {
+            return name
+        }
         let full = Self.searchableText(for: entry)
         guard let first = terms.compactMap({ full.range(of: $0, options: Self.options) })
             .min(by: { $0.lowerBound < $1.lowerBound }) else { return name }
         let offset = full.distance(from: full.startIndex, to: first.lowerBound)
         let prefix: String
         let start: String.Index
-        if offset > 12 {
-            var candidate = full.index(first.lowerBound, offsetBy: -10)
-            if let space = full[candidate..<first.lowerBound].firstIndex(where: \.isWhitespace) {
-                candidate = full.index(after: space)
+        if offset > 6 {
+            let lookback = full.index(first.lowerBound, offsetBy: -6)
+            if let space = full[lookback..<first.lowerBound].lastIndex(where: \.isWhitespace) {
+                start = full.index(after: space)
+            } else {
+                start = first.lowerBound
             }
-            start = candidate
-            prefix = "…"
+            // Word joiner keeps SwiftUI from stranding "…" alone on line 1 before a long token.
+            prefix = "…\u{2060}"
         } else {
             start = full.startIndex
             prefix = ""

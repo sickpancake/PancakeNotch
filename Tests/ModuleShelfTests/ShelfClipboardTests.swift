@@ -291,11 +291,12 @@ import Testing
         let cafeSearch = ShelfClipboardSearch("PANCAKE cafe")
         #expect(cafeSearch.filter(clipboard.entries).map(\.id) == [newerPinned.id, olderPinned.id, unpinnedText.id])
 
-        // Links match full URL (including path), not just host, and displayText shows a snippet when host doesn't match.
+        // Links match full URL (including path), not just host, and displayText starts right at the matched
+        // path segment so the narrow 2-line tile never clips the match or its highlight.
         let linkSearch = ShelfClipboardSearch("issues 149")
         #expect(linkSearch.filter(clipboard.entries).map(\.id) == [unpinnedLink.id])
         let snippet = linkSearch.displayText(for: unpinnedLink)
-        #expect(snippet.contains("149"))
+        #expect(snippet == "…\u{2060}issues/149")
         #expect(!linkSearch.ranges(in: snippet).isEmpty)
 
         // File clips match on file name.
