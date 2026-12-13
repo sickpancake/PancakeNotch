@@ -70,7 +70,8 @@ struct NotchHomeEditingGrid: View {
                     .zIndex(lifted ? 2 : 0)
                     // A click on a widget keeps editing (only gaps finish it); double-clicking cycles its size; dragging moves it.
                     .onTapGesture(count: 2) {
-                        if original.kind.sizes.count > 1 {
+                        // Not mid-drag: the layout under the pointer is a preview then.
+                        if dragged == nil, original.kind.sizes.count > 1 {
                             edit { $0.cyclingSize(of: original.kind) }
                         }
                     }
