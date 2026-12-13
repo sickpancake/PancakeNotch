@@ -61,6 +61,8 @@ struct ModulesView: View {
                     .searchTarget(Self.cardAnchor("keepAwake"), scrolls: false, cornerRadius: 16, inset: 0)
                 NotesModuleCard(context: context, showsSettings: settingsBinding("notes")) { openLesson(.notes) }
                     .searchTarget(Self.cardAnchor("notes"), scrolls: false, cornerRadius: 16, inset: 0)
+                CalendarModuleCard(context: context, showsSettings: settingsBinding("calendar")) { openLesson(.calendar) }
+                    .searchTarget(Self.cardAnchor("calendar"), scrolls: false, cornerRadius: 16, inset: 0)
             }
             .onAppear {
                 foundTools = context.detectTools()

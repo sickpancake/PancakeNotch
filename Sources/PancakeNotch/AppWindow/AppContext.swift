@@ -1,4 +1,5 @@
 import AgentsCore
+import CalendarCore
 import Foundation
 import KeepAwakeCore
 import NotesCore
@@ -114,6 +115,7 @@ final class AppContext {
     let keepAwake: KeepAwakeCenter
     let notesSettings: NotesSettings
     let notesStore: NotesStore
+    let calendarSettings: CalendarSettings
     let navigation: AppNavigation
     /// Whether the real notch's bar has room for another favorite (ADR-0045). `nil` (snapshots, a notch not
     /// made yet) never refuses.
@@ -149,6 +151,7 @@ final class AppContext {
         keepAwake: KeepAwakeCenter,
         notesSettings: NotesSettings,
         notesStore: NotesStore,
+        calendarSettings: CalendarSettings,
         makeLiveModules: @escaping () -> [any NotchModule],
         detectTools: @escaping () -> [AgentTool] = { AgentsDetection.foundTools() },
         screenshots: ShelfScreenshots? = nil
@@ -178,6 +181,7 @@ final class AppContext {
         self.keepAwake = keepAwake
         self.notesSettings = notesSettings
         self.notesStore = notesStore
+        self.calendarSettings = calendarSettings
         self.makeLiveModules = makeLiveModules
         self.detectTools = detectTools
     }
@@ -192,6 +196,7 @@ final class AppContext {
         case "timer": timerSettings.isEnabled
         case "keepAwake": keepAwakeSettings.isEnabled
         case "notes": notesSettings.isEnabled
+        case "calendar": calendarSettings.isEnabled
         default: false
         }
     }
@@ -205,6 +210,7 @@ final class AppContext {
         case "timer": timerSettings.isEnabled = enabled
         case "keepAwake": keepAwakeSettings.isEnabled = enabled
         case "notes": notesSettings.isEnabled = enabled
+        case "calendar": calendarSettings.isEnabled = enabled
         default: break
         }
     }

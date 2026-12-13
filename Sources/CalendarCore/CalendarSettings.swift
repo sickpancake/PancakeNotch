@@ -1,0 +1,17 @@
+import Foundation
+import Observation
+
+/// Calendar's options in the app window (Modules page). Stored in `UserDefaults`.
+@MainActor
+@Observable
+public final class CalendarSettings {
+    /// Off until you turn it on: nothing about your day shows before you ask for it.
+    public var isEnabled: Bool { didSet { defaults.set(isEnabled, forKey: "calendar.enabled") } }
+
+    @ObservationIgnored private let defaults: UserDefaults
+
+    public init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        isEnabled = defaults.object(forKey: "calendar.enabled") as? Bool ?? false
+    }
+}

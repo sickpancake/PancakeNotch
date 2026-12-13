@@ -112,6 +112,7 @@ enum AppSearchCatalog {
         case "timer": String(localized: "stopwatch, countdown, alarm", comment: "Other names for the Timer module in the search, separated by commas")
         case "keepAwake": String(localized: "caffeine, caffeinate, coffee, stay awake, no sleep", comment: "Other names for the Keep Awake module in the search, separated by commas")
         case "notes": String(localized: "memo, to-do, todo, notepad", comment: "Other names for the Notes module in the search, separated by commas")
+        case "calendar": String(localized: "meetings, events, schedule, agenda", comment: "Other names for the Calendar module in the search, separated by commas")
         default: ""
         }
     }
@@ -312,6 +313,8 @@ enum AppSearchCatalog {
                           String(localized: "txt, markdown, md, drop text", comment: "Search words")),
             moduleSetting("notes.order", String(localized: "Order"),
                           String(localized: "sort, newest, oldest, last edited", comment: "Search words")),
+            moduleSetting("calendar.calendars", String(localized: "Calendars"),
+                          String(localized: "which calendars, work, personal", comment: "Search words")),
             moduleSetting("notes.newNote", String(localized: "Start a new note when Notes opens"),
                           String(localized: "blank note, quick note", comment: "Search words")),
             moduleSetting("notes.searchField", String(localized: "Search field"),

@@ -5,6 +5,7 @@ so write them for people using the app: short, plain, no code talk.
 
 ## Unreleased
 
+- **Calendar (preview).** A new module that shows your next meeting coming: a ring beside the notch counts down the last ten minutes, a strip under the notch gives a one-minute heads-up, and the open notch shows what's left today with a Join button for Zoom, Meet, Teams, FaceTime and Webex calls. There are Next Event and Agenda widgets for Home too. For now it runs on a practice day you can try under **Modules** and **Learn**; reading your Mac's calendars comes in a later update, and it's off until you turn it on.
 - **Right-click recent copies.** In the Shelf's Clipboard row, right-click a copy to copy it again, pin it, keep it on the Shelf, AirDrop it, or open a copied link.
 - **Disconnecting asks once more.** Removing a usage hub or cloud account's key now takes a second click, and VoiceOver announces the confirmation.
 

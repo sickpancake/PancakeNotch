@@ -35,7 +35,7 @@ public final class ModuleArrangement {
     public private(set) var recent: [String] { didSet { defaults?.set(recent, forKey: Keys.recent) } }
 
     /// Every module the app knows, in the default order.
-    public static let knownModules = ["nowPlaying", "shelf", "agents", "aiUsage", "timer", "keepAwake", "notes"]
+    public static let knownModules = ["nowPlaying", "shelf", "agents", "aiUsage", "timer", "keepAwake", "notes", "calendar"]
     /// Favorites until the person picks their own: everyday tools, few enough to fit any bar (ADR-0045).
     public static let defaultFavorites = ["nowPlaying", "shelf", "agents", "timer", "notes"]
     /// How many recently opened modules are kept (the Library shows up to three switched-on ones).
