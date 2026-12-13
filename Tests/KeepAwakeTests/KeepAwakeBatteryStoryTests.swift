@@ -374,4 +374,15 @@ struct KeepAwakeBatteryStoryTests {
         #expect(story.strips.shown == ["keepAwake"])
         #expect(story.strips.reveals == [true], "Queued plug-in warning uses the setting at presentation time")
     }
+
+    @Test func queuedPlugInWarningIsDroppedIfWarningsAreTurnedOffWhileOpen() async {
+        let story = KeepAwakeBatteryStoryTests(warns: true)
+        story.notch.open(focusing: story.module.moduleID)
+        story.unplug(at: 25)
+        story.drain(to: 20)
+        story.settings.warnsLowCharge = false
+        story.notch.close()
+        for _ in 0..<50 { await Task.yield() }
+        #expect(story.strips.shown.isEmpty)
+    }
 }
