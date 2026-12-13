@@ -138,6 +138,8 @@ public final class ShelfModule: NotchModule {
     @ObservationIgnored private var pasteFeedbackToken = 0
     /// The clipboard a paste reads: the system's, a private one in tests.
     @ObservationIgnored var pasteboardForPaste: @MainActor () -> NSPasteboard = { .general }
+    /// The clipboard copy actions write to: the system's, a private one in tests.
+    @ObservationIgnored var pasteboardForCopy: @MainActor () -> NSPasteboard = { .general }
     /// Opens a URL in its default app. Tests record the URL without launching an app.
     @ObservationIgnored var openDefaultURL: @MainActor (URL) -> Void = { _ = NSWorkspace.shared.open($0) }
     /// "Pinned" with Undo in the header for a moment after pinning or unpinning (ShelfPinning.swift).
@@ -463,7 +465,8 @@ public final class ShelfModule: NotchModule {
         }
         if visibleConversion != nil { return handleConvertKey(event) }
         let shortcutModifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
-        if shortcutModifiers == .command, event.charactersIgnoringModifiers?.lowercased() == "o" {
+        let key = event.charactersIgnoringModifiers?.lowercased()
+        if (shortcutModifiers == .command && key == "o") || (shortcutModifiers == [.command, .option] && key == "c") {
             guard prompt == nil, !confirmingClear, dropZone == nil else { return false }
             let files: [ShelfItem] = if let item = detailItem {
                 item.isFile ? [item] : []
@@ -473,7 +476,12 @@ public final class ShelfModule: NotchModule {
                 store.items.filter { $0.isFile && selection.contains($0.id) }
             }
             guard !files.isEmpty else { return false }
-            if !event.isARepeat { open(files) }
+            if key == "o" {
+                if !event.isARepeat { open(files) }
+                return true
+            }
+            guard files.contains(where: { store.resolvedURL(for: $0) != nil }) else { return false }
+            if !event.isARepeat { copyPaths(files) }
             return true
         }
         // The tall view: Esc goes back to the tiles (Space too, for a file); other keys belong to the editor.
@@ -986,8 +994,9 @@ public final class ShelfModule: NotchModule {
             case .file: (store.resolvedURL(for: item) ?? item.fileURL ?? URL(fileURLWithPath: "/")) as NSURL
             }
         }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.writeObjects(objects)
+        let pasteboard = pasteboardForCopy()
+        pasteboard.clearContents()
+        pasteboard.writeObjects(objects)
         AccessibilityNotification.Announcement(String(localized: "Copied")).post()
         if items.count == 1, let id = items.first?.id {
             copiedID = id
@@ -999,10 +1008,21 @@ public final class ShelfModule: NotchModule {
     }
 
     func copyPaths(_ items: [ShelfItem]) {
-        let paths = items.compactMap { store.resolvedURL(for: $0)?.path }
-        guard !paths.isEmpty else { return }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(paths.joined(separator: "\n"), forType: .string)
+        let resolved = items.compactMap { item in
+            store.resolvedURL(for: item).map { (item.id, $0.path) }
+        }
+        guard !resolved.isEmpty else { return }
+        let pasteboard = pasteboardForCopy()
+        pasteboard.clearContents()
+        pasteboard.setString(resolved.map(\.1).joined(separator: "\n"), forType: .string)
+        AccessibilityNotification.Announcement(String(localized: "Copied")).post()
+        if resolved.count == 1, let id = resolved.first?.0 {
+            copiedID = id
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(1.2))
+                if self?.copiedID == id { self?.copiedID = nil }
+            }
+        }
     }
 
     func reveal(_ items: [ShelfItem]) {

@@ -337,6 +337,8 @@ enum AppSearchCatalog {
             shortcut("keyboard.shelfPreview", String(localized: "Preview or edit the selected item"), keys: "↩",
                      shelf + ", " + String(localized: "Quick Look, space, return", comment: "Search words")),
             shortcut("keyboard.shelfOpen", String(localized: "Open files in their default apps"), keys: "⌘O", shelf),
+            shortcut("keyboard.shelfCopyPaths", String(localized: "Copy selected file paths"), keys: "⌥⌘C",
+                     shelf + ", " + String(localized: "copy path, pathname", comment: "Search words")),
             shortcut("keyboard.shelfMove", String(localized: "Move the selection"), keys: "← →",
                      shelf + ", " + String(localized: "arrows, shift", comment: "Search words")),
             shortcut("keyboard.shelfSelectAll", String(localized: "Select everything"), keys: "⌘A",

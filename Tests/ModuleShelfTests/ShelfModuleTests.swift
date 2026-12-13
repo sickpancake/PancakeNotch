@@ -22,6 +22,18 @@ enum ShelfKey {
             context: nil, characters: "o", charactersIgnoringModifiers: "o", isARepeat: isRepeat, keyCode: 31
         ))
     }
+
+    static func copyEvent(modifiers: NSEvent.ModifierFlags = .command, isRepeat: Bool = false) throws -> NSEvent {
+        try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: 0,
+            context: nil, characters: modifiers.contains(.option) ? "ç" : "c", charactersIgnoringModifiers: "c",
+            isARepeat: isRepeat, keyCode: 8
+        ))
+    }
+
+    static func copyPathsEvent(modifiers: NSEvent.ModifierFlags = [.command, .option], isRepeat: Bool = false) throws -> NSEvent {
+        try copyEvent(modifiers: modifiers, isRepeat: isRepeat)
+    }
 }
 
 @MainActor
@@ -273,6 +285,131 @@ struct ShelfModuleTests {
         for modifiers in otherModifiers {
             #expect(!module.handleKey(try ShelfKey.openEvent(modifiers: modifiers)))
         }
+    }
+
+    @Test func optionCommandCCopiesSelectedFilePathsAndKeepsCommandCUnchanged() throws {
+        let fixture = try ShelfFixture()
+        let (module, notch) = makeModule(fixture)
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("ShelfModuleTests-\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
+        module.pasteboardForCopy = { pasteboard }
+
+        let first = try fixture.file("first.txt")
+        let second = try fixture.file("second.txt")
+        module.offer([
+            .file(first, owned: false), .text("a note"), .link(URL(string: "https://example.com")!),
+            .file(second, owned: false),
+        ])
+        let firstItem = try #require(module.store.items.first)
+        let secondItem = try #require(module.store.items.last)
+        let firstPath = try #require(module.store.resolvedURL(for: firstItem)?.path)
+        let secondPath = try #require(module.store.resolvedURL(for: secondItem)?.path)
+        notch.open(focusing: module.moduleID)
+
+        let copyPaths = try ShelfKey.copyPathsEvent()
+        pasteboard.clearContents()
+        pasteboard.setString("before", forType: .string)
+        #expect(!notch.handleKey(copyPaths))
+        #expect(pasteboard.string(forType: .string) == "before")
+
+        // One selected file: copies its resolved path and flashes Copied on the tile.
+        #expect(notch.handleKey(try ShelfKey.event(ShelfKey.right)))
+        #expect(notch.handleKey(copyPaths))
+        #expect(pasteboard.string(forType: .string) == firstPath)
+        #expect(module.copiedID == firstItem.id)
+
+        // Key repeat is consumed without rewriting the clipboard.
+        pasteboard.clearContents()
+        pasteboard.setString("sentinel", forType: .string)
+        #expect(notch.handleKey(try ShelfKey.copyPathsEvent(isRepeat: true)))
+        #expect(pasteboard.string(forType: .string) == "sentinel")
+
+        // Mixed multi-selection: copies only the selected files' resolved paths, one per line.
+        for _ in 0..<3 {
+            #expect(notch.handleKey(try ShelfKey.event(ShelfKey.right, shift: true)))
+        }
+        #expect(module.selection.count == 4)
+        #expect(notch.handleKey(copyPaths))
+        #expect(pasteboard.string(forType: .string) == [firstPath, secondPath].joined(separator: "\n"))
+
+        // ⌘C still copies the Shelf items themselves (file URLs, text, links).
+        #expect(notch.handleKey(try ShelfKey.copyEvent()))
+        let copiedURLs = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]
+        #expect(copiedURLs?.map { $0.resolvingSymlinksInPath().path } == [first, second].map { $0.resolvingSymlinksInPath().path })
+    }
+
+    @Test func optionCommandCWorksInFilePreviewAndLeavesOtherStatesUnhandled() throws {
+        let fixture = try ShelfFixture()
+        let defaults = UserDefaults(suiteName: "ShelfModuleTests-\(UUID().uuidString)")!
+        let settings = ShelfSettings(defaults: defaults)
+        let clipboardFolder = FileManager.default.temporaryDirectory.appending(path: "ShelfClipboard-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: clipboardFolder) }
+        let clipboardBoard = NSPasteboard(name: NSPasteboard.Name("ShelfClipboard-\(UUID().uuidString)"))
+        defer { clipboardBoard.releaseGlobally() }
+        let clipboard = ShelfClipboard(directory: clipboardFolder, pasteboard: clipboardBoard)
+        let module = ShelfModule(store: fixture.makeStore(), settings: settings, clipboard: clipboard)
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("ShelfCopyPaths-\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
+        module.pasteboardForCopy = { pasteboard }
+
+        let file = try fixture.file("preview.txt")
+        module.offer([
+            .file(file, owned: false), .text("a note"), .link(URL(string: "https://example.com")!),
+        ])
+        let items = module.store.items
+        let copyPaths = try ShelfKey.copyPathsEvent()
+
+        // File preview copies its path.
+        let expectedPath = try #require(module.store.resolvedURL(for: items[0])?.path)
+        module.openDetail(items[0].id)
+        #expect(module.handleKey(copyPaths))
+        #expect(pasteboard.string(forType: .string) == expectedPath)
+        module.closeDetail()
+
+        // Text and link tiles and editors leave ⌥⌘C unhandled.
+        pasteboard.clearContents()
+        pasteboard.setString("untouched", forType: .string)
+        for item in items.dropFirst() {
+            module.click(item.id, modifiers: [])
+            #expect(!module.handleKey(copyPaths))
+            module.openDetail(item.id)
+            #expect(!module.handleKey(copyPaths))
+            module.closeDetail()
+        }
+
+        // Clipboard row leaves ⌥⌘C unhandled.
+        _ = clipboard.record(.text("recent"))
+        module.showClipboard(true)
+        #expect(module.showsClipboard)
+        #expect(!module.handleKey(copyPaths))
+        module.showClipboard(false)
+
+        // Confirming clear and wrong modifier combinations leave ⌥⌘C unhandled.
+        module.click(items[0].id, modifiers: [])
+        module.clearAll()
+        #expect(module.confirmingClear)
+        #expect(!module.handleKey(copyPaths))
+        module.click(items[0].id, modifiers: [])
+
+        let otherModifiers: [NSEvent.ModifierFlags] = [[], [.option], [.command, .shift], [.command, .option, .shift], [.command, .control]]
+        for modifiers in otherModifiers {
+            #expect(!module.handleKey(try ShelfKey.copyPathsEvent(modifiers: modifiers)))
+        }
+
+        // Unresolvable file leaves ⌥⌘C unhandled.
+        try FileManager.default.removeItem(at: file)
+        #expect(!module.handleKey(copyPaths))
+        #expect(pasteboard.string(forType: .string) == "untouched")
+
+        // Prompts (.full and .choosing) leave ⌥⌘C unhandled.
+        module.offer(try fixture.files(ShelfStore.capacity + 1))
+        let firstID = try #require(module.store.items.first?.id)
+        module.click(firstID, modifiers: [])
+        #expect(!module.handleKey(copyPaths))
+        module.startChoosing()
+        module.click(firstID, modifiers: [])
+        #expect(!module.handleKey(copyPaths))
+        #expect(pasteboard.string(forType: .string) == "untouched")
     }
 
     @Test func clearAllNeedsASecondClick() throws {
