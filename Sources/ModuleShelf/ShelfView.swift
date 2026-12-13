@@ -557,15 +557,18 @@ struct ShelfTile: View {
                 symbolCard("doc")
             }
         case .text(let text):
+            let hasCornerBadge = item.isPinned || expiry != nil
             RoundedRectangle(cornerRadius: 9, style: .continuous)
                 .fill(.white.opacity(0.1))
                 .overlay(alignment: .topLeading) {
-                    // Five tiny lines show; only their worth of a long text is laid out.
+                    // Five tiny lines show (four when a top-left pin or countdown badge sits above).
                     Text(text.prefix(500))
                         .font(.system(size: 7.5))
                         .foregroundStyle(.white.opacity(0.75))
-                        .lineLimit(5)
-                        .padding(6)
+                        .lineLimit(hasCornerBadge ? 4 : 5)
+                        .padding(.horizontal, 6)
+                        .padding(.top, hasCornerBadge ? 14 : 6)
+                        .padding(.bottom, 6)
                 }
                 .overlay(alignment: .bottomTrailing) {
                     Image(systemName: "text.quote")
