@@ -184,7 +184,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         preferences: preferences,
         updates: updates,
         keepAwake: keepAwake,
-        openApp: { [weak self] in self?.showAppWindow() }
+        openApp: { [weak self] in self?.showAppWindow() },
+        openSettings: { [weak self] in self?.showSettings() }
     )
 
     private var screenObserver: NSObjectProtocol?
@@ -322,7 +323,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         appWindow.show()
     }
 
-    /// Settings… (⌘,) and the notch's gear: the window on General.
+    /// Settings… (⌘, or the menu bar) and the notch's gear: the window on General.
     @objc private func showSettings() {
         appWindow.show(section: .general)
     }
