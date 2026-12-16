@@ -5,6 +5,7 @@ so write them for people using the app: short, plain, no code talk.
 
 ## Unreleased
 
+- **Search Clipboard history.** Filter recent copies in the Shelf's Clipboard row with ⌘F, move through matches with ↑/↓, press Return to copy, and Esc to clear. Toggle it in Shelf settings.
 - **Drag Home widgets across pages at the edge.** While editing Home, hold a dragged widget near the top or bottom edge of the notch (or the left or right edge in the Home editor) to turn to the next or previous page and drop it there.
 - **Double-click a Home widget to resize it.** In the Home editor, double-click any widget tile to step through its sizes, with Undo support.
 - **Long song titles scroll in Now Playing.** Overflowing track titles gently glide across the open player, Home widgets, and song peek strip instead of cutting off; Reduce Motion keeps them static.

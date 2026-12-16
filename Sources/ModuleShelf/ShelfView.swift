@@ -111,6 +111,7 @@ private struct ShelfHeader: View {
                     }
                     ViewThatFits(in: .horizontal) {
                         Text(clipboard.showsTooLarge ? String(localized: "Too large to keep", comment: "A copy was too big for clipboard history")
+                             : module.isFilteringClipboard ? ShelfClipboardSearch.matchesText(module.shownClipboardEntries.count, of: clipboard.entries.count)
                              : clipboard.entries.count == 1 ? String(localized: "1 copy")
                              : String(localized: "\(clipboard.entries.count) copies", comment: "Number of recent copies in the Shelf's Clipboard row"))
                         Color.clear.frame(width: 0)
@@ -174,7 +175,7 @@ private struct ShelfHeader: View {
                 } else if module.showsClipboard, module.dropZone == nil, module.prompt == nil {
                     if module.clipboard?.entries.contains(where: { !$0.isPinned }) == true {
                         ShelfPillButton(title: String(localized: "Clear", comment: "Removes unpinned recent copies")) {
-                            module.clipboard?.removeAll()
+                            module.clearClipboard()
                         }
                     }
                     ShelfPillButton(title: String(localized: "Shelf", comment: "Switches from the Clipboard row back to the Shelf's items")) {

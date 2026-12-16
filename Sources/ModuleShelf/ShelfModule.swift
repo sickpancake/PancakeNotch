@@ -40,6 +40,12 @@ public final class ShelfModule: NotchModule {
     public var showsClipboard = false
     /// The keyboard's place in the Clipboard row.
     private(set) var clipboardCursor: UUID?
+    /// What's typed in the Clipboard search field (#149). Empty shows every copy.
+    public private(set) var clipboardQuery = ""
+    /// The Clipboard search field has the keyboard: typing goes into it and the notch stays open.
+    public internal(set) var isSearchingClipboard = false
+    /// Counts requests to focus the Clipboard search field, so each click or ⌘F focuses it again.
+    public internal(set) var clipboardSearchFocusRequest = 0
     let thumbnails = ShelfThumbnails()
     let largePreview = ShelfLargePreview()
     @ObservationIgnored let sharing = ShelfSharing()
@@ -218,7 +224,8 @@ public final class ShelfModule: NotchModule {
         let shelf = ShelfLayout(layout)
         if visibleConversion != nil { return shelf.content.contains(point) }
         guard prompt == nil else { return false }
-        let rowWidth = CGFloat(store.items.count) * (ShelfLayout.tileSize.width + ShelfLayout.tileSpacing)
+        let count = showsClipboard ? shownClipboardEntries.count : store.items.count
+        let rowWidth = CGFloat(count) * (ShelfLayout.tileSize.width + ShelfLayout.tileSpacing)
         return rowWidth > shelf.content.width && shelf.content.contains(point)
     }
 
@@ -227,6 +234,7 @@ public final class ShelfModule: NotchModule {
             // Switched off: answer any open card (waiting files are discarded) and let go of the notch.
             if prompt != nil { dismissPrompt() }
             menu?.close()
+            endClipboardSearch()
             detailID = nil
             endConversion()
             self.notch?.setTall(false)
@@ -242,14 +250,16 @@ public final class ShelfModule: NotchModule {
         observeSettings()
     }
 
-    /// Re-checks the resting state when "Show in the notch" is switched.
+    /// Re-checks the resting state when "Show in the notch" or Clipboard search is switched.
     private func observeSettings() {
         withObservationTracking {
             _ = settings.showsInEars
+            _ = settings.clipboardSearch
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self, self.notch != nil else { return }
                 self.updateRestingState()
+                if !self.settings.clipboardSearch { self.endClipboardSearch() }
                 self.observeSettings()
             }
         }
@@ -267,7 +277,7 @@ public final class ShelfModule: NotchModule {
         CompactEars(main: AnyView(ShelfEar(module: self)))
     }
 
-    public var holdsOpen: Bool { prompt != nil || detailID != nil || visibleConversion != nil || otherHolds }
+    public var holdsOpen: Bool { prompt != nil || detailID != nil || visibleConversion != nil || (isSearchingClipboard && showsClipboardSearch) || otherHolds }
 
     public var accessibilityStatus: String? {
         showsNearlyFull ? Self.earLabel(count: store.items.count) : nil
@@ -294,6 +304,7 @@ public final class ShelfModule: NotchModule {
 
     public func notchDidClose() {
         menu?.close()
+        endClipboardSearch()
         clipboardCursor = nil
         detailID = nil
         pinNote = nil
@@ -447,9 +458,18 @@ public final class ShelfModule: NotchModule {
         convertZone = nil
     }
 
+    public func userSwitchedAway() {
+        stopSearchingClipboard()
+    }
+
+    public func keyFocusLost() {
+        stopSearchingClipboard()
+    }
+
     /// A click elsewhere in the app window closes an open item in a practice Shelf, the way a click in
     /// another app closes one in the real notch.
     public func clickedOutsidePreview() {
+        stopSearchingClipboard()
         closeDetail()
         // The format row goes too; a conversion that's running keeps its progress on screen.
         if conversion?.isConverting == false { endConversion() }
@@ -485,7 +505,7 @@ public final class ShelfModule: NotchModule {
             return closes
         }
         let command = event.modifierFlags.contains(.command)
-        if event.keyCode == 48, prompt == nil, dropZone == nil, hasClipboard { // Tab: switch rows
+        if event.keyCode == 48, !isSearchingClipboard, prompt == nil, dropZone == nil, hasClipboard { // Tab: switch rows
             showClipboard(!showsClipboard)
             return true
         }
@@ -939,6 +959,10 @@ public final class ShelfModule: NotchModule {
     /// otherwise shrinks the notch to Compact like a click on any open panel (ADR-0011).
     func backgroundClicked() {
         if case .choosing = prompt { return }
+        if isSearchingClipboard {
+            stopSearchingClipboard()
+            return
+        }
         guard selection.isEmpty, !confirmingClear else {
             confirmingClear = false
             selection = []
@@ -1060,11 +1084,85 @@ public final class ShelfModule: NotchModule {
         return clipboard.isRunning || !clipboard.entries.isEmpty
     }
 
+    /// The current Clipboard search terms.
+    public var clipboardSearch: ShelfClipboardSearch { ShelfClipboardSearch(clipboardQuery) }
+
+    /// Whether the Clipboard row is narrowed by a search right now.
+    public var isFilteringClipboard: Bool { settings.clipboardSearch && !clipboardSearch.isEmpty }
+
+    /// Whether the search field shows above the Clipboard row.
+    public var showsClipboardSearch: Bool {
+        showsClipboard && settings.clipboardSearch && (clipboard?.entries.isEmpty == false)
+    }
+
+    /// Copies shown in the Clipboard row: all of them, or only matches (pinned first) while filtering.
+    public var shownClipboardEntries: [ShelfClipboardEntry] {
+        guard let clipboard else { return [] }
+        return settings.clipboardSearch ? clipboardSearch.filter(clipboard.entries) : clipboard.entries
+    }
+
+    /// The keyboard's place in the visible Clipboard row, falling back to the first match while filtering.
+    var effectiveClipboardCursor: UUID? {
+        let shown = shownClipboardEntries
+        if let id = clipboardCursor, shown.contains(where: { $0.id == id }) { return id }
+        return isFilteringClipboard ? shown.first?.id : nil
+    }
+
+    public func setClipboardQuery(_ text: String) {
+        guard text != clipboardQuery else { return }
+        clipboardQuery = text
+        let shown = shownClipboardEntries
+        if isFilteringClipboard {
+            if let cursor = clipboardCursor, shown.contains(where: { $0.id == cursor }) {
+                // Keep cursor on the same matching copy.
+            } else {
+                clipboardCursor = shown.first?.id
+            }
+        } else if let cursor = clipboardCursor, !shown.contains(where: { $0.id == cursor }) {
+            clipboardCursor = nil
+        }
+        notch?.userInteracted()
+    }
+
+    /// ⌘F or a click in the search field: type to filter recent copies.
+    public func startSearchingClipboard() {
+        guard !isSnapshot, showsClipboardSearch else { return }
+        notch?.userInteracted()
+        clipboardSearchFocusRequest &+= 1
+        if !isSearchingClipboard { isSearchingClipboard = true }
+        notch?.requestKeyFocus?()
+    }
+
+    /// Lets go of the Clipboard search field while keeping any typed words.
+    public func stopSearchingClipboard() {
+        guard isSearchingClipboard else { return }
+        setHold { $0.isSearchingClipboard = false }
+    }
+
+    /// Clears the Clipboard search so every copy shows again.
+    public func clearClipboardSearch() {
+        setClipboardQuery("")
+    }
+
+    /// Leaves the Clipboard search field and clears its query.
+    func endClipboardSearch() {
+        stopSearchingClipboard()
+        if !clipboardQuery.isEmpty { clipboardQuery = "" }
+    }
+
+    /// Removes unpinned recent copies and resets the search, so any pins that stay all show.
+    func clearClipboard() {
+        clipboard?.removeAll()
+        endClipboardSearch()
+        clipboardCursor = nil
+    }
+
     func showClipboard(_ on: Bool) {
         showsClipboard = on && hasClipboard
         selection = []
         clipboardCursor = nil
         confirmingClear = false
+        if !showsClipboard { endClipboardSearch() }
         if showsClipboard {
             onEvent?(.clipboardOpened)
             // Clicked open from the header: the arrow keys and P should work right away.
@@ -1073,9 +1171,41 @@ public final class ShelfModule: NotchModule {
     }
 
     private func handleClipboardKey(_ event: NSEvent, _ clipboard: ShelfClipboard) -> Bool {
-        let entries = clipboard.entries
-        let current = clipboardCursor.flatMap { id in entries.firstIndex { $0.id == id } }
+        let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        if modifiers == .command, event.keyCode == 3, showsClipboardSearch { // ⌘F
+            if isSearchingClipboard {
+                NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil)
+            } else {
+                startSearchingClipboard()
+            }
+            return true
+        }
+        let entries = shownClipboardEntries
+        let current = effectiveClipboardCursor.flatMap { id in entries.firstIndex { $0.id == id } }
         let entry = current.map { entries[$0] }
+        if isSearchingClipboard {
+            let command = event.modifierFlags.contains(.command)
+            switch event.keyCode {
+            case 53: // Esc: clear the search, then leave the field
+                if clipboardQuery.isEmpty { stopSearchingClipboard() } else { clearClipboardSearch() }
+                return true
+            case 125 where !command, 126 where !command: // ↓ ↑: next or previous match
+                guard !entries.isEmpty else { return true }
+                let step = event.keyCode == 125 ? 1 : -1
+                let next = current.map { min(max($0 + step, 0), entries.count - 1) } ?? (step > 0 ? 0 : entries.count - 1)
+                clipboardCursor = entries[next].id
+                return true
+            case 36, 76: // Return, Enter: copy the highlighted match
+                if let entry = entry ?? entries.first {
+                    copyClipboardEntry(entry)
+                    stopSearchingClipboard()
+                }
+                return true
+            default:
+                if let action = Self.editAction(for: event) { return NSApp.sendAction(action, to: nil, from: nil) }
+                return false
+            }
+        }
         switch event.keyCode {
         case 123, 124: // ← →
             guard !entries.isEmpty else { return true }
@@ -1092,11 +1222,16 @@ public final class ShelfModule: NotchModule {
         case 51, 117: // Delete
             guard let entry, let index = current else { return true }
             clipboard.remove(entry.id)
-            let rest = clipboard.entries
+            if clipboard.entries.isEmpty { endClipboardSearch() }
+            let rest = shownClipboardEntries
             clipboardCursor = rest.isEmpty ? nil : rest[min(index, rest.count - 1)].id
             return true
-        case 53: // Escape: back to the Shelf's own items
-            showClipboard(false)
+        case 53: // Escape: clear an active filter first, then back to the Shelf's own items
+            if !clipboardQuery.isEmpty {
+                clearClipboardSearch()
+            } else {
+                showClipboard(false)
+            }
             return true
         default:
             return false
@@ -1105,6 +1240,7 @@ public final class ShelfModule: NotchModule {
 
     /// Makes a recent copy the keyboard's place in the row without copying it (right-click).
     func focusClipboardEntry(_ entry: ShelfClipboardEntry) {
+        stopSearchingClipboard()
         clipboardCursor = entry.id
         notch?.requestKeyFocus?()
     }
