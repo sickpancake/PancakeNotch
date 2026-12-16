@@ -5,6 +5,7 @@ so write them for people using the app: short, plain, no code talk.
 
 ## Unreleased
 
+- **See when Shelf items will auto-clear.** With auto-clear turned on, unpinned tiles show a small countdown badge in the corner (`2d`, `12h`, or `soon`); pinned items keep their pin mark instead.
 - **Pinned copies stay after you quit.** Copies you pin in the Shelf's Clipboard row are still there when PancakeNotch opens again. Unpinned ones are still forgotten, and turning off Remember what I copy forgets pinned ones too.
 - **Right-click recent copies.** In the Shelf's Clipboard row, right-click a copy to copy it again, pin it, keep it on the Shelf, AirDrop it, or open a copied link.
 - **Disconnecting asks once more.** Removing a usage hub or cloud account's key now takes a second click, and VoiceOver announces the confirmation.
