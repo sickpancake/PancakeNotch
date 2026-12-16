@@ -186,7 +186,7 @@ struct NotchSettingsView: View {
         @Bindable var home = context.home
         AppPage(
             title: String(localized: "Notch"),
-            subtitle: String(localized: "How the notch reacts to your pointer. Try your changes right here.")
+            subtitle: String(localized: "How the notch looks and reacts to your pointer. Try your changes right here.")
         ) {
             NotchStage(behavior: preferences.notchBehavior, arrangement: context.arrangement, practice: practice, badge: .practice)
                 .background(Color.black)
@@ -199,6 +199,8 @@ struct NotchSettingsView: View {
                             endPoint: .bottom
                         ))
                 }
+
+            ThemeCard()
 
             SettingsCard(header: String(localized: "Opening and closing")) {
                 SettingsRow(

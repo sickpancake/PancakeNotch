@@ -4,7 +4,7 @@ import SwiftUI
 @MainActor
 public enum HomeWidgetPickerSnapshot {
     public static func view(model: NotchViewModel, kinds: [HomeWidgetKind], resolver: HomeWidgetResolver) -> AnyView {
-        AnyView(NotchView(model: model).overlay(alignment: .top) {
+        AnyView(NotchView(model: model, snapshotTheme: .monochrome).overlay(alignment: .top) {
             HomeWidgetPicker(kinds: kinds, resolver: resolver, area: HomeWidgetMetrics.gridArea(in: model.layout),
                              add: { _ in }, close: {})
                 .environment(\.homeWidgetPickerSnapshot, true)
