@@ -28,7 +28,7 @@ struct UsageHubTests {
                 #expect(request.url?.path == "/proxy/v0/management/auth-files")
                 return try response(request, """
                     {"files":[
-                      {"id":"work","auth_index":"a","provider":"codex","label":"Work","email":"work@example.test","success":12,"failed":1,"id_token":{"chatgpt_account_id":"fixture-workspace"}},
+                      {"id":"work","name":"work.json","auth_index":"a","provider":"codex","label":"Work","email":"work@example.test","success":12,"failed":1,"id_token":{"chatgpt_account_id":"fixture-workspace"}},
                       {"id":"personal","auth_index":"b","provider":"codex","email":"personal@example.test"},
                       {"id":"claude","auth_index":"c","provider":"claude","label":"Research"},
                       {"id":"missing","auth_index":"d","provider":"xai"},
@@ -37,7 +37,7 @@ struct UsageHubTests {
                       {"id":"unknown","auth_index":"g","provider":"gemini","success":2,"failed":0},
                       {"id":"api","auth_index":"h","provider":"codex","account_type":"api_key"},
                       {"name":"disk-only.json","type":"gemini"},
-                      {"id":"work","auth_index":"duplicate","provider":"codex"}
+                      {"id":"work","name":"work.json","auth_index":"duplicate","provider":"codex"}
                     ]}
                     """)
             }
@@ -81,7 +81,7 @@ struct UsageHubTests {
         }
 
         let accounts = try await api.accounts(hub: hub, token: "fixture-key")
-        #expect(accounts.map(\.id) == ["work", "personal", "claude", "missing", "grok", "disabled", "unknown", "disk-only.json"])
+        #expect(accounts.map(\.id) == ["work.json", "personal", "claude", "missing", "grok", "disabled", "unknown", "disk-only.json"])
         try #require(accounts.count == 8)
         #expect(accounts[0].windows.map(\.usedPercent) == [32, 71])
         #expect(accounts[0].windows.first?.resetsAt == Date(timeIntervalSince1970: 1_800_000_000))
@@ -97,6 +97,17 @@ struct UsageHubTests {
         #expect(accounts[5].isDisabled)
         #expect(accounts[6].successfulRequests == 2)
         #expect(accounts[7].provider == "gemini")
+    }
+
+    @Test func disconnectsCLIProxyAccountThroughManagementAPI() async throws {
+        let hub = try hub(.cliProxyAPI, "https://hub.example/proxy")
+        let api = UsageHubAPI { request in
+            #expect(request.httpMethod == "DELETE")
+            #expect(request.url?.absoluteString == "https://hub.example/proxy/v0/management/auth-files?name=work.json")
+            #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer fixture-key")
+            return try response(request, #"{"status":"ok"}"#)
+        }
+        try await api.disconnectAccount("work.json", hub: hub, token: "fixture-key")
     }
 
     @Test func readsVendorNeutralQuotaWindows() async throws {
@@ -150,10 +161,13 @@ struct UsageHubTests {
         defer { defaults.removePersistentDomain(forName: suite) }
         let tokens = TestHubToken()
         let feed = HubFeed()
+        let deletions = HubDeletions()
         let center = UsageHubs(defaults: defaults, read: { _, token in
             #expect(token == "fixture-key")
             return try await feed.load()
-        }, tokenStore: { _ in tokens })
+        }, tokenStore: { _ in tokens }, deleteAccount: { _, accountID, token in
+            await deletions.record(accountID, token: token)
+        })
 
         #expect(center.connect(kind: .cliProxyAPI, address: "http://localhost:8317", name: "Work", token: "") != nil)
         #expect(center.connect(kind: .cliProxyAPI, address: "http://localhost:8317", name: "Work", token: " fixture-key ") == nil)
@@ -183,6 +197,12 @@ struct UsageHubTests {
         #expect(center.readings[hub.id]?.accounts.map(\.id) == ["fixture"])
         #expect(center.readings[hub.id]?.isRefreshing == false)
 
+        let account = try #require(center.readings[hub.id]?.accounts.first)
+        #expect(await center.disconnect(account, from: hub) == nil)
+        #expect(await deletions.names == ["fixture"])
+        #expect(await deletions.tokens == ["fixture-key"])
+        #expect(center.readings[hub.id]?.accounts.isEmpty == true)
+
         #expect(center.disconnect(hub) == nil)
         #expect(try tokens.read() == nil)
         #expect(center.readings[hub.id] == nil)
@@ -209,6 +229,16 @@ private actor HubFeed {
         calls += 1
         if calls > 1 { throw UsageHubError.unavailable }
         return [UsageHubAccount(id: "fixture", label: "Fixture", email: nil, provider: "Codex")]
+    }
+}
+
+private actor HubDeletions {
+    private(set) var names: [String] = []
+    private(set) var tokens: [String?] = []
+
+    func record(_ name: String, token: String?) {
+        names.append(name)
+        tokens.append(token)
     }
 }
 
