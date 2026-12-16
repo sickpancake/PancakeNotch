@@ -387,4 +387,68 @@ import Testing
         module.notchDidClose()
         #expect(module.clipboardQuery.isEmpty)
     }
+
+    @Test func pinnedCopiesSurviveARelaunch() throws {
+        let first = ShelfClipboard(directory: folder, pasteboard: pasteboard())
+        let image = pngData()
+        let pinnedImage = try #require(first.record(.image(image)))
+        let link = try #require(first.record(.link(URL(string: "https://example.com")!)))
+        let loose = try #require(first.record(.image(pngData(width: 8, height: 8))))
+        first.record(.text("forgotten"))
+        first.togglePin(pinnedImage.id)
+        first.togglePin(link.id)
+
+        let relaunched = ShelfClipboard(directory: folder, pasteboard: pasteboard())
+        #expect(relaunched.entries.map(\.id) == [link.id, pinnedImage.id])
+        #expect(relaunched.entries.allSatisfy { $0.isPinned })
+        #expect(relaunched.fileURL(for: relaunched.entries[1]) != nil)
+        #expect(!FileManager.default.fileExists(atPath: folder.appending(path: loose.id.uuidString).path))
+        // Copying the pinned image again still finds it.
+        relaunched.record(.image(image))
+        #expect(relaunched.entries.map(\.id) == [pinnedImage.id, link.id])
+
+        // Unpinned, it's ordinary history again: gone after the next quit.
+        relaunched.togglePin(link.id)
+        relaunched.remove(pinnedImage.id)
+        #expect(ShelfClipboard(directory: folder, pasteboard: pasteboard()).entries.isEmpty)
+    }
+
+    @Test func pinnedCopiesAreForgottenWhenHistoryIsOffAtLaunch() throws {
+        let first = ShelfClipboard(directory: folder, pasteboard: pasteboard())
+        let entry = try #require(first.record(.text("pinned")))
+        first.togglePin(entry.id)
+
+        let settings = ShelfSettings(defaults: UserDefaults(suiteName: "ShelfClipboardTests-\(UUID().uuidString)")!)
+        let relaunched = ShelfClipboard(directory: folder, pasteboard: pasteboard())
+        #expect(relaunched.entries.count == 1)
+        relaunched.follow(settings)
+        #expect(relaunched.entries.isEmpty)
+        #expect(ShelfClipboard(directory: folder, pasteboard: pasteboard()).entries.isEmpty)
+    }
+
+    @Test func turningOffTheShelfKeepsPinnedCopies() async throws {
+        let settings = ShelfSettings(defaults: UserDefaults(suiteName: "ShelfClipboardTests-\(UUID().uuidString)")!)
+        settings.remembersCopies = true
+        let clipboard = ShelfClipboard(directory: folder, pasteboard: pasteboard())
+        let pinned = try #require(clipboard.record(.text("pinned")))
+        clipboard.record(.text("loose"))
+        clipboard.togglePin(pinned.id)
+        clipboard.follow(settings)
+        #expect(clipboard.isRunning)
+
+        settings.isEnabled = false
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(!clipboard.isRunning)
+        #expect(clipboard.entries.map(\.id) == [pinned.id])
+        // Still off at the next launch: the pin is still there.
+        let relaunched = ShelfClipboard(directory: folder, pasteboard: pasteboard())
+        relaunched.follow(settings)
+        #expect(relaunched.entries.map(\.id) == [pinned.id])
+
+        settings.remembersCopies = false
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(relaunched.entries.isEmpty)
+        #expect(ShelfClipboard(directory: folder, pasteboard: pasteboard()).entries.isEmpty)
+        clipboard.setRunning(false)
+    }
 }
