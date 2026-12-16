@@ -1,4 +1,5 @@
 import AgentsCore
+import ModuleCalendar
 import Foundation
 import ModuleAgents
 import ModuleKeepAwake
@@ -29,13 +30,17 @@ enum HomeSnapshot {
     }
 
     static func models(layout: NotchLayout) -> [NotchViewModel] {
-        let smalls: [HomeWidgetKind] = [.nowPlaying, .timer, .stopwatch, .agents, .aiUsage, .shelf, .keepAwake, .notes, .clock, .battery, .statistics]
+        let smalls: [HomeWidgetKind] = [.nowPlaying, .timer, .stopwatch, .agents, .aiUsage, .shelf, .keepAwake, .notes, .nextEvent, .clock, .battery, .statistics]
         let mediums: [HomeWidgetKind] = smalls
         let larges: [HomeWidgetKind] = HomeWidgetKind.allCases.filter { $0.supports(.large) }
         // Appended step by step: one long `+` chain is too much for the macOS 15 runner's type checker.
         var models: [NotchViewModel] = []
         models.append(home(layout, .default, modules: live(), intro: true))
         models.append(home(layout, .default, modules: live()) { $0.beginHomeEditing() })
+        models.append(home(layout, twoPages, modules: live()) {
+            $0.beginHomeEditing()
+            $0.snapshotHomeDragEdge = .next
+        })
         models.append(home(layout, HomeLayout(), modules: live()) { $0.beginHomeEditing() })
         models.append(home(layout, .default, modules: [NowPlayingSnapshot.module(), ShelfSnapshot.module(itemCount: 3)]))
         models.append(home(layout, HomeLayout(), modules: live()))
@@ -108,7 +113,7 @@ enum HomeSnapshot {
             clock.advance(12)
         }
         return [NowPlayingSnapshot.module(), ShelfSnapshot.module(itemCount: 7), agents, usage, timer,
-                KeepAwakeSnapshot.module { center, _ in center.turnOn(.timed(3600)) }, NotesSnapshot.module()]
+                KeepAwakeSnapshot.module { center, _ in center.turnOn(.timed(3600)) }, NotesSnapshot.module(), CalendarSnapshot.module()]
     }
 
     /// Every module with nothing to show yet.
@@ -120,6 +125,6 @@ enum HomeSnapshot {
         let usage = AIUsageModule(center: .practiceEmpty())
         usage.isSnapshot = true
         return [nowPlaying, ShelfSnapshot.module(itemCount: 0), agents, usage, TimerSnapshot.module(), KeepAwakeSnapshot.module(),
-                NotesSnapshot.module(notes: false)]
+                NotesSnapshot.module(notes: false), CalendarSnapshot.module(events: false)]
     }
 }

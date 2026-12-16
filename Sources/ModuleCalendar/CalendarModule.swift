@@ -1,0 +1,140 @@
+import AppKit
+import CalendarCore
+import NotchCore
+import Observation
+import SwiftUI
+
+/// Calendar in the notch (issue #61): from ten minutes before the next event a countdown ring sits beside
+/// the notch, a strip says so a minute before, and a call that started without you waits there until you
+/// join or dismiss it. Its page shows what's left today, side by side, with Join.
+@MainActor
+@Observable
+public final class CalendarModule: NotchModule {
+    public let center: CalendarCenter
+
+    @ObservationIgnored public private(set) weak var notch: NotchViewModel?
+    /// Rendering off-screen: plain rings.
+    @ObservationIgnored public var isSnapshot = false
+    /// Whether this copy shows the strip. Home's live copy shares the center but stays quiet.
+    @ObservationIgnored private let presents: Bool
+    @ObservationIgnored private var observationGeneration = 0
+    /// What the last strip was for, so each moment is told once.
+    @ObservationIgnored private var told: CalendarPhase = .idle
+    /// It became due while the notch was open: the strip shows once it closes.
+    @ObservationIgnored private var stripPending = false
+    /// How long the strip stays under the notch.
+    @ObservationIgnored var stripTime: Duration = .seconds(6)
+
+    public init(center: CalendarCenter, presents: Bool = true) {
+        self.center = center
+        self.presents = presents
+    }
+
+    // MARK: NotchModule
+
+    public var moduleID: String { "calendar" }
+    public var title: String { String(localized: "Calendar", comment: "Module name") }
+    public var symbol: String { "calendar" }
+    public var menuStatus: String? { CalendarText.status(center) }
+
+    /// An ear from ten minutes before an event, and while a started call waits.
+    public var isActive: Bool { center.phase != .idle }
+    public var waitsForYou: Bool { if case .waiting = center.phase { true } else { false } }
+    public var wantsFocus: Bool { waitsForYou }
+    public var accessibilityStatus: String? { CalendarText.status(center) }
+
+    public func attach(to notch: NotchViewModel?) {
+        observationGeneration += 1
+        self.notch = notch
+        guard notch != nil else { return }
+        observe()
+        notch?.activityChanged()
+        tell()
+    }
+
+    public func expandedView(layout: NotchLayout) -> AnyView {
+        AnyView(CalendarView(module: self, layout: CalendarLayout(layout)))
+    }
+
+    /// The ring and the minutes; ranked like any other module, and first once a call waits (`waitsForYou`).
+    public var earConfiguration: CompactEarConfiguration? { CompactEarConfiguration() }
+
+    public func compactEars(layout: NotchLayout) -> CompactEars? {
+        CompactEars(main: AnyView(CalendarEar(module: self, width: layout.compactEarContentWidth, height: layout.geometry.compactHeight)))
+    }
+
+    public func peekView(layout: NotchLayout) -> AnyView? {
+        CalendarText.strip(center.phase).map { AnyView(CalendarPeek(text: $0, waits: waitsForYou)) }
+    }
+
+    public func notchDidOpen() {
+        // The page shows it: nothing left to tell.
+        if notch?.selectedModule === self { stripPending = false }
+    }
+
+    // MARK: Following the center
+
+    /// Re-checks the ear whenever the next event's phase changes. Observation only.
+    private func observe() {
+        let generation = observationGeneration
+        withObservationTracking {
+            _ = center.phase
+            _ = notch?.state
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                guard let self, self.notch != nil, self.observationGeneration == generation else { return }
+                self.notch?.activityChanged()
+                self.tell()
+                self.observe()
+            }
+        }
+    }
+
+    /// A minute before, and again when it starts without you: a strip where it can be seen, and a word to
+    /// VoiceOver. Open on this page: the page shows it. Open elsewhere: the strip when the notch closes.
+    private func tell() {
+        guard presents, let notch else { return }
+        let phase = center.phase
+        guard let text = CalendarText.strip(phase) else {
+            if told != .idle { notch.endPeek(of: self) }
+            told = .idle
+            stripPending = false
+            return
+        }
+        if phase != told {
+            told = phase
+            NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
+                                 userInfo: [.announcement: text.spoken, .priority: NSAccessibilityPriorityLevel.medium.rawValue])
+            stripPending = true
+        }
+        guard stripPending else { return }
+        if notch.state == .expanded {
+            if notch.selectedModule === self, notch.showsModule { stripPending = false }
+        } else {
+            stripPending = false
+            notch.requestPeek(from: self, for: stripTime, revealsInFullScreen: false)
+        }
+    }
+
+    // MARK: Actions
+
+    /// Runs a control's action: using the notch keeps an alert's close from shutting it.
+    func user(_ action: () -> Void) {
+        notch?.userInteracted()
+        action()
+    }
+
+    /// The ring for the event that counts down: full at ten minutes, empty at the start.
+    func ringPlan(for event: CalendarEvent) -> RingPlan {
+        .drain(end: event.start, total: CalendarCenter.leadTime)
+    }
+}
+
+public extension CalendarModule {
+    /// A practice copy for the app window (Learn, Modules): made-up events, and Join opens nothing.
+    static func practice() -> CalendarModule {
+        let center = CalendarCenter.practice()
+        center.start()
+        return CalendarModule(center: center)
+    }
+}

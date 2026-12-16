@@ -2,7 +2,7 @@ import Foundation
 
 /// The hands-on lessons on the app window's Learn page.
 public enum LessonID: String, CaseIterable, Identifiable, Sendable {
-    case basics, home, nowPlaying, shelf, agents, aiUsage, timer, keepAwake, notes
+    case basics, home, nowPlaying, shelf, agents, aiUsage, timer, keepAwake, notes, calendar
 
     public var id: Self { self }
 }
@@ -18,7 +18,8 @@ public enum LessonSignal: Hashable, Sendable {
          usageAccountsOpened, usageAccountChosen, usageRangeChosen,
          timerStarted, timerPausedAndResumed, timerStopped, timerCustomStarted, stopwatchLapped,
          keepAwakeTurnedOn, keepAwakeExtended, keepAwakeTurnedOff,
-         noteWritten, notePinned, noteFound, noteDropped, noteDeleted
+         noteWritten, notePinned, noteFound, noteDropped, noteDeleted,
+         calendarJoined
 }
 
 /// One thing to try in a lesson. It ticks when its `signal` arrives.
@@ -62,7 +63,7 @@ public struct Lesson: Identifiable, Sendable {
     }
 
     /// Every lesson, in the order the Learn page shows them.
-    public static var all: [Lesson] { [basics, home, nowPlaying, shelf, agents, aiUsage, timer, keepAwake, notes] }
+    public static var all: [Lesson] { [basics, home, nowPlaying, shelf, agents, aiUsage, timer, keepAwake, notes, calendar] }
 
     public static func lesson(_ id: LessonID) -> Lesson {
         switch id {
@@ -75,6 +76,7 @@ public struct Lesson: Identifiable, Sendable {
         case .timer: timer
         case .keepAwake: keepAwake
         case .notes: notes
+        case .calendar: calendar
         }
     }
 
@@ -467,6 +469,30 @@ public struct Lesson: Identifiable, Sendable {
                 detail: String(localized: "Click the trash can, or press ⌘⌫. Changed your mind? Click Undo under the list before the notch closes.", comment: "Lesson step detail"),
                 symbol: "trash",
                 signal: .noteDeleted
+            ),
+        ]
+    )
+
+    /// See what's next beside the notch, then join the practice call.
+    public static let calendar = Lesson(
+        id: .calendar,
+        title: String(localized: "Calendar", comment: "Lesson title"),
+        summary: String(localized: "See a practice meeting count down, then try Join.", comment: "Lesson summary"),
+        symbol: "calendar",
+        steps: [
+            LessonStep(
+                id: "calendar.open",
+                title: String(localized: "Open your day", comment: "Lesson step title"),
+                detail: String(localized: "A ring beside the notch drains as your next meeting gets close: here, a practice one in two minutes. Hover the notch to see what's left today, side by side.", comment: "Lesson step detail"),
+                symbol: "calendar",
+                signal: .notchOpened
+            ),
+            LessonStep(
+                id: "calendar.join",
+                title: String(localized: "Join the meeting", comment: "Lesson step title"),
+                detail: String(localized: "Click Join on a practice meeting, like Design sync. Nothing opens. If a meeting starts without you, it waits beside the notch until you join or click Not Now.", comment: "Lesson step detail"),
+                symbol: "video.fill",
+                signal: .calendarJoined
             ),
         ]
     )

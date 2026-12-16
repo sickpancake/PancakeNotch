@@ -61,6 +61,8 @@ struct ModulesView: View {
                     .searchTarget(Self.cardAnchor("keepAwake"), scrolls: false, cornerRadius: 16, inset: 0)
                 NotesModuleCard(context: context, showsSettings: settingsBinding("notes")) { openLesson(.notes) }
                     .searchTarget(Self.cardAnchor("notes"), scrolls: false, cornerRadius: 16, inset: 0)
+                CalendarModuleCard(context: context, showsSettings: settingsBinding("calendar")) { openLesson(.calendar) }
+                    .searchTarget(Self.cardAnchor("calendar"), scrolls: false, cornerRadius: 16, inset: 0)
             }
             .onAppear {
                 foundTools = context.detectTools()
@@ -1226,6 +1228,14 @@ private struct ShelfSettingsRows: View {
                     selection: $settings.clipboardLength
                 )
             }
+            SettingsRow(
+                title: String(localized: "Search copies"),
+                subtitle: String(localized: "Shows a search field above the Clipboard row. Press ⌘F to type, ↑/↓ and Return to copy a match, and Esc to clear.")
+            ) {
+                Toggle(String(localized: "Search copies"), isOn: $settings.clipboardSearch)
+                    .labelsHidden()
+            }
+            .searchTarget("shelf.clipboardSearch")
         }
         ShelfConvertSettingsRows(settings: settings)
     }

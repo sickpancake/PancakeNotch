@@ -32,6 +32,7 @@ struct AppSearchTests {
         ("alarm", "module.timer"),
         ("notes", "module.notes"),
         ("todo", "module.notes"),
+        ("meetings", "module.calendar"),
         ("codex", "module.agents"),
         ("devin", "module.agents"),
         ("agents", "module.agents"),

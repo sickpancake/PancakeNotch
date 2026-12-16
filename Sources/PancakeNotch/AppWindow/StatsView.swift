@@ -1294,6 +1294,7 @@ enum StatsFormat {
         case "timer": String(localized: "Timer")
         case "keepAwake": String(localized: "Keep Awake")
         case "notes": String(localized: "Notes")
+        case "calendar": String(localized: "Calendar")
         default: id
         }
     }
@@ -1307,6 +1308,7 @@ enum StatsFormat {
         case "timer": "timer"
         case "keepAwake": "cup.and.heat.waves"
         case "notes": "note.text"
+        case "calendar": "calendar"
         default: "square.grid.2x2"
         }
     }

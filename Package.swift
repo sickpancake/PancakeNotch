@@ -25,7 +25,7 @@ let package = Package(
             name: "PancakeNotch",
             dependencies: [
                 "NotchCore", "HotKey", "ModuleShelf", "ModuleNowPlaying", "NowPlayingCore", "Learn", "Stats",
-                "AgentsCore", "ModuleAgents", "ConvertKit", "TimerCore", "ModuleTimer", "KeepAwakeCore", "ModuleKeepAwake", "NotesCore", "ModuleNotes",
+                "AgentsCore", "ModuleAgents", "ConvertKit", "TimerCore", "ModuleTimer", "KeepAwakeCore", "ModuleKeepAwake", "NotesCore", "ModuleNotes", "CalendarCore", "ModuleCalendar",
                 .product(name: "Sparkle", package: "Sparkle"),
             ],
             swiftSettings: testing
@@ -94,6 +94,16 @@ let package = Package(
         .target(
             name: "ModuleNotes",
             dependencies: ["NotchCore", "NotesCore", "HotKey"]
+        ),
+        // Calendar: the day's events and where the next one stands (issue #61). No UI, and it reads no calendar itself.
+        .target(name: "CalendarCore"),
+        .target(
+            name: "ModuleCalendar",
+            dependencies: ["NotchCore", "CalendarCore"]
+        ),
+        .testTarget(
+            name: "CalendarTests",
+            dependencies: ["CalendarCore", "ModuleCalendar", "NotchCore"]
         ),
         .testTarget(
             name: "PancakeNotchTests",

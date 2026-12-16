@@ -33,6 +33,7 @@ views; only the chosen owners build their views, and pointer targeting uses the 
 | AI Usage | the followed limit is under 10% left ("When close", default), or always once there's a reading ("Always") | "Beside the closed notch": Never |
 | Timer | any timer or the stopwatch runs, is paused, or is stopped but not reset; **always while Done** | "Beside the notch": Don't show (Done still shows) |
 | Keep Awake | it keeps the Mac awake | turning Keep Awake off |
+| Calendar | the next event starts within ten minutes, or a call started (up to five minutes ago) and you haven't joined or dismissed it; **it `waitsForYou` once started** | turning Calendar off |
 
 ## Who gets which ear
 

@@ -112,6 +112,7 @@ enum AppSearchCatalog {
         case "timer": String(localized: "stopwatch, countdown, alarm", comment: "Other names for the Timer module in the search, separated by commas")
         case "keepAwake": String(localized: "caffeine, caffeinate, coffee, stay awake, no sleep", comment: "Other names for the Keep Awake module in the search, separated by commas")
         case "notes": String(localized: "memo, to-do, todo, notepad", comment: "Other names for the Notes module in the search, separated by commas")
+        case "calendar": String(localized: "meetings, events, schedule, agenda", comment: "Other names for the Calendar module in the search, separated by commas")
         default: ""
         }
     }
@@ -229,6 +230,8 @@ enum AppSearchCatalog {
                           String(localized: "clipboard history, copies, copy history", comment: "Search words")),
             moduleSetting("shelf.copiesToKeep", String(localized: "Copies to keep"),
                           String(localized: "clipboard, history length", comment: "Search words"), landsOn: "shelf.clipboard"),
+            moduleSetting("shelf.clipboardSearch", String(localized: "Search copies"),
+                          String(localized: "clipboard, search, filter, find, command F", comment: "Search words")),
             moduleSetting("shelf.convert", String(localized: "Convert files"),
                           String(localized: "convert, PDF, JPEG, PNG, MP4, HEIC, format, export", comment: "Search words")),
             moduleSetting("shelf.convertSave", String(localized: "Save converted files"),
@@ -310,6 +313,9 @@ enum AppSearchCatalog {
             moduleSetting("keepAwake.reopen", String(localized: "If PancakeNotch quits"),
                           String(localized: "restart, relaunch, crash, remember", comment: "Search words")),
 
+            moduleSetting("calendar.practice", String(localized: "Practice day"),
+                          String(localized: "restart practice day, sample calendar, design sync", comment: "Search words")),
+
             moduleSetting("notes.shelfText", String(localized: "Text dropped on the Shelf"),
                           String(localized: "txt, markdown, md, drop text", comment: "Search words")),
             moduleSetting("notes.order", String(localized: "Order"),
@@ -339,6 +345,8 @@ enum AppSearchCatalog {
             shortcut("keyboard.shelfPreview", String(localized: "Preview or edit the selected item"), keys: "↩",
                      shelf + ", " + String(localized: "Quick Look, space, return", comment: "Search words")),
             shortcut("keyboard.shelfOpen", String(localized: "Open files in their default apps"), keys: "⌘O", shelf),
+            shortcut("keyboard.shelfCopyPaths", String(localized: "Copy selected file paths"), keys: "⌥⌘C",
+                     shelf + ", " + String(localized: "copy path, pathname", comment: "Search words")),
             shortcut("keyboard.shelfMove", String(localized: "Move the selection"), keys: "← →",
                      shelf + ", " + String(localized: "arrows, shift", comment: "Search words")),
             shortcut("keyboard.shelfSelectAll", String(localized: "Select everything"), keys: "⌘A",

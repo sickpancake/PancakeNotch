@@ -24,7 +24,7 @@ struct HomeLayoutTests {
     /// Sizes have the promised footprints and order.
     @Test func sizes() { #expect(HomeWidgetSize.allCases.map(\.cellCount) == [1, 2, 4]); #expect(HomeWidgetSize.small < .medium); #expect(HomeWidgetSize.medium < .large) }
     /// Gallery order is stable.
-    @Test func catalogOrder() { #expect(HomeWidgetKind.allCases.map(\.rawValue) == ["nowPlaying", "timer", "stopwatch", "agents", "aiUsage", "shelf", "keepAwake", "notes", "allModules", "clock", "battery", "statistics"]) }
+    @Test func catalogOrder() { #expect(HomeWidgetKind.allCases.map(\.rawValue) == ["nowPlaying", "timer", "stopwatch", "agents", "aiUsage", "shelf", "keepAwake", "notes", "nextEvent", "agenda", "allModules", "clock", "battery", "statistics"]) }
     /// Timer and stopwatch share the same module switch.
     @Test func moduleKinds() { #expect(HomeWidgetKind.kinds(forModule: "timer") == [.timer, .stopwatch]); #expect(HomeWidgetKind.kinds(forModule: "unknown").isEmpty) }
     /// Every default size is supported and every title has text.
@@ -78,6 +78,41 @@ struct HomeLayoutTests {
     @Test func unsupportedResize() { #expect(HomeLayout.default.resizing(.clock, to: .large) == .failure(.unsupportedSize)) }
     /// Resizing at the bottom-right clamps both coordinates.
     @Test func resizeClamp() throws { let l = HomeLayout(placements: [p(.timer, .small, 5, 1)]); #expect(try l.resizing(.timer, to: .large).get().placement(of: .timer)?.slot == slot(4)) }
+    /// Cycling steps through each widget's allowed sizes in order and wraps back to the smallest.
+    @Test func cycleSizeOrderAndWrap() throws {
+        let s = HomeLayout(placements: [p(.timer, .small, 5, 1)])
+        let m = try s.cyclingSize(of: .timer).get()
+        #expect(m.placement(of: .timer)?.size == .medium)
+        #expect(m.placement(of: .timer)?.slot == slot(4, 1))
+        let l = try m.cyclingSize(of: .timer).get()
+        #expect(l.placement(of: .timer)?.size == .large)
+        #expect(l.placement(of: .timer)?.slot == slot(4, 0))
+        let wrapped = try l.cyclingSize(of: .timer).get()
+        #expect(wrapped.placement(of: .timer)?.size == .small)
+        valid(m); valid(l); valid(wrapped)
+
+        let twoSize = HomeLayout(placements: [p(.clock, .small)])
+        let clockM = try twoSize.cyclingSize(of: .clock).get()
+        #expect(clockM.placement(of: .clock)?.size == .medium)
+        #expect(try clockM.cyclingSize(of: .clock).get().placement(of: .clock)?.size == .small)
+
+        let oneSize = HomeLayout(placements: [p(.allModules, .large)])
+        #expect(oneSize.cyclingSize(of: .allModules) == .success(oneSize))
+        #expect(HomeLayout().cyclingSize(of: .timer) == .failure(.notOnHome))
+    }
+    /// Cycling refuses when the next size cannot be placed and leaves the layout untouched.
+    @Test func cycleSizeRefusesWhenFull() throws {
+        // 36/36 cells occupied: 7 large (28) + 3 medium (6) + 2 small (2).
+        let l = HomeLayout(placements: [
+            p(.nowPlaying, .large, 0, 0, 0), p(.allModules, .large, 2, 0, 0), p(.agents, .large, 4, 0, 0),
+            p(.shelf, .large, 0, 0, 1), p(.notes, .large, 2, 0, 1), p(.stopwatch, .large, 4, 0, 1),
+            p(.timer, .large, 0, 0, 2), p(.aiUsage, .medium, 2, 0, 2), p(.keepAwake, .medium, 2, 1, 2),
+            p(.battery, .medium, 4, 0, 2), p(.clock, .small, 4, 1, 2), p(.statistics, .small, 5, 1, 2)
+        ])
+        valid(l)
+        #expect(l.occupiedCells.count == 36)
+        #expect(l.cyclingSize(of: .clock) == .failure(.full))
+    }
     /// Moving clamps negative columns and overflowing rows.
     @Test func moveClamp() throws { let l = HomeLayout(placements: [p(.timer, .medium)]); #expect(try l.moving(.timer, to: slot(-99, 99)).get().placement(of: .timer)?.slot == slot(0, 1)) }
     /// Invalid pages refuse instead of clamping.

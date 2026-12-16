@@ -1,4 +1,6 @@
 import AgentsCore
+import CalendarCore
+import ModuleCalendar
 import ModuleAgents
 import ModuleKeepAwake
 import ModuleNotes
@@ -10,7 +12,7 @@ import SwiftUI
 
 /// Practice modules a stage can make for itself: the real module code on throwaway data.
 enum PracticeKind: Hashable {
-    case nowPlaying, shelf, agents, aiUsage, timer, keepAwake, notes
+    case nowPlaying, shelf, agents, aiUsage, timer, keepAwake, notes, calendar
 }
 
 /// A stage's own practice modules: they exist only while it shows, and start fresh each time.
@@ -28,9 +30,11 @@ final class PracticeSet {
     private(set) var keepAwake: KeepAwakeModule?
     /// Made-up notes kept in memory, with the user's settings.
     private(set) var notes: NotesModule?
+    /// Made-up events: no calendar is read, and Join opens nothing.
+    private(set) var calendar: CalendarModule?
 
     var modules: [any NotchModule] {
-        [nowPlaying?.module as (any NotchModule)?, shelf?.module, agents, usage, timer, keepAwake, notes].compactMap { $0 }
+        [nowPlaying?.module as (any NotchModule)?, shelf?.module, agents, usage, timer, keepAwake, notes, calendar].compactMap { $0 }
     }
 
     func update(_ kinds: Set<PracticeKind>) {
@@ -70,6 +74,12 @@ final class PracticeSet {
             if notes == nil { notes = NotesModule.practice() }
         } else {
             notes = nil
+        }
+        if kinds.contains(.calendar) {
+            if calendar == nil { calendar = CalendarModule.practice() }
+        } else {
+            calendar?.center.stop()
+            calendar = nil
         }
     }
 
@@ -168,7 +178,12 @@ struct NotchStage: View {
         .onAppear(perform: updatePractice)
         .onChange(of: practice) { updatePractice() }
         .onChange(of: resetExampleRequest) {
-            if isActive { own.usage?.showResetExample() }
+            guard isActive else { return }
+            own.usage?.showResetExample()
+            if let center = own.calendar?.center {
+                center.setEvents([])
+                center.setEvents(CalendarCenter.practiceEvents(from: center.now))
+            }
         }
         .onDisappear { own.close() }
     }

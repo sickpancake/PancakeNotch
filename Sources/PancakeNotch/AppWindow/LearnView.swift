@@ -5,6 +5,7 @@ import ModuleNowPlaying
 import ModuleShelf
 import ModuleKeepAwake
 import ModuleNotes
+import ModuleCalendar
 import ModuleTimer
 import TimerCore
 import NotchCore
@@ -135,6 +136,8 @@ struct LessonPlayer: View {
     @State private var keepAwake: KeepAwakeModule?
     /// Practice notes kept in memory (the Notes lesson).
     @State private var notes: NotesModule?
+    /// A practice calendar with made-up events (the Calendar lesson).
+    @State private var calendar: CalendarModule?
     @State private var practiceFiles: [URL] = []
     @State private var shortcutHint: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -166,11 +169,12 @@ struct LessonPlayer: View {
     private var usesTimer: Bool { lesson.id == .timer }
     private var usesKeepAwake: Bool { lesson.id == .keepAwake }
     private var usesNotes: Bool { lesson.id == .notes }
+    private var usesCalendar: Bool { lesson.id == .calendar }
 
     /// What the practice notch holds: the pretend player first (Now Playing lesson), then the Shelf;
     /// the Agents and AI Usage lessons have only their own.
     private var practiceModules: [any NotchModule] {
-        [nowPlaying?.module as (any NotchModule)?, practice?.module, agents, usage, timer, keepAwake, notes].compactMap { $0 }
+        [nowPlaying?.module as (any NotchModule)?, practice?.module, agents, usage, timer, keepAwake, notes, calendar].compactMap { $0 }
     }
 
     private var hint: String? {
@@ -180,6 +184,7 @@ struct LessonPlayer: View {
         if usesUsage { return String(localized: "Practice accounts: they're made up, and nothing is read from your Mac.") }
         if usesTimer { return String(localized: "A practice timer: your real timer and stopwatch aren't touched.") }
         if usesKeepAwake { return String(localized: "A practice Keep Awake: it doesn't keep your Mac awake.") }
+        if usesCalendar { return String(localized: "A practice calendar: the events are made up, your calendars aren't read, and Join opens nothing.") }
         if usesNotes { return String(localized: "Practice notes: they're made up, and your real notes aren't touched.") }
         if usesHome { return String(localized: "A practice Home with the default widgets: your own Home and modules aren't touched.") }
         return nil
@@ -216,6 +221,7 @@ struct LessonPlayer: View {
         .onAppear(perform: start)
         .onDisappear(perform: stop)
         .onChange(of: runner.stepIndex) { stepChanged() }
+        .onChange(of: calendar?.center.joined) { stepChanged() }
         .onChange(of: shortcuts.shortcut != nil) { stepChanged() }
         .onChange(of: runner.justTicked) { _, ticked in
             guard let ticked, let step = lesson.steps.first(where: { $0.id == ticked }) else { return }
@@ -328,6 +334,8 @@ struct LessonPlayer: View {
         notes?.store.onEvent = nil
         notes?.onFound = nil
         notes = nil
+        calendar?.center.stop()
+        calendar = nil
     }
 
     private func restart() {
@@ -362,6 +370,10 @@ struct LessonPlayer: View {
             timer = module
             keepAwake = KeepAwakeModule.practice()
             practice = PracticeShelf(seeded: true)
+            return
+        }
+        if usesCalendar {
+            calendar = CalendarModule.practice()
             return
         }
         if usesNotes {
@@ -445,6 +457,10 @@ struct LessonPlayer: View {
     /// items on the practice Shelf (say the first step was skipped) get practice files put on it.
     private func stepChanged() {
         guard let step = runner.currentStep else { return }
+        // A quick Join can happen during the pause after ticking the first step.
+        if step.signal == .calendarJoined, calendar?.center.joined.isEmpty == false {
+            runner.receive(.calendarJoined)
+        }
         if step.signal == .shortcutSet, shortcuts.shortcut != nil {
             runner.receive(.shortcutSet)
         }

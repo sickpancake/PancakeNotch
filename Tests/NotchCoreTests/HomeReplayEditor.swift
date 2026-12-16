@@ -94,6 +94,57 @@ import Testing
         #expect(home.layout == initial)
     }
 
+    @Test func cycleSizeUndoRedoAndRefusal() throws {
+        let initial = HomeLayout(placements: [
+            .init(kind: .timer, size: .small, slot: .init(page: 0, column: 0, row: 0)),
+            .init(kind: .allModules, size: .large, slot: .init(page: 0, column: 2, row: 0))
+        ])
+        let home = settings(initial)
+        #expect(home.edit { $0.cyclingSize(of: .timer) } == nil)
+        let medium = home.layout
+        #expect(medium.placement(of: .timer)?.size == .medium)
+        #expect(home.edit { $0.cyclingSize(of: .timer) } == nil)
+        let large = home.layout
+        #expect(large.placement(of: .timer)?.size == .large)
+        #expect(home.edit { $0.cyclingSize(of: .timer) } == nil)
+        let wrapped = home.layout
+        #expect(wrapped.placement(of: .timer)?.size == .small)
+
+        // Single-size widgets are a no-op and add no undo step.
+        let historyAfterWrap = home.history
+        #expect(home.edit { $0.cyclingSize(of: .allModules) } == nil)
+        #expect(home.layout == wrapped && home.history == historyAfterWrap)
+
+        // Each cycle is one undo step, and redo walks it back forward.
+        home.layout = try unwrap(home.history.undo(current: home.layout))
+        #expect(home.layout == large)
+        home.layout = try unwrap(home.history.undo(current: home.layout))
+        #expect(home.layout == medium)
+        home.layout = try unwrap(home.history.undo(current: home.layout))
+        #expect(home.layout == initial)
+        home.layout = try unwrap(home.history.redo(current: home.layout))
+        #expect(home.layout == medium)
+
+        // Refusing a size that does not fit keeps the current size and leaves history untouched.
+        let full = HomeLayout(placements: [
+            .init(kind: .nowPlaying, size: .large, slot: .init(page: 0, column: 0, row: 0)),
+            .init(kind: .allModules, size: .large, slot: .init(page: 0, column: 2, row: 0)),
+            .init(kind: .agents, size: .large, slot: .init(page: 0, column: 4, row: 0)),
+            .init(kind: .shelf, size: .large, slot: .init(page: 1, column: 0, row: 0)),
+            .init(kind: .notes, size: .large, slot: .init(page: 1, column: 2, row: 0)),
+            .init(kind: .stopwatch, size: .large, slot: .init(page: 1, column: 4, row: 0)),
+            .init(kind: .timer, size: .large, slot: .init(page: 2, column: 0, row: 0)),
+            .init(kind: .aiUsage, size: .medium, slot: .init(page: 2, column: 2, row: 0)),
+            .init(kind: .keepAwake, size: .medium, slot: .init(page: 2, column: 2, row: 1)),
+            .init(kind: .battery, size: .medium, slot: .init(page: 2, column: 4, row: 0)),
+            .init(kind: .clock, size: .small, slot: .init(page: 2, column: 4, row: 1)),
+            .init(kind: .statistics, size: .small, slot: .init(page: 2, column: 5, row: 1))
+        ])
+        let fullHome = settings(full)
+        #expect(fullHome.edit { $0.cyclingSize(of: .clock) } == .full)
+        #expect(fullHome.layout == full && !fullHome.history.canUndo)
+    }
+
     @Test func boundedEditSequencesAlwaysSaveRepairedLayouts() throws {
         // Every ordered pair from ten editor operations, then Undo twice/Redo twice.
         let edits: [(HomeLayout) -> Result<HomeLayout, HomeEditRefusal>] = [
