@@ -1150,13 +1150,11 @@ public final class ShelfModule: NotchModule {
         if !clipboardQuery.isEmpty { clipboardQuery = "" }
     }
 
-    /// Removes unpinned recent copies, ending search if no copies remain.
+    /// Removes unpinned recent copies and resets the search, so any pins that stay all show.
     func clearClipboard() {
         clipboard?.removeAll()
-        if clipboard?.entries.isEmpty == true {
-            endClipboardSearch()
-            clipboardCursor = nil
-        }
+        endClipboardSearch()
+        clipboardCursor = nil
     }
 
     func showClipboard(_ on: Bool) {
