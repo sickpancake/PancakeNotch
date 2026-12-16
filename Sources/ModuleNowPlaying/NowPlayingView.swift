@@ -67,7 +67,7 @@ private struct NowPlayingPlayer: View {
         HStack(alignment: .top, spacing: NowPlayingLayout.columnGap) {
             ArtworkButton(module: module, track: track, size: layout.artworkSize)
             VStack(alignment: .leading, spacing: 0) {
-                SongTitle(track: track)
+                SongTitle(track: track, isSnapshot: module.isSnapshot)
                 Spacer(minLength: 6)
                 ProgressRow(module: module, track: track)
                 ControlsRow(module: module, track: track)
@@ -78,17 +78,21 @@ private struct NowPlayingPlayer: View {
     }
 }
 
-/// The song and who it's by. A new song cross-fades in.
+/// The song and who it's by. A new song cross-fades in; a long title glides across instead of cutting off.
 private struct SongTitle: View {
     let track: NowPlayingTrack
+    let isSnapshot: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(track.title)
-                .font(.system(size: 15, weight: .semibold))
-                .lineLimit(1)
-                .truncationMode(.tail)
+            MarqueeText(
+                track.title,
+                fontSize: 15,
+                weight: .semibold,
+                isActive: !isSnapshot,
+                isSnapshot: isSnapshot
+            )
             if !subtitle.isEmpty {
                 Text(subtitle)
                     .font(.system(size: 12.5))

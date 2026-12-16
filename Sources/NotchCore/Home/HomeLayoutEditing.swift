@@ -67,6 +67,14 @@ extension HomeLayout {
         return placing(item)
     }
 
+    /// Steps a placed widget to its next allowed size, wrapping back to the smallest.
+    public func cyclingSize(of kind: HomeWidgetKind) -> Result<Self, HomeEditRefusal> {
+        guard let item = placement(of: kind) else { return .failure(.notOnHome) }
+        let sizes = kind.sizes
+        guard let index = sizes.firstIndex(of: item.size) else { return .failure(.unsupportedSize) }
+        return resizing(kind, to: sizes[(index + 1) % sizes.count])
+    }
+
     /// Removing a widget keeps its saved options for next time.
     public func removing(_ kind: HomeWidgetKind) -> Self {
         var next = self; next.placements.removeAll { $0.kind == kind }; return next

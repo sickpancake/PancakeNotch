@@ -114,7 +114,8 @@ public final class NowPlayingCenter {
     /// `empty` shows "Nothing playing"; `ad` shows an ad (`artwork: false` without a picture).
     public static func practiceSnapshot(playing: Bool, elapsed: TimeInterval, empty: Bool = false,
                                         ad: Bool = false, artwork: Bool = true,
-                                        duration: TimeInterval? = nil) -> NowPlayingCenter {
+                                        duration: TimeInterval? = nil,
+                                        title: String? = nil) -> NowPlayingCenter {
         let settings = NowPlayingSettings(defaults: UserDefaults(suiteName: "io.github.sickpancake.PancakeNotch.snapshots.nowPlaying") ?? UserDefaults())
         let center = NowPlayingCenter(settings: settings, backend: SnapshotBackend())
         center.connection = .practice
@@ -122,7 +123,7 @@ public final class NowPlayingCenter {
         guard !empty else { return center }
         let song = PracticePlayer.songs[0]
         var track = NowPlayingTrack(
-            title: song.title, artist: song.artist, album: song.album, duration: duration ?? song.duration,
+            title: title ?? song.title, artist: song.artist, album: song.album, duration: duration ?? song.duration,
             elapsed: elapsed, elapsedDate: Date(), isPlaying: playing, bundleID: PracticePlayer.bundleID,
             shuffle: .off, repeatMode: .off, artworkID: artwork ? "practice-0" : nil
         )

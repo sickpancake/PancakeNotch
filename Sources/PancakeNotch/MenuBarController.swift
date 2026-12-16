@@ -1,9 +1,9 @@
 import AppKit
 import KeepAwakeCore
 
-/// The menu bar icon (hideable in Settings): open the app, turn the notch on or off, Keep Awake, check for
-/// updates, quit. A waiting update puts a small dot on the icon; a small cup shows while Keep Awake keeps
-/// the Mac awake (ADR-0041).
+/// The menu bar icon (hideable in Settings): open the app or settings, turn the notch on or off,
+/// Keep Awake, check for updates, quit. A waiting update puts a small dot on the icon; a small cup
+/// shows while Keep Awake keeps the Mac awake (ADR-0041).
 @MainActor
 final class MenuBarController: NSObject, NSMenuDelegate {
     private var statusItem: NSStatusItem?
@@ -11,17 +11,25 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private let updates: Updates
     private let keepAwake: KeepAwakeCenter
     private let openApp: () -> Void
+    private let openSettings: () -> Void
     private let notchItem = NSMenuItem(title: "", action: #selector(toggleNotch), keyEquivalent: "")
     private let updatesItem = NSMenuItem(title: "", action: #selector(checkForUpdates), keyEquivalent: "")
     /// Keep Awake and its submenu, shown while the module is switched on.
     private let keepAwakeItem = NSMenuItem(title: String(localized: "Keep Awake"), action: nil, keyEquivalent: "")
     private let keepAwakeMenu = NSMenu()
 
-    init(preferences: Preferences, updates: Updates, keepAwake: KeepAwakeCenter, openApp: @escaping () -> Void) {
+    init(
+        preferences: Preferences,
+        updates: Updates,
+        keepAwake: KeepAwakeCenter,
+        openApp: @escaping () -> Void,
+        openSettings: @escaping () -> Void
+    ) {
         self.preferences = preferences
         self.updates = updates
         self.keepAwake = keepAwake
         self.openApp = openApp
+        self.openSettings = openSettings
         super.init()
         notchItem.target = self
         updatesItem.target = self
@@ -42,11 +50,20 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.setAccessibilityLabel(String(localized: "PancakeNotch"))
         item.button?.toolTip = String(localized: "PancakeNotch")
+        item.menu = makeMenu()
+        statusItem = item
+        updateIcon()
+    }
+
+    func makeMenu() -> NSMenu {
         let menu = NSMenu()
         menu.delegate = self
         let open = NSMenuItem(title: String(localized: "Open PancakeNotch"), action: #selector(openChosen), keyEquivalent: "")
         open.target = self
         menu.addItem(open)
+        let settings = NSMenuItem(title: String(localized: "Settings…"), action: #selector(settingsChosen), keyEquivalent: ",")
+        settings.target = self
+        menu.addItem(settings)
         menu.addItem(notchItem)
         menu.addItem(keepAwakeItem)
         if updates.isAvailable {
@@ -59,9 +76,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             action: #selector(NSApplication.terminate(_:)),
             keyEquivalent: "q"
         ))
-        item.menu = menu
-        statusItem = item
-        updateIcon()
+        return menu
     }
 
     private func remove() {
@@ -97,6 +112,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     @objc private func openChosen() {
         openApp()
+    }
+
+    @objc private func settingsChosen() {
+        openSettings()
     }
 
     @objc private func toggleNotch() {

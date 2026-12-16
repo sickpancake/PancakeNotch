@@ -67,6 +67,8 @@ public final class ShelfSettings {
     /// How many recent copies the Clipboard keeps, not counting pinned ones.
     public var clipboardLength: Int { didSet { defaults.set(clipboardLength, forKey: Keys.clipboardLength) } }
     public static let clipboardLengths = [5, 10, 20]
+    /// Shows a search field above the Clipboard row and enables ⌘F filtering (#149).
+    public var clipboardSearch: Bool { didSet { defaults.set(clipboardSearch, forKey: Keys.clipboardSearch) } }
     /// The Convert drop zone and "Convert…" on items.
     public var convertEnabled: Bool { didSet { defaults.set(convertEnabled, forKey: Keys.convertEnabled) } }
     public var convertDestination: ConvertDestination {
@@ -95,6 +97,7 @@ public final class ShelfSettings {
         remembersCopies = defaults.bool(forKey: Keys.remembersCopies)
         let length = defaults.integer(forKey: Keys.clipboardLength)
         clipboardLength = Self.clipboardLengths.contains(length) ? length : 10
+        clipboardSearch = defaults.object(forKey: Keys.clipboardSearch) as? Bool ?? true
         dragToTop = defaults.string(forKey: Keys.dragToTop).flatMap(DragToTop.init(rawValue:)) ?? .openShelf
         pasteEnabled = defaults.object(forKey: Keys.paste) as? Bool ?? true
         convertEnabled = defaults.object(forKey: Keys.convertEnabled) as? Bool ?? true
@@ -116,6 +119,7 @@ public final class ShelfSettings {
         static let showsInEars = "shelf.showsInEars"
         static let remembersCopies = "shelf.clipboard.enabled"
         static let clipboardLength = "shelf.clipboard.length"
+        static let clipboardSearch = "shelf.clipboard.search"
         static let dragToTop = "shelf.dragToTop"
         static let paste = "shelf.paste"
         static let convertEnabled = "shelf.convert.enabled"
