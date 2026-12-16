@@ -110,6 +110,7 @@ struct KeepAwakeEarTests {
         #expect(KeepAwakeText.earLeft(60) == "1m")
         #expect(KeepAwakeText.earLeft(61) == "2m")
         #expect(KeepAwakeText.earLeft(25 * 60) == "25m")
+        #expect(KeepAwakeText.earLeft(25 * 60 + 0.001) == "25m")
         #expect(KeepAwakeText.earLeft(59 * 60) == "59m")
         #expect(KeepAwakeText.earLeft(59 * 60 + 1) == "1h")
         #expect(KeepAwakeText.earLeft(60 * 60) == "1h")
