@@ -5,6 +5,7 @@ so write them for people using the app: short, plain, no code talk.
 
 ## Unreleased
 
+- **Calendar (practice preview).** Try a countdown, meeting reminders and a sample agenda under **Modules** or **Learn**. Join marks a sample meeting as joined without opening a call. Calendar starts off and doesn't read your calendars.
 - **Named timers show beside the notch.** When the timer ending soonest has a name, its name appears above the time beside the notch, including while paused and in End time mode.
 - **Copy Shelf file paths with ⌥⌘C.** Select files in the Shelf and press ⌥⌘C to copy their paths, one per line.
 - **See hidden modules beside the notch.** Rest the pointer on the **+n** count to list the active modules that didn't fit, and click one to open it straight away.

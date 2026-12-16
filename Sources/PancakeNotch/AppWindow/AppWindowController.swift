@@ -1,4 +1,5 @@
 import AgentsCore
+import CalendarCore
 import KeepAwakeCore
 import NotesCore
 import AppKit
@@ -148,6 +149,8 @@ extension AppWindowController {
         let keepAwakeSettings = KeepAwakeSettings(defaults: defaults)
         let keepAwake = KeepAwakeCenter(settings: keepAwakeSettings, isPractice: true)
         let notesSettings = NotesSettings(defaults: defaults)
+        let calendarSettings = CalendarSettings(defaults: defaults)
+        calendarSettings.isEnabled = true
         let notesStore = NotesStore.practice(now: Date(timeIntervalSinceReferenceDate: 800_000_000))
         let home = HomeSettings()
         let context = AppContext(
@@ -169,7 +172,7 @@ extension AppWindowController {
             connector: connector,
             timerSettings: timerSettings,
             timers: timers, keepAwakeSettings: keepAwakeSettings, keepAwake: keepAwake,
-            notesSettings: notesSettings, notesStore: notesStore,
+            notesSettings: notesSettings, notesStore: notesStore, calendarSettings: calendarSettings,
             makeLiveModules: {
                 var modules: [any NotchModule] = []
                 if nowPlayingSettings.isEnabled { modules.append(NowPlayingSnapshot.module()) }
@@ -187,7 +190,7 @@ extension AppWindowController {
                 shelfSettings: shelfSettings, shelfStore: shelfStore, nowPlayingSettings: nowPlayingSettings,
                 nowPlaying: nowPlaying, statsStore: statsStore, updates: updates, agentsSettings: agentsSettings, agents: agents,
                 usage: usage, connector: connector, timerSettings: timerSettings, timers: timers, keepAwakeSettings: keepAwakeSettings, keepAwake: keepAwake,
-            notesSettings: notesSettings, notesStore: notesStore,
+            notesSettings: notesSettings, notesStore: notesStore, calendarSettings: calendarSettings,
                 makeLiveModules: context.makeLiveModules, detectTools: context.detectTools
             )
             pageContext.navigation.section = section
@@ -294,6 +297,7 @@ extension AppWindowController {
         try render("learn-timer", section: .learn, lesson: .timer)
         try render("learn-keepawake", section: .learn, lesson: .keepAwake)
         try render("learn-notes", section: .learn, lesson: .notes)
+        try render("learn-calendar", section: .learn, lesson: .calendar)
         try render("learn-home", section: .learn, lesson: .home)
         try render("statistics-ai-long", section: .statistics, size: CGSize(width: 1000, height: 2400), settle: 1.5)
         try render("help-long", section: .help, size: CGSize(width: 1000, height: 2900))
@@ -338,7 +342,7 @@ extension AppWindowController {
                 shelfSettings: shelfSettings, shelfStore: shelfStore, nowPlayingSettings: nowPlayingSettings,
                 nowPlaying: nowPlaying, statsStore: statsStore, updates: updates, agentsSettings: agentsSettings, agents: agents,
                 usage: usage, connector: connector, timerSettings: timerSettings, timers: timers, keepAwakeSettings: keepAwakeSettings, keepAwake: keepAwake,
-            notesSettings: notesSettings, notesStore: notesStore,
+            notesSettings: notesSettings, notesStore: notesStore, calendarSettings: calendarSettings,
                 makeLiveModules: context.makeLiveModules, detectTools: context.detectTools
             )
         }
@@ -359,7 +363,7 @@ extension AppWindowController {
                 shelfSettings: shelfSettings, shelfStore: shelfStore, nowPlayingSettings: nowPlayingSettings,
                 nowPlaying: nowPlaying, statsStore: statsStore, updates: updates, agentsSettings: agentsSettings, agents: agents,
                 usage: usage, connector: connector, connectReminder: reminder, timerSettings: timerSettings, timers: timers,
-                keepAwakeSettings: keepAwakeSettings, keepAwake: keepAwake, notesSettings: notesSettings, notesStore: notesStore,
+                keepAwakeSettings: keepAwakeSettings, keepAwake: keepAwake, notesSettings: notesSettings, notesStore: notesStore, calendarSettings: calendarSettings,
                 makeLiveModules: context.makeLiveModules, detectTools: context.detectTools
             )
         }

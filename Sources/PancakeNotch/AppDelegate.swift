@@ -1,5 +1,7 @@
 import AgentsCore
 import AppKit
+import CalendarCore
+import ModuleCalendar
 import KeepAwakeCore
 import NotesCore
 import Learn
@@ -116,6 +118,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Exists only while Keep Awake is switched on.
     private var keepAwakeModule: KeepAwakeModule?
     private let notesSettings = NotesSettings()
+    private let calendarSettings = CalendarSettings()
+    /// The day's events. Nothing fills it yet: reading the Mac's calendars is still to come (issue #61).
+    private let calendar = CalendarCenter()
+    /// Exists only while Calendar is switched on.
+    private var calendarModule: CalendarModule?
     private var loadedNotesStore: NotesStore?
     /// Load once when Notes or the app window first needs it.
     private var notesStore: NotesStore {
@@ -167,6 +174,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             keepAwake: keepAwake,
             notesSettings: notesSettings,
             notesStore: notesStore,
+            calendarSettings: calendarSettings,
             makeLiveModules: { [weak self] in self?.makeLiveModules() ?? [] },
             screenshots: screenshots
         )
@@ -398,6 +406,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if shelfSettings.isEnabled { notes.sendsToShelf = sendNoteToShelf }
             modules.append(notes)
         }
+        if calendarSettings.isEnabled { modules.append(CalendarModule(center: calendar, presents: false)) }
         observeWork()
         return modules
     }
@@ -405,10 +414,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Creates each module while it's switched on and drops it when it's off (Now Playing's helper
     /// stops; the Shelf takes no drops). Runs again whenever a switch changes (no polling).
     private func observeModules() {
-        let (nowPlayingOn, shelfOn, agentsOn, usageOn, accountFolders, timerOn, keepAwakeOn, notesOn) = withObservationTracking {
+        let (nowPlayingOn, shelfOn, agentsOn, usageOn, accountFolders, timerOn, keepAwakeOn, notesOn, calendarOn) = withObservationTracking {
             (nowPlayingSettings.isEnabled, shelfSettings.isEnabled, agentsSettings.agentsEnabled,
              agentsSettings.usageEnabled, agentsSettings.addedFolders, timerSettings.isEnabled, keepAwakeSettings.isEnabled,
-             notesSettings.isEnabled)
+             notesSettings.isEnabled, calendarSettings.isEnabled)
         } onChange: { [weak self] in
             Task { @MainActor in self?.observeModules() }
         }
@@ -495,10 +504,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             notesModule = nil
         }
+        if calendarOn {
+            if calendarModule == nil {
+                calendar.start()
+                calendarModule = CalendarModule(center: calendar)
+            }
+        } else if calendarModule != nil {
+            calendarModule = nil
+            calendar.stop()
+        }
         devinCloud.follow(agents: agentsModule == nil ? nil : agents, usage: usageModule == nil ? nil : usage)
         cloudAgents.follow(agents: agentsModule == nil ? nil : agents)
         notchController.modules = [nowPlayingModule as (any NotchModule)?, shelf, agentsModule, usageModule, timerModule, keepAwakeModule,
-                                   notesModule]
+                                   notesModule, calendarModule]
             .compactMap { $0 }
         observeWork(startsTail: !(hadWorkModules.0 && agentsModule == nil) && !(hadWorkModules.1 && shelf == nil))
         menuBar.updateIcon()
@@ -603,6 +621,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             try NotchSnapshot.write(geometry: geometry, to: homeURL, includesStates: false,
                                     additionalRows: { HomeSnapshot.pickerRows(layout: $0) },
                                     moduleRows: { HomeSnapshot.models(layout: $0) })
+            // Calendar on its own sheet ("notch-calendar.png"): the main one is as tall as a picture gets.
+            let calendarURL = URL(fileURLWithPath: url.deletingPathExtension().path + "-calendar.png")
+            try NotchSnapshot.write(geometry: geometry, to: calendarURL, includesStates: false,
+                                    moduleRows: { CalendarSnapshot.models(layout: $0) { [NowPlayingSnapshot.module()] } })
             // The Library on its own sheet too ("notch-library.png", ADR-0045).
             let libraryURL = URL(fileURLWithPath: url.deletingPathExtension().path + "-library.png")
             try NotchSnapshot.write(geometry: geometry, to: libraryURL, includesStates: false,
