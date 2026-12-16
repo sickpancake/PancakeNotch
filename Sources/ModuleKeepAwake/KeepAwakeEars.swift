@@ -2,18 +2,27 @@ import KeepAwakeCore
 import NotchCore
 import SwiftUI
 
-/// Keep Awake's compact ear: the cup, inside a draining ring while a timed session runs. Nothing ticks: the
-/// ring is drawn by the render server.
+/// Keep Awake's compact ear: the cup, inside a draining ring while a timed session runs, with the rounded
+/// time left ("25m") beside it when the ear isn't shared. The ring is drawn by the render server; the text
+/// ticks once a minute only while on screen and compact (`KeepAwakeModule.earTicks`).
 struct KeepAwakeEar: View {
     let module: KeepAwakeModule
     let width: CGFloat
     let height: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let center = module.center
         Group {
-            if center.session?.end != nil {
-                KeepAwakeDial(module: module, size: 17, lineWidth: 1.5, cupScale: 0.46)
+            if let end = center.session?.end {
+                if module.earTicks {
+                    let left = max(0, end.timeIntervalSince(center.now))
+                    TimelineView(.periodic(from: end.addingTimeInterval(-((left / 60).rounded(.up) + 1) * 60), by: 60)) { context in
+                        timedFace(now: context.date)
+                    }
+                } else {
+                    timedFace(now: center.now)
+                }
             } else {
                 // Dim while off (the short shrink after a click, a strip after it ended): the bright cup
                 // means it keeps the Mac awake.
@@ -24,6 +33,39 @@ struct KeepAwakeEar: View {
         }
         .frame(width: width, height: height)
         .accessibilityHidden(true)
+    }
+
+    private func timedFace(now: Date) -> some View {
+        let label = Self.timeText(for: module.center, at: now)
+        return ViewThatFits(in: .horizontal) {
+            if let label {
+                HStack(spacing: 2) {
+                    KeepAwakeDial(module: module, size: 13, lineWidth: 1.5, cupScale: 0.46)
+                    Text(label)
+                        .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(.white.opacity(0.9))
+                        .lineLimit(1)
+                        .fixedSize()
+                        .motionContentTransition(.numericText())
+                        .animation(reduceMotion ? .easeInOut(duration: 0.15) : .easeInOut(duration: 0.2), value: label)
+                }
+                .padding(.horizontal, 2)
+            }
+            KeepAwakeDial(module: module, size: 17, lineWidth: 1.5, cupScale: 0.46)
+        }
+    }
+
+    @MainActor
+    static func timeText(for center: KeepAwakeCenter, at now: Date) -> String? {
+        guard let left = center.remaining(at: now) else { return nil }
+        return KeepAwakeText.earLeft(left)
+    }
+}
+
+extension KeepAwakeModule {
+    /// The ear's remaining time may change (once a minute): compact, awake, on screen, and a timed session runs.
+    var earTicks: Bool {
+        pageTicks && notch?.state == .compact && notch?.earsAsleep == false
     }
 }
 
