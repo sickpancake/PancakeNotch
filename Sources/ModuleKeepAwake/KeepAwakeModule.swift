@@ -128,16 +128,22 @@ public final class KeepAwakeModule: NotchModule {
             if case .plugInSoon = reason { pageShows = false }
             endPending = !pageShows
         } else {
-            notch.requestPeek(from: self, for: stripTime, revealsInFullScreen: false)
+            notch.requestPeek(from: self, for: stripTime, revealsInFullScreen: revealsInFullScreen(for: reason))
         }
     }
 
     private func showPendingStrip() {
         guard let notch, endPending, notch.state != .expanded else { return }
         endPending = false
-        // Plugged in while the warning waited: it's no longer true.
-        if case .plugInSoon = ended, !center.power.onBattery { return }
-        notch.peek(self, for: stripTime)
+        // Plugged in, or warnings turned off, while the warning waited: it no longer applies.
+        if case .plugInSoon = ended, !center.power.onBattery || !center.settings.warnsLowCharge { return }
+        let reveals = ended.map(revealsInFullScreen(for:)) ?? false
+        notch.requestPeek(from: self, for: stripTime, revealsInFullScreen: reveals)
+    }
+
+    private func revealsInFullScreen(for reason: KeepAwakeNotice) -> Bool {
+        if case .plugInSoon = reason { return center.settings.batteryWarningsRevealInFullScreen }
+        return false
     }
 
     /// Off-screen pictures: the strip for `reason`, without anything having ended.

@@ -28,6 +28,7 @@ struct KeepAwakeBatteryStoryTests {
 
     final class StripLog {
         var shown: [String] = []
+        var reveals: [Bool] = []
     }
 
     /// `warns`: the plug-in warnings at 20% and 10%; off unless a story is about them, so the others count
@@ -49,7 +50,10 @@ struct KeepAwakeBatteryStoryTests {
                                isMissionControlActive: { false })
         let strips = StripLog()
         self.strips = strips
-        notch.presentPeek = { id, _, _ in strips.shown.append(id) }
+        notch.presentPeek = { id, _, reveals in
+            strips.shown.append(id)
+            strips.reveals.append(reveals)
+        }
         notch.modules = [module]
     }
 
@@ -325,6 +329,60 @@ struct KeepAwakeBatteryStoryTests {
         let story = KeepAwakeBatteryStoryTests(warns: false)
         story.unplug(at: 25)
         story.drain(to: 8)
+        #expect(story.strips.shown.isEmpty)
+    }
+
+    @Test func plugInWarningsRespectFullScreenSettingAtPresentationTime() {
+        let story = KeepAwakeBatteryStoryTests(warns: true)
+        #expect(story.settings.batteryWarningsRevealInFullScreen, "Default on")
+        story.unplug(at: 25)
+        story.drain(to: 20)
+        #expect(story.strips.reveals == [true], "20% strip reveals in full screen when on")
+        story.settings.batteryWarningsRevealInFullScreen = false
+        story.drain(to: 10)
+        #expect(story.strips.reveals == [true, false], "10% strip stays hidden in full screen once turned off")
+    }
+
+    @Test func endAndBackOnStripsStayHiddenInFullScreenEvenWhenWarningsReveal() {
+        let story = KeepAwakeBatteryStoryTests(cutoff: 20, warns: true)
+        story.settings.batteryWarningsRevealInFullScreen = true
+        story.center.turnOn(.untilStopped)
+        story.unplug(at: 30)
+        story.drain(to: 20)
+        #expect(story.strip?.title == "Battery low")
+        #expect(story.strips.reveals == [false], "Keep Awake's own low-battery stop strip does not reveal in full screen")
+        story.drain(to: 10)
+        #expect(story.strip?.title == "Battery 10%")
+        #expect(story.strips.reveals == [false, true], "10% plug-in warning still reveals in full screen")
+        story.plugIn()
+        #expect(story.strip?.title == "Keep Awake turned on")
+        #expect(story.strips.reveals == [false, true, false], "Back-on strip does not reveal in full screen")
+    }
+
+    @Test func queuedPlugInWarningRespectsFullScreenSettingWhenNotchCloses() async {
+        let story = KeepAwakeBatteryStoryTests(warns: true)
+        story.settings.batteryWarningsRevealInFullScreen = false
+        story.notch.open(focusing: story.module.moduleID)
+        story.unplug(at: 25)
+        story.drain(to: 20)
+        #expect(story.strips.shown.isEmpty, "Waits until the open notch closes")
+        story.settings.batteryWarningsRevealInFullScreen = true
+        story.notch.close()
+        for _ in 0..<50 where story.strips.shown.isEmpty {
+            await Task.yield()
+        }
+        #expect(story.strips.shown == ["keepAwake"])
+        #expect(story.strips.reveals == [true], "Queued plug-in warning uses the setting at presentation time")
+    }
+
+    @Test func queuedPlugInWarningIsDroppedIfWarningsAreTurnedOffWhileOpen() async {
+        let story = KeepAwakeBatteryStoryTests(warns: true)
+        story.notch.open(focusing: story.module.moduleID)
+        story.unplug(at: 25)
+        story.drain(to: 20)
+        story.settings.warnsLowCharge = false
+        story.notch.close()
+        for _ in 0..<50 { await Task.yield() }
         #expect(story.strips.shown.isEmpty)
     }
 }

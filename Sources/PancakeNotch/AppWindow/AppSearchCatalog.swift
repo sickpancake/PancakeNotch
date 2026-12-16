@@ -305,6 +305,8 @@ enum AppSearchCatalog {
                           String(localized: "charger, turn back on", comment: "Search words"), landsOn: "keepAwake.battery"),
             moduleSetting("keepAwake.warn", String(localized: "Warn me to plug in"),
                           String(localized: "low battery, warning", comment: "Search words")),
+            moduleSetting("keepAwake.warnFullScreen", String(localized: "Show battery warnings in full screen"),
+                          String(localized: "fullscreen, games, video, low battery, warning", comment: "Search words"), landsOn: "keepAwake.warn"),
             moduleSetting("keepAwake.reopen", String(localized: "If PancakeNotch quits"),
                           String(localized: "restart, relaunch, crash, remember", comment: "Search words")),
 
