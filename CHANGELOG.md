@@ -5,6 +5,7 @@ so write them for people using the app: short, plain, no code talk.
 
 ## Unreleased
 
+- **Copy Shelf file paths with ⌥⌘C.** Select files in the Shelf and press ⌥⌘C to copy their paths, one per line.
 - **See hidden modules beside the notch.** Rest the pointer on the **+n** count to list the active modules that didn't fit, and click one to open it straight away.
 - **Search Clipboard history.** Filter recent copies in the Shelf's Clipboard row with ⌘F, move through matches with ↑/↓, press Return to copy, and Esc to clear. Toggle it in Shelf settings.
 - **Drag Home widgets across pages at the edge.** While editing Home, hold a dragged widget near the top or bottom edge of the notch (or the left or right edge in the Home editor) to turn to the next or previous page and drop it there.
