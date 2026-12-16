@@ -307,7 +307,7 @@ struct HelpView: View {
                         ? String(localized: "Finding something you copied")
                         : String(localized: "Clipboard history is off"),
                     subtitle: settings.remembersCopies
-                        ? String(localized: "Open the Shelf and click Clipboard, or press Tab. Passwords and other private copies are skipped, and the history is forgotten when PancakeNotch quits.")
+                        ? String(localized: "Open the Shelf and click Clipboard, or press Tab. Passwords and other private copies are skipped, and the history is forgotten when PancakeNotch quits, except copies you pinned.")
                         : String(localized: "Turn on Remember what I copy in Shelf settings to keep your last few copies in the Shelf.")
                 ) {
                     if !settings.remembersCopies {
