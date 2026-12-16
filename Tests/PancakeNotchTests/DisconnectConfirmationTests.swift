@@ -2,6 +2,20 @@ import Foundation
 import Testing
 
 struct DisconnectConfirmationTests {
+    @Test func usageHubFormUsesMonochromeControls() throws {
+        let usageHubs = try source("UsageHubSettings.swift")
+        #expect(usageHubs.contains("MonochromeDropdown"))
+        #expect(usageHubs.contains(".textFieldStyle(.plain)"))
+        #expect(!usageHubs.contains("Picker(String(localized: \"Source type\")"))
+    }
+
+    @Test func hubAccountDisconnectRowsAnnounceAndHintTheSecondClick() throws {
+        let usageView = try source("AIUsageHubsView.swift", folder: "Sources/ModuleAgents")
+        #expect(usageView.contains("AccessibilityNotification.Announcement"))
+        #expect(usageView.contains("Click again to remove this account from the hub."))
+        #expect(usageView.contains("Asks once more first."))
+    }
+
     @Test func armedDisconnectRowsAnnounceAndHintTheSecondClick() throws {
         let usageHubs = try source("UsageHubSettings.swift")
         #expect(usageHubs.contains("AccessibilityNotification.Announcement"))
@@ -17,10 +31,9 @@ struct DisconnectConfirmationTests {
         #expect(cloudRows.contains("Asks once more first."))
     }
 
-    private func source(_ file: String) throws -> String {
-        let folder = URL(fileURLWithPath: #filePath)
+    private func source(_ file: String, folder: String = "Sources/PancakeNotch/AppWindow") throws -> String {
+        let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appending(path: "Sources/PancakeNotch/AppWindow", directoryHint: .isDirectory)
-        return try String(contentsOf: folder.appending(path: file), encoding: .utf8)
+        return try String(contentsOf: root.appending(path: folder, directoryHint: .isDirectory).appending(path: file), encoding: .utf8)
     }
 }

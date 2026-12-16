@@ -330,6 +330,20 @@ struct NotesSearchTests {
         #expect(module.selectedNote?.id == gone.id)
     }
 
+    @Test func undoSurvivesSwitchingAwayUntilTheNotchCloses() {
+        let module = makeModule([note("Groceries")])
+        let id = module.notes[0].id
+        module.delete(id)
+        // A module switch hides the page but does not close the notch.
+        module.notchDidClose()
+        module.undoDelete()
+        #expect(module.notes.map(\.id) == [id])
+
+        module.delete(id)
+        module.notchWasClosed()
+        #expect(module.store.lastDeleted == nil)
+    }
+
     @Test func deletingAMatchSelectsTheNextMatch() {
         let a = note("Plan A", minutesAgo: 1)
         let other = note("Other", minutesAgo: 2)
