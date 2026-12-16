@@ -5,6 +5,7 @@ so write them for people using the app: short, plain, no code talk.
 
 ## Unreleased
 
+- **Double-click a Home widget to resize it.** In the Home editor, double-click any widget tile to step through its sizes, with Undo support.
 - **Long song titles scroll in Now Playing.** Overflowing track titles gently glide across the open player, Home widgets, and song peek strip instead of cutting off; Reduce Motion keeps them static.
 - **Open Settings from the menu bar.** Click the PancakeNotch menu bar icon and choose Settings… to jump straight to General settings.
 - **Keep Awake shows time left beside the notch.** Timed Keep Awake sessions now display the rounded remaining time (like `25m` or `2h`) next to the dial when the spot has room, and fall back to the dial alone when sharing space.

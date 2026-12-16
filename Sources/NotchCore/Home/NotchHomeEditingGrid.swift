@@ -68,7 +68,13 @@ struct NotchHomeEditingGrid: View {
                     .opacity(lifted || placement.slot.page == page ? 1 : 0)
                     .allowsHitTesting(lifted || placement.slot.page == page)
                     .zIndex(lifted ? 2 : 0)
-                    // A click on a widget keeps editing (only gaps finish it); dragging moves it.
+                    // A click on a widget keeps editing (only gaps finish it); double-clicking cycles its size; dragging moves it.
+                    .onTapGesture(count: 2) {
+                        // Not mid-drag: the layout under the pointer is a preview then.
+                        if dragged == nil, original.kind.sizes.count > 1 {
+                            edit { $0.cyclingSize(of: original.kind) }
+                        }
+                    }
                     .onTapGesture {}
                     .gesture(dragGesture(original, frame: frame))
                     .animation(lifted || reduceMotion ? nil : .snappy(duration: 0.25), value: placement)
@@ -108,9 +114,7 @@ struct NotchHomeEditingGrid: View {
             .overlay(alignment: .bottomTrailing) {
                 if placement.kind.sizes.count > 1 {
                     Button {
-                        let sizes = placement.kind.sizes
-                        let index = sizes.firstIndex(of: placement.size) ?? 0
-                        edit { $0.resizing(placement.kind, to: sizes[(index + 1) % sizes.count]) }
+                        edit { $0.cyclingSize(of: placement.kind) }
                     } label: {
                         Text(shortTitle(placement.size)).font(.system(size: 9.5, weight: .bold))
                             .frame(width: 20, height: 16).background(Color(white: 0.24), in: Capsule())

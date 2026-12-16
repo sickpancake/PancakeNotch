@@ -50,7 +50,7 @@ struct HomeEditorView: View {
         let pages = HomePageList(layout: home.layout, editing: page)
         return AppPage(
             title: String(localized: "Home"),
-            subtitle: String(localized: "Arrange the widgets Home shows in the open notch. Drag them around, or add more from below. Changes show in the notch right away.")
+            subtitle: String(localized: "Arrange the widgets Home shows in the open notch. Drag them around, double-click to resize, or add more from below. Changes show in the notch right away.")
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 toolbar(pages: pages)
@@ -542,6 +542,10 @@ struct HomeEditorView: View {
         HomeWidgetActions(
             remove: { change { .success($0.removing(placement.kind)) } },
             resize: { size in change { $0.resizing(placement.kind, to: size) } },
+            cycleSize: {
+                guard drag == nil else { return }
+                change { $0.cyclingSize(of: placement.kind) }
+            },
             nudge: { direction in change { $0.nudging(placement.kind, by: direction) } },
             moveToPage: { target in
                 // Follow the widget, unless the move was refused.
@@ -689,6 +693,7 @@ private struct HomeEditorMetrics {
 private struct HomeWidgetActions {
     let remove: @MainActor () -> Void
     let resize: @MainActor (HomeWidgetSize) -> Void
+    let cycleSize: @MainActor () -> Void
     let nudge: @MainActor (HomeNudge) -> Void
     let moveToPage: @MainActor (Int) -> Void
     /// The Statistics widget's number, and choosing another.
@@ -756,7 +761,15 @@ private struct EditableWidget: View {
             .focusable()
             .focused(focus, equals: kind)
             .focusEffectDisabled()
+            .onTapGesture(count: 2) {
+                focus.wrappedValue = kind
+                if kind.sizes.count > 1 {
+                    choosingSize = false
+                    actions.cycleSize()
+                }
+            }
             .onTapGesture { focus.wrappedValue = kind }
+            .help(isEditingShown && kind.sizes.count > 1 ? String(localized: "Double-click to resize") : "")
             .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow, .delete, .deleteForward]) { press in
                 switch press.key {
                 case .leftArrow: actions.nudge(.left)
