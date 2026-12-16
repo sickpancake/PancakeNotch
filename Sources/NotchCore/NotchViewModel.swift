@@ -143,6 +143,8 @@ public final class NotchViewModel {
     @ObservationIgnored public var homeExtras: HomeExtraWidgets?
     /// Set for off-screen snapshots: Home's widgets show this time and never tick.
     @ObservationIgnored public var snapshotClock: Date?
+    /// Set for off-screen snapshots: Home's editing grid shows this edge highlight as if mid-drag.
+    @ObservationIgnored public var snapshotHomeDragEdge: HomeDragEdge?
     /// Set for off-screen snapshots: the bar shows this button's tip, as if hovered: a module id, `homeTip` or `libraryTip`.
     @ObservationIgnored public var snapshotBarTip: String?
     /// Tip ids of the bar's place buttons; a tab's tip id is its module's.
