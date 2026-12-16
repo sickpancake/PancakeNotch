@@ -115,7 +115,8 @@ public struct ShelfClipboardEntry: Identifiable, Equatable, Sendable {
 
 /// Clipboard history for the Shelf (#79). While on, it checks `NSPasteboard.changeCount` every 1.5 seconds
 /// and keeps the last `length` copies in memory. Images are written to a private folder that's emptied on
-/// launch, when history is turned off, and as entries age out. Nothing is kept after PancakeNotch quits.
+/// launch, when history is turned off, and as entries age out. Only pinned copies outlive a quit (#148):
+/// they're saved to `pinned.json` in that folder, and forgotten too if history is off at launch.
 @MainActor
 @Observable
 public final class ShelfClipboard {
@@ -158,7 +159,7 @@ public final class ShelfClipboard {
         self.now = now
         self.compressImage = ShelfClipboardReader.compressedImage
         lastChangeCount = pasteboard.changeCount
-        try? FileManager.default.removeItem(at: directory)
+        restorePinned()
     }
 
     init(
@@ -174,13 +175,14 @@ public final class ShelfClipboard {
         self.now = now
         self.compressImage = compressImage
         lastChangeCount = pasteboard.changeCount
-        try? FileManager.default.removeItem(at: directory)
+        restorePinned()
     }
 
     /// Keeps `isRunning` and `length` in step with the Shelf's settings for as long as both exist.
     public func follow(_ settings: ShelfSettings) {
         withObservationTracking {
-            setRunning(settings.isEnabled && settings.remembersCopies)
+            // Only turning off Remember what I copy forgets pins; turning off the Shelf just pauses history.
+            setRunning(settings.isEnabled && settings.remembersCopies, keepingPinned: settings.remembersCopies)
             length = settings.clipboardLength
         } onChange: { [weak self, weak settings] in
             Task { @MainActor in
@@ -190,8 +192,12 @@ public final class ShelfClipboard {
         }
     }
 
-    public func setRunning(_ on: Bool) {
-        guard on != isRunning else { return }
+    public func setRunning(_ on: Bool, keepingPinned: Bool = false) {
+        guard on != isRunning else {
+            // Pins kept from last time while history is off: forgotten, as turning it off would.
+            if !on, !entries.isEmpty { removeAll(keepingPinned: keepingPinned) }
+            return
+        }
         isRunning = on
         timer?.invalidate()
         timer = nil
@@ -205,7 +211,7 @@ public final class ShelfClipboard {
             RunLoop.main.add(timer, forMode: .common)
             self.timer = timer
         } else {
-            removeAll(keepingPinned: false)
+            removeAll(keepingPinned: keepingPinned)
         }
     }
 
@@ -286,6 +292,7 @@ public final class ShelfClipboard {
         if let index = entries.firstIndex(where: { self.key(of: $0) == key }) {
             let entry = entries.remove(at: index)
             entries.insert(entry, at: 0)
+            if entry.isPinned { savePinned() }
             onCopy?(entry)
             return entry
         }
@@ -319,11 +326,14 @@ public final class ShelfClipboard {
         guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
         entries[index].isPinned.toggle()
         trim()
+        savePinned()
     }
 
     public func remove(_ id: UUID) {
         guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
-        discard(entries.remove(at: index))
+        let entry = entries.remove(at: index)
+        discard(entry)
+        if entry.isPinned { savePinned() }
     }
 
     /// Clears the history; pinned entries stay unless `keepingPinned` is false.
@@ -332,6 +342,7 @@ public final class ShelfClipboard {
         let (kept, gone) = (entries.filter { keepingPinned && $0.isPinned }, entries.filter { !keepingPinned || !$0.isPinned })
         entries = kept
         gone.forEach(discard)
+        if gone.contains(where: \.isPinned) { savePinned() }
     }
 
     /// The file behind an image entry, if it's still there.
@@ -358,6 +369,47 @@ public final class ShelfClipboard {
         imageKeys[entry.id] = nil
         if case .file = entry.item.kind, let path = entry.item.path {
             try? FileManager.default.removeItem(at: URL(fileURLWithPath: path).deletingLastPathComponent())
+        }
+    }
+
+    // MARK: Pinned copies across launches
+
+    private struct SavedPin: Codable {
+        let item: ShelfItem
+        /// An image's PNG hash, so copying it again still finds the pinned entry.
+        let imageKey: String?
+    }
+
+    private var pinnedURL: URL { directory.appending(path: "pinned.json") }
+
+    /// Brings back the pinned copies saved last time, then empties the rest of the folder (images that
+    /// were only history).
+    private func restorePinned() {
+        let saved = (try? Data(contentsOf: pinnedURL)).flatMap { try? JSONDecoder().decode([SavedPin].self, from: $0) } ?? []
+        for pin in saved {
+            // An image whose file is gone would only be a broken tile.
+            if case .file = pin.item.kind, !(pin.item.path.map(FileManager.default.fileExists) ?? false) { continue }
+            entries.append(ShelfClipboardEntry(item: pin.item, isPinned: true))
+            imageKeys[pin.item.id] = pin.imageKey
+        }
+        let kept = Set(entries.map(\.id.uuidString) + [pinnedURL.lastPathComponent])
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? [] where !kept.contains(name) {
+            try? FileManager.default.removeItem(at: directory.appending(path: name))
+        }
+        if entries.count != saved.count { savePinned() }
+    }
+
+    private func savePinned() {
+        let pins = entries.filter(\.isPinned).map { SavedPin(item: $0.item, imageKey: imageKeys[$0.id]) }
+        do {
+            if pins.isEmpty {
+                try? FileManager.default.removeItem(at: pinnedURL)
+                return
+            }
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try JSONEncoder().encode(pins).write(to: pinnedURL, options: [.atomic, .completeFileProtection])
+        } catch {
+            logger.error("Couldn't save pinned copies: \(error.localizedDescription, privacy: .private)")
         }
     }
 
