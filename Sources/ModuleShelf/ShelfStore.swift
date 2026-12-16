@@ -329,6 +329,34 @@ public final class ShelfStore {
         }
     }
 
+    /// Time left until auto-clear removes `item`, or nil when pinned or auto-clear is off.
+    public func expiry(for item: ShelfItem, maxAge: TimeInterval?) -> ShelfExpiry? {
+        Self.expiry(for: item, maxAge: maxAge, now: now())
+    }
+
+    /// When `item`'s badge next changes: badges only move on whole hours before the deadline. Nil when it has none.
+    public func nextExpiryChange(for item: ShelfItem, maxAge: TimeInterval?) -> Date? {
+        Self.nextExpiryChange(for: item, maxAge: maxAge, now: now())
+    }
+
+    public static func nextExpiryChange(for item: ShelfItem, maxAge: TimeInterval?, now: Date) -> Date? {
+        guard !item.isPinned, let maxAge, maxAge > 0 else { return nil }
+        let deadline = item.addedAt.addingTimeInterval(maxAge)
+        let remaining = deadline.timeIntervalSince(now)
+        guard remaining > 0 else { return nil }
+        return deadline.addingTimeInterval(-((remaining / 3_600).rounded(.up) - 1) * 3_600)
+    }
+
+    /// Time left until auto-clear removes `item` at `now`, or nil when pinned or auto-clear is off.
+    public static func expiry(for item: ShelfItem, maxAge: TimeInterval?, now: Date) -> ShelfExpiry? {
+        guard !item.isPinned, let maxAge, maxAge > 0 else { return nil }
+        let remaining = item.addedAt.addingTimeInterval(maxAge).timeIntervalSince(now)
+        if remaining < 3_600 { return .soon }
+        if remaining < 86_400 { return .hours(Int(remaining / 3_600)) }
+        let days = Int((remaining / 86_400).rounded(.up))
+        return days > 30 ? .overThirtyDays : .days(days)
+    }
+
     /// The item's file right now, following a move if needed.
     public func resolvedURL(for item: ShelfItem) -> URL? {
         guard case .file(let bookmark, _) = item.kind else { return nil }
@@ -376,6 +404,46 @@ public final class ShelfStore {
         let folder = filesDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         return folder
+    }
+}
+
+/// How long an unpinned Shelf item has left before auto-clear removes it.
+public enum ShelfExpiry: Equatable, Sendable {
+    case overThirtyDays
+    case days(Int)
+    case hours(Int)
+    case soon
+
+    /// Short corner pill text ("2d", "12h", "soon", "30d+").
+    public var badgeText: String {
+        switch self {
+        case .overThirtyDays:
+            String(localized: "30d+", comment: "Short Shelf tile badge: more than 30 days until auto-clear")
+        case .days(let days):
+            String(localized: "\(days)d", comment: "Short Shelf tile badge: days until auto-clear")
+        case .hours(let hours):
+            String(localized: "\(hours)h", comment: "Short Shelf tile badge: hours until auto-clear")
+        case .soon:
+            String(localized: "soon", comment: "Short Shelf tile badge: clears within an hour")
+        }
+    }
+
+    /// Plain-English spoken form for VoiceOver.
+    public var accessibilityText: String {
+        switch self {
+        case .overThirtyDays:
+            String(localized: "clears in over 30 days", comment: "VoiceOver; Shelf tile auto-clear time")
+        case .days(1):
+            String(localized: "clears in 1 day", comment: "VoiceOver; Shelf tile auto-clear time")
+        case .days(let days):
+            String(localized: "clears in \(days) days", comment: "VoiceOver; Shelf tile auto-clear time")
+        case .hours(1):
+            String(localized: "clears in 1 hour", comment: "VoiceOver; Shelf tile auto-clear time")
+        case .hours(let hours):
+            String(localized: "clears in \(hours) hours", comment: "VoiceOver; Shelf tile auto-clear time")
+        case .soon:
+            String(localized: "clears soon", comment: "VoiceOver; Shelf tile auto-clear time")
+        }
     }
 }
 
