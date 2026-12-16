@@ -173,7 +173,8 @@ struct TimerEar: View {
             if let badge { badgeView(badge).padding(.leading, 2 - fit.spacing) }
         }
         return Group {
-            if let name {
+            // A name cut to a couple of letters reads as noise: the ear shared with "+n" shows the time alone.
+            if let name, width - 4 - badgeWidth >= Self.minNameWidth {
                 VStack(spacing: 0) {
                     Text(verbatim: name)
                         .font(.system(size: Self.nameSize, weight: .medium))
@@ -191,6 +192,7 @@ struct TimerEar: View {
 
     static let maxNameLength = 12
     static let nameSize: CGFloat = 8
+    static let minNameWidth: CGFloat = 30
 
     /// The timer's name for the ear, capped at `maxNameLength` characters plus an ellipsis, or `nil` when unnamed.
     static func displayName(for timer: CountdownTimer) -> String? {
