@@ -208,6 +208,73 @@ struct ShelfStoreTests {
         #expect(store.items.map(\.displayName) == ["fresh"])
     }
 
+    @Test func expiryBadgeShowsTimeLeftForUnpinnedItemsOnly() throws {
+        let fixture = try ShelfFixture()
+        let store = fixture.makeStore()
+        store.add([.text("pinned"), .text("item")], duplicates: .ask)
+        let pinnedID = try #require(store.items.first { $0.displayName == "pinned" }?.id)
+        store.setPinned([pinnedID], true)
+
+        let week = ShelfSettings.AutoClear.week.maxAge
+        let item = try #require(store.items.first { $0.displayName == "item" })
+        let pinned = try #require(store.items.first { $0.displayName == "pinned" })
+
+        // Auto-clear off or pinned: no badge.
+        #expect(store.expiry(for: item, maxAge: ShelfSettings.AutoClear.never.maxAge) == nil)
+        #expect(store.expiry(for: pinned, maxAge: week) == nil)
+
+        // Added 5 days ago with a 7-day cutoff → "2d".
+        fixture.clock += 5 * 86_400
+        let atFiveDays = fixture.makeStore()
+        let twoDays = atFiveDays.expiry(for: item, maxAge: week)
+        #expect(twoDays == .days(2))
+        #expect(twoDays?.badgeText == "2d")
+        #expect(twoDays?.accessibilityText == "clears in 2 days")
+
+        // Under a day (12h left) → "12h".
+        fixture.clock += 1.5 * 86_400
+        let atTwelveHours = fixture.makeStore()
+        let twelveHours = atTwelveHours.expiry(for: item, maxAge: week)
+        #expect(twelveHours == .hours(12))
+        #expect(twelveHours?.badgeText == "12h")
+        #expect(twelveHours?.accessibilityText == "clears in 12 hours")
+
+        // Within an hour (30 min left) and past cutoff → "soon".
+        fixture.clock += 11.5 * 3_600
+        #expect(fixture.makeStore().expiry(for: item, maxAge: week)?.badgeText == "soon")
+        fixture.clock += 3_600
+        #expect(fixture.makeStore().expiry(for: item, maxAge: week)?.badgeText == "soon")
+
+        // Very long window caps at "30d+".
+        let longWindow = ShelfStore.expiry(for: item, maxAge: 45 * 86_400, now: item.addedAt)
+        #expect(longWindow == .overThirtyDays)
+        #expect(longWindow?.badgeText == "30d+")
+
+        // Newly unpinned item gets a fresh window.
+        let unpinStore = fixture.makeStore()
+        unpinStore.setPinned([pinnedID], false)
+        let unpinned = try #require(unpinStore.items.first { $0.id == pinnedID })
+        #expect(unpinStore.expiry(for: unpinned, maxAge: week) == .days(7))
+        #expect(unpinStore.expiry(for: unpinned, maxAge: week)?.badgeText == "7d")
+    }
+
+    @Test func expiryBadgeNextChangesOnTheHourBeforeTheDeadline() {
+        let item = ShelfItem(kind: .text("item"), addedAt: Date(timeIntervalSince1970: 0))
+        let week = ShelfSettings.AutoClear.week.maxAge
+        let deadline = Date(timeIntervalSince1970: 7 * 86_400)
+        // 36h left: the next whole hour; day badges change on those hours too (2d → 1d → 23h).
+        let atTwoDays = deadline.addingTimeInterval(-36 * 3_600)
+        #expect(ShelfStore.nextExpiryChange(for: item, maxAge: week, now: atTwoDays) == deadline.addingTimeInterval(-35 * 3_600))
+        #expect(ShelfStore.expiry(for: item, maxAge: week, now: deadline.addingTimeInterval(-86_400 - 1)) == .days(2))
+        #expect(ShelfStore.expiry(for: item, maxAge: week, now: deadline.addingTimeInterval(-86_400)) == .days(1))
+        #expect(ShelfStore.expiry(for: item, maxAge: week, now: deadline.addingTimeInterval(-86_400 + 1)) == .hours(23))
+        // 1h (90 min left) becomes soon with an hour left; then the deadline; nothing after it, or when off.
+        #expect(ShelfStore.nextExpiryChange(for: item, maxAge: week, now: deadline.addingTimeInterval(-5_400)) == deadline.addingTimeInterval(-3_600))
+        #expect(ShelfStore.nextExpiryChange(for: item, maxAge: week, now: deadline.addingTimeInterval(-60)) == deadline)
+        #expect(ShelfStore.nextExpiryChange(for: item, maxAge: week, now: deadline) == nil)
+        #expect(ShelfStore.nextExpiryChange(for: item, maxAge: nil, now: atTwoDays) == nil)
+    }
+
     /// The real notch's Shelf and the app window's live one both hear about every change.
     @Test func twoShelvesOnOneStoreBothHearChanges() throws {
         let fixture = try ShelfFixture()

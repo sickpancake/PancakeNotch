@@ -36,6 +36,10 @@ enum HomeSnapshot {
         var models: [NotchViewModel] = []
         models.append(home(layout, .default, modules: live(), intro: true))
         models.append(home(layout, .default, modules: live()) { $0.beginHomeEditing() })
+        models.append(home(layout, twoPages, modules: live()) {
+            $0.beginHomeEditing()
+            $0.snapshotHomeDragEdge = .next
+        })
         models.append(home(layout, HomeLayout(), modules: live()) { $0.beginHomeEditing() })
         models.append(home(layout, .default, modules: [NowPlayingSnapshot.module(), ShelfSnapshot.module(itemCount: 3)]))
         models.append(home(layout, HomeLayout(), modules: live()))

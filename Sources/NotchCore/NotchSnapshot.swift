@@ -23,7 +23,7 @@ public enum NotchSnapshot {
         let models = (includesStates ? NotchState.allCases.map { NotchViewModel(layout: layout, state: $0) } : []) + moduleRows(layout)
         // Every row is a picture: a fixed time, and nothing that only works on screen (AppKit views, scrolling).
         for model in models where model.snapshotClock == nil { model.snapshotClock = Self.clock }
-        let rows = models.map { (view: AnyView(NotchView(model: $0)), size: $0.layout.windowFrame(for: .expanded).size) }
+        let rows = models.map { (view: AnyView(NotchView(model: $0).followsMotionSettings($0.motion)), size: $0.layout.windowFrame(for: .expanded).size) }
             + additionalRows(layout).map { (view: $0, size: layout.windowFrame(for: .expanded).size) }
         let view = VStack(spacing: 12) {
             ForEach(rows.indices, id: \.self) { index in
