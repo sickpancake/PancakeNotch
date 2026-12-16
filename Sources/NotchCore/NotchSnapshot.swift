@@ -28,9 +28,10 @@ public enum NotchSnapshot {
             }
         }
         models += moduleRows(layout).map { ($0, .monochrome) }
+        // Every row is a picture: a fixed time, and nothing that only works on screen (AppKit views, scrolling).
         let rows = models.map { model, theme in
             if model.snapshotClock == nil { model.snapshotClock = Self.clock }
-            return (view: AnyView(NotchView(model: model, snapshotTheme: theme)), size: model.layout.windowFrame(for: .expanded).size)
+            return (view: AnyView(NotchView(model: model, snapshotTheme: theme).followsMotionSettings(model.motion)), size: model.layout.windowFrame(for: .expanded).size)
         }
             + additionalRows(layout).map { (view: $0, size: layout.windowFrame(for: .expanded).size) }
         let view = VStack(spacing: 12) {

@@ -71,6 +71,16 @@ public enum NowPlayingSnapshot {
             model.layout.isPeeking = true
             model.peekForSnapshot(model.modules[0])
         }
+        // A long title that overflows: marquee fade normally, static tail truncation under Reduce Motion.
+        let longTitle = "Everything Has Changed (feat. Ed Sheeran) (Taylor's Version)"
+        let longTrack = NowPlayingModule(center: NowPlayingCenter.practiceSnapshot(playing: true, elapsed: 74, title: longTitle))
+        longTrack.isSnapshot = true
+        row(.expanded, longTrack)
+        let reducedDefaults = UserDefaults(suiteName: "io.github.sickpancake.PancakeNotch.snapshots.reduceMotion") ?? UserDefaults()
+        let reducedMotion = MotionSettings(defaults: reducedDefaults, readMacSetting: { true }, macChanges: nil)
+        let reducedModel = NotchViewModel(layout: layout, state: .expanded, motion: reducedMotion)
+        reducedModel.modules = [longTrack]
+        rows.append(reducedModel)
         return rows
     }
 }
