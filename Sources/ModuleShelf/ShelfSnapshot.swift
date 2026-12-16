@@ -1,6 +1,7 @@
 import AppKit
 import ConvertKit
 import NotchCore
+import os
 import UniformTypeIdentifiers
 
 /// Demo Shelf states for the off-screen snapshot (`PANCAKENOTCH_SNAPSHOT`). Everything lives in a
@@ -87,6 +88,45 @@ public enum ShelfSnapshot {
         row(files: files, extra: extras) { module in
             let ids = module.store.items.filter { ["Song.mp3", "Holiday.jpg"].contains($0.displayName) }.map(\.id)
             module.store.setPinned(ids, true)
+        }
+        // Auto-clear countdown badges (#127): pinned items keep the pin mark; unpinned items show days,
+        // hours or "soon" in the top-left corner.
+        do {
+            let folder = root.appending(path: "\(rows.count)")
+            try? FileManager.default.createDirectory(at: folder.appending(path: "Docs"), withIntermediateDirectories: true)
+            let now = Date()
+            let clock = OSAllocatedUnfairLock(initialState: now)
+            let store = ShelfStore(directory: folder.appending(path: "Shelf"), now: { clock.withLock { $0 } })
+            let timed: [(String, TimeInterval)] = [
+                ("Invoice.pdf", 0),
+                ("Notes.md", 6 * 86_400 + 23.5 * 3_600), // soon (30 min left)
+                ("Slides.key", 6.5 * 86_400),             // 12h left
+                ("Quarterly Report.pdf", 5 * 86_400),     // 2d left
+                ("Holiday.jpg", 1 * 86_400),              // 6d left
+            ]
+            for (name, age) in timed {
+                let url = folder.appending(path: "Docs/\(name)")
+                FileManager.default.createFile(atPath: url.path, contents: Data())
+                clock.withLock { $0 = now.addingTimeInterval(-age) }
+                store.add([.file(url, owned: false)], duplicates: .addAgain)
+            }
+            clock.withLock { $0 = now.addingTimeInterval(-3 * 86_400) }
+            store.add([.text("Pick up the cake at 5")], duplicates: .addAgain)
+            clock.withLock { $0 = now }
+            if let pinnedID = store.items.first(where: { $0.displayName == "Invoice.pdf" })?.id {
+                store.setPinned([pinnedID], true)
+            }
+            let defaults = UserDefaults(suiteName: "io.github.sickpancake.PancakeNotch.snapshots.shelf.expiry") ?? .standard
+            let settings = ShelfSettings(defaults: defaults)
+            settings.autoClear = .week
+            let module = ShelfModule(store: store, settings: settings)
+            module.isSnapshot = true
+            module.thumbnails.preload(Dictionary(uniqueKeysWithValues: store.items.compactMap { item in
+                item.fileURL.map { (item.id, NSWorkspace.shared.icon(for: UTType(filenameExtension: $0.pathExtension) ?? .data)) }
+            }))
+            let model = NotchViewModel(layout: layout, state: .expanded)
+            model.module = module
+            rows.append(model)
         }
         row(files: files, extra: extras) { module in
             module.store.setPinned(module.store.items.suffix(1).map(\.id), true)
@@ -175,6 +215,16 @@ public enum ShelfSnapshot {
         row(files: Array(files.prefix(3)), clipboard: PracticeClipboard.make(directory: root.appending(path: "ClipboardPill")))
         row(files: Array(files.prefix(2)), clipboard: PracticeClipboard.make(directory: root.appending(path: "Clipboard"))) { module in
             module.showClipboard(true)
+        }
+        row(files: Array(files.prefix(2)), clipboard: PracticeClipboard.make(directory: root.appending(path: "ClipboardSearch"))) { module in
+            module.showClipboard(true)
+            module.isSearchingClipboard = true
+            module.setClipboardQuery("pancake")
+        }
+        row(files: Array(files.prefix(2)), clipboard: PracticeClipboard.make(directory: root.appending(path: "ClipboardNoMatch"))) { module in
+            module.showClipboard(true)
+            module.isSearchingClipboard = true
+            module.setClipboardQuery("zzzz")
         }
         row(clipboard: PracticeClipboard.make(directory: root.appending(path: "EmptyClipboard"), seeded: false, running: true)) { module in
             module.showClipboard(true)

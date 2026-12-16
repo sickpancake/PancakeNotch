@@ -184,6 +184,7 @@ public final class NotchWindowController {
             layout.isPeeking = model.layout.isPeeking
             model.layout = layout
             container?.contentSize = layout.largestWindowSize
+            panel.showsOverflowPopover = model.isShowingOverflowPopover
             panel.fit(model.layout, state: model.state)
             model.updatePeekHover()
         } else {
@@ -281,6 +282,7 @@ public final class NotchWindowController {
         panel.keyHandler = { [weak model] event in model?.handleKey(event) ?? false }
         model.fitWindow = { [weak self, weak panel, weak model] state in
             guard let panel, let model else { return }
+            panel.showsOverflowPopover = model.isShowingOverflowPopover
             panel.fit(model.layout, state: state)
             // A transition's end (the size asked for is the state it settled in) after the shortcut's reveal.
             if state == model.state { self?.hideAfterReveal() }

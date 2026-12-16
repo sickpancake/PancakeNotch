@@ -227,6 +227,8 @@ enum AppSearchCatalog {
                           String(localized: "clipboard history, copies, copy history", comment: "Search words")),
             moduleSetting("shelf.copiesToKeep", String(localized: "Copies to keep"),
                           String(localized: "clipboard, history length", comment: "Search words"), landsOn: "shelf.clipboard"),
+            moduleSetting("shelf.clipboardSearch", String(localized: "Search copies"),
+                          String(localized: "clipboard, search, filter, find, command F", comment: "Search words")),
             moduleSetting("shelf.convert", String(localized: "Convert files"),
                           String(localized: "convert, PDF, JPEG, PNG, MP4, HEIC, format, export", comment: "Search words")),
             moduleSetting("shelf.convertSave", String(localized: "Save converted files"),

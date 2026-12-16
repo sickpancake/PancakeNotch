@@ -1209,7 +1209,7 @@ private struct ShelfSettingsRows: View {
         .searchTarget("shelf.count")
         SettingsRow(
             title: String(localized: "Remember what I copy"),
-            subtitle: String(localized: "Keeps your last few copies of text, links and images in the Shelf's Clipboard row. Passwords are skipped, and nothing is kept after PancakeNotch quits.")
+            subtitle: String(localized: "Keeps your last few copies of text, links and images in the Shelf's Clipboard row. Passwords are skipped, and only pinned copies are kept after PancakeNotch quits.")
         ) {
             Toggle(String(localized: "Remember what I copy"), isOn: $settings.remembersCopies)
                 .labelsHidden()
@@ -1226,6 +1226,14 @@ private struct ShelfSettingsRows: View {
                     selection: $settings.clipboardLength
                 )
             }
+            SettingsRow(
+                title: String(localized: "Search copies"),
+                subtitle: String(localized: "Shows a search field above the Clipboard row. Press ⌘F to type, ↑/↓ and Return to copy a match, and Esc to clear.")
+            ) {
+                Toggle(String(localized: "Search copies"), isOn: $settings.clipboardSearch)
+                    .labelsHidden()
+            }
+            .searchTarget("shelf.clipboardSearch")
         }
         ShelfConvertSettingsRows(settings: settings)
     }
