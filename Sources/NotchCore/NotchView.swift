@@ -11,35 +11,72 @@ struct NotchView: View {
     var body: some View {
         let state = model.state
         ZStack(alignment: .top) {
-            if reduceMotion {
-                // Reduce Motion: cross-fade between states instead of morphing the outline. A peek
-                // strip coming or going under the ears cross-fades too, rather than the outline growing.
-                notch(state: state)
-                    .id(OutlineID(state: state, isPeeking: state == .compact && model.layout.isPeeking))
-                    .transition(.opacity)
-            } else {
-                notch(state: state)
+            ZStack(alignment: .top) {
+                if reduceMotion {
+                    // Reduce Motion: cross-fade between states instead of morphing the outline. A peek
+                    // strip coming or going under the ears cross-fades too, rather than the outline growing.
+                    notch(state: state)
+                        .id(OutlineID(state: state, isPeeking: state == .compact && model.layout.isPeeking))
+                        .transition(.opacity)
+                } else {
+                    notch(state: state)
+                }
+            }
+            .onHover { model.hoverChanged($0) }
+            .onTapGesture { model.tap() }
+            .accessibilityElement(children: state == .expanded ? .contain : .ignore)
+            .accessibilityLabel(Text(accessibilityLabel))
+            .accessibilityAddTraits(state == .expanded ? [] : .isButton)
+            .accessibilityAction { model.open() }
+            .accessibilityAction(named: Text("Close")) { model.close() }
+
+            if state == .compact, !model.layout.isPeeking, model.isShowingOverflowPopover,
+               let overflow = model.earOverflow {
+                let hidden = model.overflowModules
+                if !hidden.isEmpty {
+                    EarOverflowPopoverView(
+                        modules: hidden,
+                        showsHomeHint: model.homeIsAvailable,
+                        reduceMotion: reduceMotion,
+                        onSelect: { model.openFromOverflowPopover($0) },
+                        onHover: { model.earOverflowPopoverHoverChanged($0) }
+                    )
+                    .padding(.top, model.layout.geometry.compactHeight)
+                    .offset(x: overflowPopoverOffsetX(side: overflow.side, layout: model.layout))
+                    .transition(reduceMotion
+                        ? .opacity
+                        : .opacity.combined(with: .scale(scale: 0.96, anchor: .top)).combined(with: .offset(y: -3)))
+                }
             }
         }
-        .onHover { model.hoverChanged($0) }
-        .onTapGesture { model.tap() }
-        .accessibilityElement(children: state == .expanded ? .contain : .ignore)
-        .accessibilityLabel(Text(accessibilityLabel))
-        .accessibilityAddTraits(state == .expanded ? [] : .isButton)
-        .accessibilityAction { model.open() }
-        .accessibilityAction(named: Text("Close")) { model.close() }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         // The window sits over the notch, which AppKit reports as unsafe area; draw into it anyway.
         .ignoresSafeArea()
+    }
+
+    /// Horizontal offset from the notch center for the overflow popover, anchored under the "+n" chip
+    /// and clamped inside the panel's horizontal room on narrow screens.
+    private func overflowPopoverOffsetX(side: NotchViewModel.EarOverflow.Side, layout: NotchLayout) -> CGFloat {
+        let chipCenter = layout.bodySize(for: .compact).width / 2 - NotchLayout.earCountWidth / 2
+        let maxCenter = max(0, layout.bodySize(for: .expanded).width / 2 - EarOverflowPopoverView.width / 2)
+        let clamped = min(chipCenter, maxCenter)
+        return side == .left ? -clamped : clamped
     }
 
     private var accessibilityLabel: String {
         guard model.state != .expanded else { return "PancakeNotch" }
         var statuses = model.rankedModules.compactMap(\.accessibilityStatus)
         if let overflow = model.earOverflow, model.state == .compact {
-            statuses.append(overflow.count == 1
-                ? String(localized: "1 more active module", comment: "Ear overflow chip")
-                : String(localized: "\(overflow.count) more active modules", comment: "Ear overflow chip"))
+            let names = model.overflowModules.map(\.title).joined(separator: ", ")
+            if names.isEmpty {
+                statuses.append(overflow.count == 1
+                    ? String(localized: "1 more active module", comment: "Ear overflow chip")
+                    : String(localized: "\(overflow.count) more active modules", comment: "Ear overflow chip"))
+            } else {
+                statuses.append(overflow.count == 1
+                    ? String(localized: "1 more module: \(names)", comment: "Ear overflow chip")
+                    : String(localized: "\(overflow.count) more modules: \(names)", comment: "Ear overflow chip"))
+            }
         }
         return (["PancakeNotch"] + statuses).joined(separator: ", ")
     }
@@ -57,6 +94,15 @@ struct NotchView: View {
                                 overflow: model.earOverflow,
                                 isAsleep: model.earsAsleep,
                                 layout: layout, state: state, reduceMotion: reduceMotion)
+            }
+            if state == .compact, !layout.isPeeking, let overflow = model.earOverflow {
+                // Tracks pointer entry/exit on the "+n" count even when sliding from the adjacent ear.
+                Color.clear
+                    .frame(width: NotchLayout.earCountWidth, height: layout.geometry.compactHeight)
+                    .contentShape(Rectangle())
+                    .onHover { model.earOverflowChipHoverChanged($0) }
+                    .frame(width: layout.bodySize(for: .compact).width, height: layout.geometry.compactHeight,
+                           alignment: overflow.side == .left ? .leading : .trailing)
             }
             if state == .compact, let peek = model.peekView {
                 peek
@@ -430,5 +476,91 @@ private struct BlurRevealModifier: ViewModifier {
             .blur(radius: (1 - progress) * 10)
             .scaleEffect(x: 1, y: 0.6 + 0.4 * progress, anchor: .top)
             .opacity(progress)
+    }
+}
+
+/// Compact popover listing active modules that didn't fit beside the notch, in `EarAllocator` order.
+/// Includes a 6 pt top hover bridge so moving straight down from "+n" into the menu never drops hover.
+private struct EarOverflowPopoverView: View {
+    static let width: CGFloat = 216
+    private static let topGap: CGFloat = 6
+
+    let modules: [any NotchModule]
+    let showsHomeHint: Bool
+    let reduceMotion: Bool
+    let onSelect: (String) -> Void
+    let onHover: (Bool) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(modules, id: \.moduleID) { module in
+                EarOverflowRow(module: module, action: { onSelect(module.moduleID) })
+                    .transition(.opacity)
+            }
+            if showsHomeHint {
+                Text("Click the count for Home", comment: "Ear overflow popover footer")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.white.opacity(0.45))
+                    .lineLimit(1)
+                    .padding(.horizontal, 8)
+                    .padding(.top, 3)
+                    .padding(.bottom, 2)
+            }
+        }
+        .padding(6)
+        .frame(width: Self.width, alignment: .leading)
+        .background(Color.black, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.12), lineWidth: 1))
+        .shadow(color: .black.opacity(0.5), radius: 12, y: 5)
+        .animation(reduceMotion ? .easeInOut(duration: 0.15) : .easeInOut(duration: 0.2), value: modules.map(\.moduleID))
+        .padding(.top, Self.topGap)
+        .contentShape(Rectangle())
+        .onHover { onHover($0) }
+    }
+}
+
+private struct EarOverflowRow: View {
+    let module: any NotchModule
+    let action: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Text(module.title)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Spacer(minLength: 8)
+                if let status = module.menuStatus, !status.isEmpty {
+                    Text(status)
+                        .font(.system(size: 11, weight: .regular).monospacedDigit())
+                        .foregroundStyle(.white.opacity(0.55))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(.white.opacity(isHovered ? 0.12 : 0))
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        }
+        .buttonStyle(PressableStyle())
+        .onHover { isHovered = $0 }
+        .animation(.easeOut(duration: 0.15), value: isHovered)
+        .accessibilityLabel(Text(accessibilityLabel))
+        .accessibilityHint(Text("Opens \(module.title)", comment: "Ear overflow row hint"))
+    }
+
+    private var accessibilityLabel: String {
+        if let status = module.menuStatus, !status.isEmpty {
+            return "\(module.title), \(status)"
+        }
+        return module.title
     }
 }

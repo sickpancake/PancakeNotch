@@ -152,6 +152,8 @@ public final class NotchViewModel {
     public static let libraryTip = "place.library"
     /// The module whose strip shows under the compact notch right now (see `peek`).
     public private(set) var peekModuleID: String?
+    /// Whether the ear overflow popover is currently shown below the "+n" chip.
+    public private(set) var isShowingOverflowPopover = false
     @ObservationIgnored private var peekGeneration = 0
 
     /// Window availability for automatic strips; full screen can be temporarily revealed.
@@ -226,6 +228,13 @@ public final class NotchViewModel {
     private var briefModuleID: String?
     @ObservationIgnored private var briefTask: Task<Void, Never>?
     @ObservationIgnored private var peekTask: Task<Void, Never>?
+    /// Hover show/dismiss delays for the ear overflow popover (overridable in tests).
+    @ObservationIgnored var overflowPopoverShowDelay: Duration = .milliseconds(200)
+    @ObservationIgnored var overflowPopoverDismissDelay: Duration = .milliseconds(180)
+    @ObservationIgnored private var overflowPopoverTask: Task<Void, Never>?
+    @ObservationIgnored private var isHoveringOverflowChip = false
+    @ObservationIgnored private var isHoveringOverflowPopover = false
+    @ObservationIgnored private var overflowPopoverTransitionID = 0
     /// Whether the last peek deadline found the pointer on the strip (internal for tests).
     @ObservationIgnored var isPeekHeld = false
     /// Whether the last observed pointer position was on the strip: moving on or off it is what
@@ -324,6 +333,9 @@ public final class NotchViewModel {
     public func activityChanged() {
         let resting: NotchState = modules.contains { $0.isActive } ? .compact : .closed
         if restingState != resting { restingState = resting }
+        if isShowingOverflowPopover, earOverflow == nil {
+            dismissOverflowPopover(animated: true)
+        }
     }
 
     /// Shows a module in the open notch (a tab, Home, the Library, a swipe). Only the user switches; opening
@@ -1168,6 +1180,122 @@ public final class NotchViewModel {
         return EarOverflow(side: side == .left ? .left : .right, count: allocation.displacedModuleIDs.count)
     }
 
+    /// Active modules that didn't fit the two compact ears, in `EarAllocator` (rank) order.
+    public var overflowModules: [any NotchModule] {
+        guard !layout.isPeeking else { return [] }
+        let displaced = earAllocation().displacedModuleIDs
+        guard !displaced.isEmpty else { return [] }
+        let byID = Dictionary(uniqueKeysWithValues: modules.map { ($0.moduleID, $0) })
+        return displaced.compactMap { byID[$0] }
+    }
+
+    /// Called when the pointer enters or leaves the "+n" overflow chip in the compact ear.
+    public func earOverflowChipHoverChanged(_ isHovering: Bool) {
+        isHoveringOverflowChip = isHovering
+        if isHovering {
+            hoverTask?.cancel()
+            hoverTask = nil
+            guard state == .compact, !layout.isPeeking, earOverflow != nil, !isPinned else { return }
+            if isShowingOverflowPopover {
+                overflowPopoverTask?.cancel()
+                overflowPopoverTask = nil
+                return
+            }
+            scheduleOverflowPopover(after: overflowPopoverShowDelay) { model in
+                guard model.isHoveringOverflowChip else { return }
+                model.showOverflowPopover()
+            }
+        } else {
+            if isShowingOverflowPopover {
+                guard !isHoveringOverflowPopover else { return }
+                scheduleOverflowPopover(after: overflowPopoverDismissDelay) { model in
+                    guard !model.isHoveringOverflowChip, !model.isHoveringOverflowPopover else { return }
+                    model.dismissOverflowPopover(animated: true)
+                }
+            } else {
+                overflowPopoverTask?.cancel()
+                overflowPopoverTask = nil
+            }
+            // Sliding off "+n" onto the rest of the compact notch starts the usual hover-open.
+            guard !isPinned, !behavior.openOnClickOnly, state == .compact,
+                  !waitsForPointerToLeave, !isMissionControlActive(),
+                  !peekStripContains(pointerLocation()), !pointerOverEarOverflow(),
+                  layout.outline(for: .compact, contains: pointerLocation()) else { return }
+            scheduleHoverOpen()
+        }
+    }
+
+    /// Called when the pointer enters or leaves the overflow popover (including its top hover bridge).
+    public func earOverflowPopoverHoverChanged(_ isHovering: Bool) {
+        isHoveringOverflowPopover = isHovering
+        if isHovering {
+            overflowPopoverTask?.cancel()
+            overflowPopoverTask = nil
+        } else if !isHoveringOverflowChip, isShowingOverflowPopover {
+            scheduleOverflowPopover(after: overflowPopoverDismissDelay) { model in
+                guard !model.isHoveringOverflowChip, !model.isHoveringOverflowPopover else { return }
+                model.dismissOverflowPopover(animated: true)
+            }
+        }
+    }
+
+    /// Opens `moduleID` directly from a click inside the ear overflow popover.
+    public func openFromOverflowPopover(_ moduleID: String) {
+        dismissOverflowPopover(animated: false)
+        isHandlingClick = true
+        defer { isHandlingClick = false }
+        open(focusing: moduleID)
+        if state == .expanded, !modules.isEmpty { requestKeyFocus?() }
+    }
+
+    /// Shows the ear overflow popover immediately without hover (off-screen snapshots).
+    public func showOverflowPopoverForSnapshot() {
+        guard state == .compact, !layout.isPeeking, earOverflow != nil else { return }
+        overflowPopoverTask?.cancel()
+        overflowPopoverTask = nil
+        isShowingOverflowPopover = true
+    }
+
+    private func scheduleOverflowPopover(after delay: Duration, _ action: @escaping @MainActor (NotchViewModel) -> Void) {
+        overflowPopoverTask?.cancel()
+        overflowPopoverTask = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled, let self else { return }
+            self.overflowPopoverTask = nil
+            action(self)
+        }
+    }
+
+    private func showOverflowPopover() {
+        guard state == .compact, !layout.isPeeking, earOverflow != nil, !isShowingOverflowPopover else { return }
+        overflowPopoverTransitionID += 1
+        withAnimation(Self.overflowPopoverAnimation(reducesMotion: motion.reducesMotion)) {
+            isShowingOverflowPopover = true
+        }
+        fitWindow?(.compact)
+    }
+
+    private func dismissOverflowPopover(animated: Bool) {
+        overflowPopoverTask?.cancel()
+        overflowPopoverTask = nil
+        isHoveringOverflowChip = false
+        isHoveringOverflowPopover = false
+        guard isShowingOverflowPopover else { return }
+        overflowPopoverTransitionID += 1
+        let id = overflowPopoverTransitionID
+        guard animated else {
+            isShowingOverflowPopover = false
+            fitWindow?(state)
+            return
+        }
+        withAnimation(Self.overflowPopoverAnimation(reducesMotion: motion.reducesMotion)) {
+            isShowingOverflowPopover = false
+        } completion: { [weak self] in
+            guard let self, self.overflowPopoverTransitionID == id, !self.isShowingOverflowPopover else { return }
+            self.fitWindow?(self.state)
+        }
+    }
+
     /// The pointer is on the "+n" count: the strip at the outer edge of the ear that shows it
     /// (`NotchLayout.earCountWidth` wide, the ear's full height). The rest of the ear keeps its module's
     /// click, and while a module is peeking the count is hidden.
@@ -1272,10 +1400,16 @@ public final class NotchViewModel {
         guard !isPinned else { return }
         if isHovering {
             guard !behavior.openOnClickOnly, state != .expanded, !waitsForPointerToLeave,
-                  !peekStripContains(pointerLocation()) else { return }
+                  !peekStripContains(pointerLocation()), !pointerOverEarOverflow() else { return }
             scheduleHoverOpen()
         } else {
             waitsForPointerToLeave = false
+            if isShowingOverflowPopover, !isHoveringOverflowPopover {
+                scheduleOverflowPopover(after: overflowPopoverDismissDelay) { model in
+                    guard !model.isHoveringOverflowChip, !model.isHoveringOverflowPopover else { return }
+                    model.dismissOverflowPopover(animated: true)
+                }
+            }
             scheduleCloseIfIdle()
         }
     }
@@ -1364,6 +1498,9 @@ public final class NotchViewModel {
     /// (macOS hides the notch during it). Closes like a hover exit if the pointer isn't on the notch.
     public func pointerMayHaveLeft() {
         updatePeekHover()
+        if !isHoveringOverflowPopover, !pointerOverEarOverflow() {
+            dismissOverflowPopover(animated: true)
+        }
         guard !isPinned, !layout.outline(for: state, contains: pointerLocation()) else { return }
         // A hover-open still waiting for its delay would otherwise open it with the pointer gone.
         hoverTask?.cancel()
@@ -1470,6 +1607,7 @@ public final class NotchViewModel {
         isHandlingClick = true
         defer { isHandlingClick = false }
         cancelAttentionClose()
+        dismissOverflowPopover(animated: false)
         guard state == .expanded else {
             if pointerOverEarOverflow() {
                 open(preferringHome: true)
@@ -1517,6 +1655,7 @@ public final class NotchViewModel {
     public func open(focusing moduleID: String? = nil, fromHover: Bool = false, preferringHome: Bool = false) {
         hoverTask?.cancel()
         cancelAttentionClose()
+        dismissOverflowPopover(animated: false)
         guard !isMissionControlActive() else {
             Self.logger.info("Not opening: Mission Control is up")
             return
@@ -1534,6 +1673,7 @@ public final class NotchViewModel {
     public func close() {
         hoverTask?.cancel()
         cancelAttentionClose()
+        dismissOverflowPopover(animated: false)
         waitsForPointerToLeave = false
         if let brief = briefCompactOnClose {
             briefCompactOnClose = nil
@@ -1636,6 +1776,7 @@ public final class NotchViewModel {
               automaticPeeksAvailable, prepareAutomaticPeek?(revealOverFullScreen) != false else { return false }
         peekGeneration += 1
         cancelPeekTimeout()
+        dismissOverflowPopover(animated: false)
         peekModuleID = module.moduleID
         let grows = !layout.isPeeking
         if grows {
@@ -1697,15 +1838,12 @@ public final class NotchViewModel {
         pointerWasOnPeekStrip = false
     }
 
-    /// The hover-open `hoverChanged(true)` schedules. The strip itself doesn't open on hover.
+    /// The hover-open `hoverChanged(true)` schedules. The strip and "+n" chip don't open on hover.
     private func scheduleHoverOpen() {
         schedule(after: behavior.openDelay) { model in
-            guard !model.peekStripContains(model.pointerLocation()) else { return }
-            if model.pointerOverEarOverflow() {
-                model.open(fromHover: true, preferringHome: true)
-            } else {
-                model.open(focusing: model.moduleUnderPointer(), fromHover: true)
-            }
+            guard !model.peekStripContains(model.pointerLocation()),
+                  !model.pointerOverEarOverflow() else { return }
+            model.open(focusing: model.moduleUnderPointer(), fromHover: true)
             if model.state == .expanded, model.behavior.hapticOnOpen {
                 NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
             }
@@ -1772,6 +1910,7 @@ public final class NotchViewModel {
     /// Moves to `newState` with the matching animation. Opening springs slightly; closing doesn't.
     public func transition(to newState: NotchState) {
         guard newState != state else { return }
+        if newState != .compact { dismissOverflowPopover(animated: false) }
         lastChangeWasClick = isHandlingClick
         Self.logger.debug("State \(self.state.rawValue, privacy: .public) → \(newState.rawValue, privacy: .public)")
         let opening = newState == .expanded
@@ -1822,6 +1961,7 @@ public final class NotchViewModel {
         cancelAttentionClose()
         briefTask?.cancel()
         cancelPeekTimeout()
+        dismissOverflowPopover(animated: false)
         isShowingBriefly = false
         briefModuleID = nil
         briefCompactOnClose = nil
@@ -1856,6 +1996,10 @@ public final class NotchViewModel {
 
     static func switchAnimation(reducesMotion: Bool) -> Animation {
         reducesMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.32, dampingFraction: 0.86)
+    }
+
+    static func overflowPopoverAnimation(reducesMotion: Bool) -> Animation {
+        reducesMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.24, dampingFraction: 0.86)
     }
 
     static func animation(opening: Bool, reducesMotion: Bool) -> Animation {
