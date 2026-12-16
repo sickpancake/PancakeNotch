@@ -121,14 +121,15 @@ struct TimerEar: View {
         // when 10:00 becomes 9:59.
         let widest = TimerText.countdown(timer.total)
         let tint = TimerTint.color(for: timer, at: now)
+        let name = Self.displayName(for: timer)
         if paused {
-            fitting(lead: .pause, text: text, widest: widest, tint: tint)
+            fitting(lead: .pause, text: text, widest: widest, name: name, tint: tint)
         } else {
             switch content {
-            case .ringAndTime: fitting(lead: .ring, text: text, widest: widest, tint: tint)
-            case .time: fitting(lead: nil, text: text, widest: widest, tint: tint)
+            case .ringAndTime: fitting(lead: .ring, text: text, widest: widest, name: name, tint: tint)
+            case .time: fitting(lead: nil, text: text, widest: widest, name: name, tint: tint)
             case .ring: withBadge(TimerRing(module: module, size: 12, tint: tint))
-            case .endTime: fitting(lead: nil, text: timer.end.map(TimerText.shortTime) ?? text, animated: false, tint: tint)
+            case .endTime: fitting(lead: nil, text: timer.end.map(TimerText.shortTime) ?? text, name: name, animated: false, tint: tint)
             }
         }
     }
@@ -155,7 +156,7 @@ struct TimerEar: View {
     /// The sign and the time if they fit in one ear, else the time alone, smaller for long times. What fits is
     /// worked out from `widest` (the longest the time will be), never from the time shown, so the size
     /// doesn't jump when the time gets a digit shorter or longer.
-    private func fitting(lead: Lead?, text: String, widest: String? = nil, direction: DrumDirection = .down, animated: Bool = true, tint: Color = .white) -> some View {
+    private func fitting(lead: Lead?, text: String, widest: String? = nil, name: String? = nil, direction: DrumDirection = .down, animated: Bool = true, tint: Color = .white) -> some View {
         // The other timers' count comes off the room first, so the time never runs into it.
         let badge = direction == .down ? badgeText : nil
         let badgeWidth = badge.map { DrumMetrics.width(of: $0, size: Self.badgeSize, weight: .semibold) + 2 } ?? 0
@@ -164,14 +165,43 @@ struct TimerEar: View {
             hasLead: lead != nil,
             available: width - 4 - badgeWidth
         )
-        return HStack(spacing: fit.spacing) {
+        let timeRow = HStack(spacing: fit.spacing) {
             if let lead, fit.showsLead {
                 leadView(lead, tint: tint).scaleEffect(fit.leadSide / EarFit.leadSide).frame(width: fit.leadSide, height: fit.leadSide)
             }
             time(text, size: fit.size, direction: direction, animated: animated).foregroundStyle(tint)
             if let badge { badgeView(badge).padding(.leading, 2 - fit.spacing) }
         }
+        return Group {
+            // A name cut to a couple of letters reads as noise: the ear shared with "+n" shows the time alone.
+            if let name, width - 4 - badgeWidth >= Self.minNameWidth {
+                VStack(spacing: 0) {
+                    Text(verbatim: name)
+                        .font(.system(size: Self.nameSize, weight: .medium))
+                        .foregroundStyle(tint.opacity(0.85))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    timeRow
+                }
+            } else {
+                timeRow
+            }
+        }
         .frame(width: max(0, width - 4))
+    }
+
+    static let maxNameLength = 12
+    static let nameSize: CGFloat = 8
+    static let minNameWidth: CGFloat = 30
+
+    /// The timer's name for the ear, capped at `maxNameLength` characters plus an ellipsis, or `nil` when unnamed.
+    static func displayName(for timer: CountdownTimer) -> String? {
+        let trimmed = timer.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        guard trimmed.count > maxNameLength else { return trimmed }
+        var clipped = String(trimmed.prefix(maxNameLength))
+        while clipped.last?.isWhitespace == true { clipped.removeLast() }
+        return clipped + "…"
     }
 
     @ViewBuilder

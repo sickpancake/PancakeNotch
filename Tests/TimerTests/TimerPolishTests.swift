@@ -197,6 +197,36 @@ struct TimerPolishTests {
         #expect(!tight.showsLead)
     }
 
+    @Test func theEarShowsTruncatedNamesForNamedTimersOnly() {
+        #expect(TimerEar.displayName(for: CountdownTimer()) == nil)
+        #expect(TimerEar.displayName(for: CountdownTimer(name: "   \n ")) == nil)
+        #expect(TimerEar.displayName(for: CountdownTimer(name: "Pasta")) == "Pasta")
+        #expect(TimerEar.displayName(for: CountdownTimer(name: "  Tea  ")) == "Tea")
+        // Exactly at the 12-character cap stays whole; longer names get an ellipsis without trailing space.
+        let exact = String(repeating: "a", count: TimerEar.maxNameLength)
+        #expect(TimerEar.displayName(for: CountdownTimer(name: exact)) == exact)
+        #expect(TimerEar.displayName(for: CountdownTimer(name: exact + "b")) == exact + "…")
+        #expect(TimerEar.displayName(for: CountdownTimer(name: "Morning tea with team")) == "Morning tea…")
+        #expect(TimerEar.displayName(for: CountdownTimer(name: "🍝 Pasta timer today")) == "🍝 Pasta time…")
+
+        // Follows the soonest-ending timer (running or paused) and clears when an unnamed timer is next.
+        let clock = TestClock()
+        let center = TimerCenter(now: { clock.now })
+        let pasta = center.startTimer(seconds: 300, name: "Pasta")
+        let tea = center.startTimer(seconds: 600, name: "Tea")
+        _ = center.startTimer(seconds: 900)
+        #expect(TimerEar.displayName(for: center.timer) == "Pasta")
+        if let pasta { center.cancelTimer(id: pasta) }
+        #expect(TimerEar.displayName(for: center.timer) == "Tea")
+        if let tea { center.pauseTimer(id: tea) }
+        // Running unnamed timer comes before paused Tea.
+        #expect(TimerEar.displayName(for: center.timer) == nil)
+        if let unnamed = center.timers.first(where: { $0.name.isEmpty })?.id { center.cancelTimer(id: unnamed) }
+        // Paused Tea is now the only timer: its name still shows.
+        #expect(center.timer.isPaused)
+        #expect(TimerEar.displayName(for: center.timer) == "Tea")
+    }
+
     @Test func theTimerTintGradientsFromWhiteThroughYellowAndOrangeToRed() {
         var timer = CountdownTimer()
         timer.start(100, now: start)

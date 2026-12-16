@@ -5,6 +5,7 @@ so write them for people using the app: short, plain, no code talk.
 
 ## Unreleased
 
+- **Named timers show beside the notch.** When the timer ending soonest has a name, its name appears above the time beside the notch, including while paused and in End time mode.
 - **Copy Shelf file paths with ⌥⌘C.** Select files in the Shelf and press ⌥⌘C to copy their paths, one per line.
 - **See hidden modules beside the notch.** Rest the pointer on the **+n** count to list the active modules that didn't fit, and click one to open it straight away.
 - **Search Clipboard history.** Filter recent copies in the Shelf's Clipboard row with ⌘F, move through matches with ↑/↓, press Return to copy, and Esc to clear. Toggle it in Shelf settings.
