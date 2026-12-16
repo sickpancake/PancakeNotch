@@ -1211,7 +1211,7 @@ private struct ShelfSettingsRows: View {
         .searchTarget("shelf.count")
         SettingsRow(
             title: String(localized: "Remember what I copy"),
-            subtitle: String(localized: "Keeps your last few copies of text, links and images in the Shelf's Clipboard row. Passwords are skipped, and nothing is kept after PancakeNotch quits.")
+            subtitle: String(localized: "Keeps your last few copies of text, links and images in the Shelf's Clipboard row. Passwords are skipped, and only pinned copies are kept after PancakeNotch quits.")
         ) {
             Toggle(String(localized: "Remember what I copy"), isOn: $settings.remembersCopies)
                 .labelsHidden()
