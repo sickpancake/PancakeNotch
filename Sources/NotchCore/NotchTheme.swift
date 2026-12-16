@@ -74,26 +74,34 @@ public struct ThemeBackdrop: View {
     public var body: some View {
         ZStack(alignment: .top) {
             if !isSnapshot { BackdropEffect(isGlass: theme == .liquidGlass) }
-            // Darkens whatever is behind, so white text keeps its contrast over a bright desktop.
-            Color.black.opacity(0.68)
-            LinearGradient(
-                stops: [
-                    .init(color: .white.opacity(0), location: 0),
-                    .init(color: .white.opacity(theme == .liquidGlass ? 0.02 : 0.09), location: 1),
-                ],
-                startPoint: .top, endPoint: .bottom
-            )
-            Color.black.opacity(shadesPage ? 0.6 : 0).padding(.top, fadeHeight / 2)
-            if fadeHeight > 0 {
+            if theme == .frosted, fadeHeight > 0 {
+                // One even fade under the cutout: matte black down to a pale, lightly tinted blur.
+                LinearGradient(colors: [.black, Color(white: 0.33).opacity(0.55)], startPoint: .top, endPoint: .bottom)
+                    .padding(.top, fadeHeight / 2)
+                    .background(alignment: .top) { Color.black.frame(height: fadeHeight / 2) }
+                Color.black.opacity(shadesPage ? 0.76 : 0).padding(.top, fadeHeight / 2)
+            } else {
+                // Darkens whatever is behind, so white text keeps its contrast over a bright desktop.
+                Color.black.opacity(0.68)
                 LinearGradient(
                     stops: [
-                        .init(color: .black, location: 0),
-                        .init(color: .black, location: 0.5),
-                        .init(color: .black.opacity(0), location: 1),
+                        .init(color: .white.opacity(0), location: 0),
+                        .init(color: .white.opacity(theme == .liquidGlass ? 0.02 : 0.09), location: 1),
                     ],
                     startPoint: .top, endPoint: .bottom
                 )
-                .frame(height: fadeHeight)
+                Color.black.opacity(shadesPage ? 0.6 : 0).padding(.top, fadeHeight / 2)
+                if fadeHeight > 0 {
+                    LinearGradient(
+                        stops: [
+                            .init(color: .black, location: 0),
+                            .init(color: .black, location: 0.5),
+                            .init(color: .black.opacity(0), location: 1),
+                        ],
+                        startPoint: .top, endPoint: .bottom
+                    )
+                    .frame(height: fadeHeight)
+                }
             }
         }
         .accessibilityHidden(true)

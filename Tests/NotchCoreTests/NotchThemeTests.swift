@@ -42,14 +42,16 @@ struct NotchThemeTests {
             HStack(spacing: 0) { Color.white.opacity(0.5); Color.clear }
         } open: {}
         .environment(\.hasTranslucentBackdrop, true)
-        .background(ThemeBackdrop(theme: theme, isSnapshot: true))
+        // The card sits low in a tall panel, where the backdrop is palest.
+        .frame(height: 240, alignment: .bottom)
+        .background(ThemeBackdrop(theme: theme, fadeHeight: 20, isSnapshot: true))
         .background(.white)
         let renderer = ImageRenderer(content: sample)
         renderer.scale = 1
         let image = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
         // Sampled by fraction of the picture, so its pixel size doesn't matter.
         func luminance(_ fraction: Double) throws -> CGFloat {
-            let x = Int(Double(image.pixelsWide) * fraction), y = image.pixelsHigh / 2
+            let x = Int(Double(image.pixelsWide) * fraction), y = image.pixelsHigh * 7 / 8
             let color = try #require(image.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
             return pow((color.redComponent + 0.055) / 1.055, 2.4)
         }
@@ -63,13 +65,13 @@ struct NotchThemeTests {
         let sample = HStack(spacing: 0) { Color.white.opacity(0.55); Color.clear }
             .frame(width: 100, height: 60)
             .background(.white.opacity(0.06))
-            .background(ThemeBackdrop(theme: theme, isSnapshot: true, shadesPage: true))
+            .background(ThemeBackdrop(theme: theme, fadeHeight: 20, isSnapshot: true, shadesPage: true))
             .background(.white)
         let renderer = ImageRenderer(content: sample)
         renderer.scale = 1
         let image = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
         func luminance(_ fraction: Double) throws -> CGFloat {
-            let x = Int(Double(image.pixelsWide) * fraction), y = image.pixelsHigh / 2
+            let x = Int(Double(image.pixelsWide) * fraction), y = image.pixelsHigh * 9 / 10
             let color = try #require(image.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
             return pow((color.redComponent + 0.055) / 1.055, 2.4)
         }

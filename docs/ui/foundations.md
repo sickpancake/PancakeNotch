@@ -39,7 +39,7 @@ the open notch and the app window for `ThemeBackdrop`; text and controls stay wh
 | Theme | Open notch | App window |
 | --- | --- | --- |
 | Monochrome | `Color.black` | `AppPalette.background` / `sidebar` |
-| Frosted | Matte black at the cutout fading into a blur of the desktop under a dark tint | The same blur behind the page and sidebar at 35% |
+| Frosted | Matte black at the cutout fading evenly, top to bottom, into a pale blur of the desktop | The same blur behind the page and sidebar at 35% |
 | Liquid Glass | `NSGlassEffectView` (macOS 26); Frosted on older Macs | Same glass behind the page and sidebar |
 
 - The closed notch, the compact notch and its ears are **pure black in every theme**.
