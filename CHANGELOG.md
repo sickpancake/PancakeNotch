@@ -6,6 +6,12 @@ so write them for people using the app: short, plain, no code talk.
 ## Unreleased
 
 - **Search Clipboard history.** Filter recent copies in the Shelf's Clipboard row with ⌘F, move through matches with ↑/↓, press Return to copy, and Esc to clear. Toggle it in Shelf settings.
+- **Drag Home widgets across pages at the edge.** While editing Home, hold a dragged widget near the top or bottom edge of the notch (or the left or right edge in the Home editor) to turn to the next or previous page and drop it there.
+- **Double-click a Home widget to resize it.** In the Home editor, double-click any widget tile to step through its sizes, with Undo support.
+- **Long song titles scroll in Now Playing.** Overflowing track titles gently glide across the open player, Home widgets, and song peek strip instead of cutting off; Reduce Motion keeps them static.
+- **Open Settings from the menu bar.** Click the PancakeNotch menu bar icon and choose Settings… to jump straight to General settings.
+- **Keep Awake shows time left beside the notch.** Timed Keep Awake sessions now display the rounded remaining time (like `25m` or `2h`) next to the dial when the spot has room, and fall back to the dial alone when sharing space.
+- **See when Shelf items will auto-clear.** With auto-clear turned on, unpinned tiles show a small countdown badge in the corner (`2d`, `12h`, or `soon`); pinned items keep their pin mark instead.
 - **Pinned copies stay after you quit.** Copies you pin in the Shelf's Clipboard row are still there when PancakeNotch opens again. Unpinned ones are still forgotten, and turning off Remember what I copy forgets pinned ones too.
 - **Right-click recent copies.** In the Shelf's Clipboard row, right-click a copy to copy it again, pin it, keep it on the Shelf, AirDrop it, or open a copied link.
 - **Disconnecting asks once more.** Removing a usage hub or cloud account's key now takes a second click, and VoiceOver announces the confirmation.
