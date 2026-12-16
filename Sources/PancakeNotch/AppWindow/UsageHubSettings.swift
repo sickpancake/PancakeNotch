@@ -13,6 +13,11 @@ struct UsageHubSettings: View {
     @State private var confirmingDisconnect: UsageHub.ID?
     @FocusState private var focusesAddress: Bool
 
+    init(hubs: UsageHubs, adding: Bool = false) {
+        self.hubs = hubs
+        _adding = State(initialValue: adding)
+    }
+
     var body: some View {
         HairlineRows {
             SettingsRow(
@@ -67,21 +72,35 @@ struct UsageHubSettings: View {
 
     private var form: some View {
         VStack(alignment: .leading, spacing: 9) {
-            Picker(String(localized: "Source type"), selection: $kind) {
-                ForEach(UsageHub.Kind.allCases, id: \.self) { kind in
-                    Text(kind.label).tag(kind)
-                }
+            HStack(spacing: 12) {
+                Text("Source type")
+                    .font(.app(size: 13.5, weight: .medium))
+                MonochromeDropdown(
+                    title: String(localized: "Source type"),
+                    sections: [UsageHub.Kind.allCases.map { DropdownOption(value: $0, label: $0.label) }],
+                    selection: $kind,
+                    width: 190
+                )
             }
-            TextField(String(localized: "Hub name (optional)"), text: $name)
-            TextField(kind == .cliProxyAPI ? String(localized: "CLIProxyAPI base URL") : String(localized: "Quota endpoint URL"),
-                      text: $address)
-                .focused($focusesAddress)
-                .onGeometryChange(for: Bool.self) { $0.size.width > 0 && $0.size.height > 0 } action: { isLaidOut in
-                    // The inserted field can take focus once the form has laid it out.
-                    if isLaidOut { focusesAddress = true }
-                }
-            SecureField(kind == .cliProxyAPI ? String(localized: "Management key") : String(localized: "Bearer token (optional)"),
-                        text: $token)
+            input {
+                TextField(String(localized: "Hub name (optional)"), text: $name)
+                    .accessibilityLabel(Text("Hub name (optional)"))
+            }
+            input {
+                TextField(kind == .cliProxyAPI ? String(localized: "CLIProxyAPI base URL") : String(localized: "Quota endpoint URL"),
+                          text: $address)
+                    .accessibilityLabel(Text(kind == .cliProxyAPI ? String(localized: "CLIProxyAPI base URL") : String(localized: "Quota endpoint URL")))
+                    .focused($focusesAddress)
+                    .onGeometryChange(for: Bool.self) { $0.size.width > 0 && $0.size.height > 0 } action: { isLaidOut in
+                        // The inserted field can take focus once the form has laid it out.
+                        if isLaidOut { focusesAddress = true }
+                    }
+            }
+            input {
+                SecureField(kind == .cliProxyAPI ? String(localized: "Management key") : String(localized: "Bearer token (optional)"),
+                            text: $token)
+                    .accessibilityLabel(Text(kind == .cliProxyAPI ? String(localized: "Management key") : String(localized: "Bearer token (optional)")))
+            }
             Text(kind == .cliProxyAPI
                  ? String(localized: "Enter the hub's base URL and management key. The key stays in your Keychain and is sent to this hub.")
                  : String(localized: "Enter a GET endpoint that returns version 1 accounts and quota windows."))
@@ -104,6 +123,17 @@ struct UsageHubSettings: View {
         .settingsRowPadding()
         .onExitCommand(perform: resetForm)
         .settingsFormOwnsEscape(true)
+    }
+
+    private func input<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        content()
+            .textFieldStyle(.plain)
+            .font(.app(size: 13.5, weight: .medium))
+            .foregroundStyle(AppPalette.primaryText)
+            .padding(.horizontal, 10)
+            .frame(height: 30)
+            .background(AppPalette.hover, in: .rect(cornerRadius: 8, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(AppPalette.hairlineStrong))
     }
 
     private func subtitle(_ hub: UsageHub, _ reading: UsageHubs.Reading?) -> String {

@@ -6,8 +6,11 @@ so write them for people using the app: short, plain, no code talk.
 ## Unreleased
 
 - **Keep Awake shows time left beside the notch.** Timed Keep Awake sessions now display the rounded remaining time (like `25m` or `2h`) next to the dial when the spot has room, and fall back to the dial alone when sharing space.
+- **Pinned copies stay after you quit.** Copies you pin in the Shelf's Clipboard row are still there when PancakeNotch opens again. Unpinned ones are still forgotten, and turning off Remember what I copy forgets pinned ones too.
 - **Right-click recent copies.** In the Shelf's Clipboard row, right-click a copy to copy it again, pin it, keep it on the Shelf, AirDrop it, or open a copied link.
 - **Disconnecting asks once more.** Removing a usage hub or cloud account's key now takes a second click, and VoiceOver announces the confirmation.
+- **Send a note to the Shelf.** In Notes, click Send to Shelf above a note, or right-click it in the list, to put a copy on the Shelf as a Markdown file named after its first line. Drag it into an email or chat, AirDrop it or convert it like any file, and click Undo to take it back off.
+- **CLIProxyAPI accounts can disconnect in AI Usage.** A linked account in Hubs now has a two-click Disconnect, and the usage hub form uses PancakeNotch's monochrome controls.
 
 ## 0.7.0
 
