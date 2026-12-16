@@ -23,6 +23,8 @@ struct HomeEditorView: View {
     @State private var tabFrames: [PageTab: CGRect] = [:]
     @State private var note: String?
     @State private var noteTask: Task<Void, Never>?
+    @State private var edgeDwell = HomeDragEdgeDwell()
+    @State private var edgeTask: Task<Void, Never>?
     @State private var confirmsReset = false
     /// The widget that has the keyboard (outlined); a click anywhere else on the page, or Esc, lets go.
     @FocusState private var focusedWidget: HomeWidgetKind?
@@ -50,7 +52,7 @@ struct HomeEditorView: View {
         let pages = HomePageList(layout: home.layout, editing: page)
         return AppPage(
             title: String(localized: "Home"),
-            subtitle: String(localized: "Arrange the widgets Home shows in the open notch. Drag them around, or add more from below. Changes show in the notch right away.")
+            subtitle: String(localized: "Arrange the widgets Home shows in the open notch. Drag them around, double-click to resize, or add more from below. Changes show in the notch right away.")
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 toolbar(pages: pages)
@@ -81,6 +83,7 @@ struct HomeEditorView: View {
             isSearching = false
             practice.close()
             noteTask?.cancel()
+            cancelEdgeDwell()
         }
         // Escape, or the window going to the background, drops a drag without changing anything.
         .onExitCommand {
@@ -219,6 +222,7 @@ struct HomeEditorView: View {
             ZStack(alignment: .topLeading) {
                 grid(metrics: metrics, resolver: resolver, pages: pages)
                     .frame(width: metrics.grid.width, height: metrics.grid.height, alignment: .topLeading)
+                    .overlay { HomeDragEdgeHighlight(edge: edgeDwell.activeEdge, axis: .horizontal) }
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { gridFrame = $0 }
                     .padding(.horizontal, HomeWidgetMetrics.sidePadding)
                     .padding(.top, metrics.band)
@@ -501,6 +505,7 @@ struct HomeEditorView: View {
 
     /// Drops the widget being dragged back where it was: nothing is saved and Undo gains nothing.
     private func cancelDrag() {
+        cancelEdgeDwell()
         guard let current = drag else { return }
         cancelledDragStart = current.start
         withAnimation(reduceMotion ? .easeInOut(duration: 0.15) : .snappy(duration: 0.25)) { drag = nil }
@@ -508,10 +513,29 @@ struct HomeEditorView: View {
 
     /// Follows the pointer at once; the page is redrawn only when the pointer moves to another landing spot.
     private func dragMoved(to location: CGPoint) {
-        guard var current = drag else { return }
+        guard drag != nil else { return }
         pointer.location = location
         // Hovering a page tab turns to that page, and "+" to a new one.
-        if let tab = tabFrames.first(where: { $0.value.contains(location) })?.key { turn(to: tab) }
+        if let tab = tabFrames.first(where: { $0.value.contains(location) })?.key {
+            cancelEdgeDwell()
+            turn(to: tab)
+        } else {
+            let pages = HomePageList(layout: home.layout, editing: page)
+            let index = pages.pages.firstIndex(of: page) ?? 0
+            let edge = HomeDragLanding.edge(
+                pointer: location,
+                grid: gridFrame,
+                axis: .horizontal,
+                canGoPrevious: index > 0,
+                canGoNext: index + 1 < pages.pages.count
+            )
+            updateEdgeDwell(edge)
+        }
+        updateLanding(at: location)
+    }
+
+    private func updateLanding(at location: CGPoint) {
+        guard var current = drag else { return }
         let slot = HomeDragLanding.slot(pointer: location, grab: current.grab, grid: gridFrame, page: page)
         guard slot != current.landing else { return }
         current.landing = slot
@@ -523,7 +547,51 @@ struct HomeEditorView: View {
         withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { drag = current }
     }
 
+    private func updateEdgeDwell(_ edge: HomeDragEdge?) {
+        guard let edge else {
+            cancelEdgeDwell()
+            return
+        }
+        let now = ProcessInfo.processInfo.systemUptime
+        if let delay = edgeDwell.update(edge: edge, at: now) {
+            scheduleEdgeTurn(delay: delay, scheduledAt: now)
+        }
+    }
+
+    private func scheduleEdgeTurn(delay: TimeInterval, scheduledAt: TimeInterval) {
+        edgeTask?.cancel()
+        edgeTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled, drag != nil, let pending = edgeDwell.activeEdge else { return }
+            let pages = HomePageList(layout: home.layout, editing: page)
+            guard let index = pages.pages.firstIndex(of: page) else {
+                cancelEdgeDwell()
+                return
+            }
+            let targetIndex = index + pending.step
+            guard pages.pages.indices.contains(targetIndex) else {
+                cancelEdgeDwell()
+                return
+            }
+            let canContinue = pages.pages.indices.contains(targetIndex + pending.step)
+            let now = max(ProcessInfo.processInfo.systemUptime, scheduledAt + delay)
+            guard let fired = edgeDwell.fire(at: now, canContinue: canContinue) else { return }
+            withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { page = pages.pages[targetIndex] }
+            updateLanding(at: pointer.location)
+            if let nextDelay = fired.nextDelay {
+                scheduleEdgeTurn(delay: nextDelay, scheduledAt: now)
+            }
+        }
+    }
+
+    private func cancelEdgeDwell() {
+        edgeTask?.cancel()
+        edgeTask = nil
+        edgeDwell.reset()
+    }
+
     private func dragEnded() {
+        cancelEdgeDwell()
         guard let current = drag else { return }
         withAnimation(reduceMotion ? .easeInOut(duration: 0.15) : .snappy(duration: 0.25)) {
             drag = nil
@@ -542,6 +610,10 @@ struct HomeEditorView: View {
         HomeWidgetActions(
             remove: { change { .success($0.removing(placement.kind)) } },
             resize: { size in change { $0.resizing(placement.kind, to: size) } },
+            cycleSize: {
+                guard drag == nil else { return }
+                change { $0.cyclingSize(of: placement.kind) }
+            },
             nudge: { direction in change { $0.nudging(placement.kind, by: direction) } },
             moveToPage: { target in
                 // Follow the widget, unless the move was refused.
@@ -689,6 +761,7 @@ private struct HomeEditorMetrics {
 private struct HomeWidgetActions {
     let remove: @MainActor () -> Void
     let resize: @MainActor (HomeWidgetSize) -> Void
+    let cycleSize: @MainActor () -> Void
     let nudge: @MainActor (HomeNudge) -> Void
     let moveToPage: @MainActor (Int) -> Void
     /// The Statistics widget's number, and choosing another.
@@ -756,7 +829,15 @@ private struct EditableWidget: View {
             .focusable()
             .focused(focus, equals: kind)
             .focusEffectDisabled()
+            .onTapGesture(count: 2) {
+                focus.wrappedValue = kind
+                if kind.sizes.count > 1 {
+                    choosingSize = false
+                    actions.cycleSize()
+                }
+            }
             .onTapGesture { focus.wrappedValue = kind }
+            .help(isEditingShown && kind.sizes.count > 1 ? String(localized: "Double-click to resize") : "")
             .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow, .delete, .deleteForward]) { press in
                 switch press.key {
                 case .leftArrow: actions.nudge(.left)

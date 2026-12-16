@@ -679,6 +679,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             model(.compact, swapped: true, shelf: ShelfSnapshot.module(itemCount: 20)),
             // Three active modules: the third doesn't fit, so a "+1" count sits inside the outer edge of an ear.
             model(.compact, shelf: ShelfSnapshot.module(itemCount: 17)) { $0.modules.append(KeepAwakeSnapshot.module { center, _ in center.turnOn(.timed(3600)) }) },
+            // Hovering the "+n" count opens a small popover listing the displaced modules on the chip's side.
+            model(.compact, shelf: ShelfSnapshot.module(itemCount: 17)) {
+                $0.modules.append(KeepAwakeSnapshot.module { center, _ in center.turnOn(.timed(3600)) })
+                $0.modules.append(TimerSnapshot.module { center, clock in
+                    center.startTimer(seconds: 25 * 60)
+                    clock.advance(4 * 60 + 18)
+                })
+                $0.showOverflowPopoverForSnapshot()
+            },
+            model(.compact, navigation: .tabs, swapped: true, shelf: ShelfSnapshot.module(itemCount: 17)) {
+                $0.modules.append(KeepAwakeSnapshot.module { center, _ in center.turnOn(.timed(3600)) })
+                $0.showOverflowPopoverForSnapshot()
+            },
             model(.expanded),
             model(.expanded) { $0.toggleHome() },
             model(.expanded) { $0.select("shelf") },

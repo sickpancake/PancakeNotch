@@ -547,6 +547,13 @@ struct KeyboardSettingsView: View {
                 }
                 .searchTarget("keyboard.shelfOpen")
                 SettingsRow(
+                    title: String(localized: "Copy selected file paths"),
+                    subtitle: String(localized: "Copies the path of each selected file, one per line.")
+                ) {
+                    KeyCombo(keys: ["⌥", "⌘", "C"])
+                }
+                .searchTarget("keyboard.shelfCopyPaths")
+                SettingsRow(
                     title: String(localized: "Move the selection"),
                     subtitle: String(localized: "Hold Shift to select more than one.")
                 ) {
