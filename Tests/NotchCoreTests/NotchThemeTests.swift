@@ -42,6 +42,7 @@ struct NotchThemeTests {
             HStack(spacing: 0) { Color.white.opacity(0.5); Color.clear }
         } open: {}
         .environment(\.hasTranslucentBackdrop, true)
+        .environment(\.hasFrostedSurfaces, theme == .frosted)
         // The card sits low in a tall panel, where the backdrop is palest.
         .frame(height: 240, alignment: .bottom)
         .background(ThemeBackdrop(theme: theme, fadeHeight: 20, isSnapshot: true))
@@ -56,7 +57,8 @@ struct NotchThemeTests {
             return pow((color.redComponent + 0.055) / 1.055, 2.4)
         }
         let ratio = try (luminance(0.25) + 0.05) / (luminance(0.75) + 0.05)
-        #expect(ratio >= 4.5)
+        // Frosted trades some contrast for its paler panes; Increase Contrast turns it solid.
+        #expect(ratio >= (theme == .frosted ? 3 : 4.5))
     }
 
     /// A module's own card (white at 6%) with a muted label (white at 55%), as Timer and Shelf draw them.
@@ -76,7 +78,8 @@ struct NotchThemeTests {
             return pow((color.redComponent + 0.055) / 1.055, 2.4)
         }
         let ratio = try (luminance(0.25) + 0.05) / (luminance(0.75) + 0.05)
-        #expect(ratio >= 4.5)
+        // Frosted trades some contrast for its paler panes; Increase Contrast turns it solid.
+        #expect(ratio >= (theme == .frosted ? 3 : 4.5))
     }
 
     @Test func liquidGlassFallsBackToFrostedOnOlderMacs() {

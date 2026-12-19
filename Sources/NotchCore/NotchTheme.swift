@@ -50,6 +50,25 @@ public final class ThemeSettings {
 
 extension EnvironmentValues {
     @Entry var hasTranslucentBackdrop = false
+    /// The Frosted theme is drawn: cards and buttons take its top-to-bottom fade.
+    @Entry var hasFrostedSurfaces = false
+}
+
+/// A frosted pane's fill: the theme's own fade in small, darker at the top and paler at the bottom.
+struct FrostedFill: ShapeStyle {
+    /// A card holds grey labels, so it stays darker than a button, which holds white ones.
+    var isCard = false
+    var isHovered = false
+
+    func resolve(in environment: EnvironmentValues) -> some ShapeStyle {
+        let lift = isHovered ? 0.07 : 0
+        return LinearGradient(
+            colors: isCard
+                ? [Color(white: 0.04 + lift).opacity(0.88), Color(white: 0.14 + lift).opacity(0.66)]
+                : [.white.opacity(0.09 + lift), .white.opacity(0.24 + lift)],
+            startPoint: .top, endPoint: .bottom
+        )
+    }
 }
 
 /// The surface behind a themed panel: the desktop behind the window, blurred or seen through glass,
@@ -79,7 +98,10 @@ public struct ThemeBackdrop: View {
                 LinearGradient(colors: [.black, Color(white: 0.33).opacity(0.55)], startPoint: .top, endPoint: .bottom)
                     .padding(.top, fadeHeight / 2)
                     .background(alignment: .top) { Color.black.frame(height: fadeHeight / 2) }
-                Color.black.opacity(shadesPage ? 0.76 : 0).padding(.top, fadeHeight / 2)
+                // A module's page keeps the fade, held dark enough for its grey labels.
+                LinearGradient(colors: [.black.opacity(0.7), .black.opacity(0.46)], startPoint: .top, endPoint: .bottom)
+                    .opacity(shadesPage ? 1 : 0)
+                    .padding(.top, fadeHeight / 2)
             } else {
                 // Darkens whatever is behind, so white text keeps its contrast over a bright desktop.
                 Color.black.opacity(0.68)

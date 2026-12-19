@@ -105,6 +105,7 @@ struct NotchView: View {
             Color.black.opacity(isThemed ? 0 : 1)
             content(layout: layout, state: state)
                 .environment(\.hasTranslucentBackdrop, isThemed)
+                .environment(\.hasFrostedSurfaces, isThemed && theme == .frosted)
             if ears.left != nil || ears.right != nil {
                 CompactEarsView(left: ears.left, right: ears.right,
                                 overflow: model.earOverflow,

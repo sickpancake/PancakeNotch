@@ -248,6 +248,7 @@ public struct HomeWidgetCard<Content: View>: View {
     let open: () -> Void
     @State private var isHovered = false
     @Environment(\.hasTranslucentBackdrop) private var translucent
+    @Environment(\.hasFrostedSurfaces) private var frosted
 
     public init(kind: HomeWidgetKind, size: CGSize, opens: Bool, @ViewBuilder content: () -> Content,
                 open: @escaping () -> Void) {
@@ -265,12 +266,16 @@ public struct HomeWidgetCard<Content: View>: View {
             .background {
                 // Keep secondary labels readable even over a white window.
                 let shade = opens && isHovered ? 0.1 : 0.06
-                RoundedRectangle(cornerRadius: HomeWidgetMetrics.cornerRadius, style: .continuous)
-                    .fill(translucent ? Color(white: shade).opacity(0.85) : .white.opacity(shade))
+                let card = RoundedRectangle(cornerRadius: HomeWidgetMetrics.cornerRadius, style: .continuous)
+                if frosted {
+                    card.fill(FrostedFill(isCard: true, isHovered: opens && isHovered))
+                } else {
+                    card.fill(translucent ? Color(white: shade).opacity(0.85) : .white.opacity(shade))
+                }
             }
             .overlay {
                 RoundedRectangle(cornerRadius: HomeWidgetMetrics.cornerRadius, style: .continuous)
-                    .strokeBorder(.white.opacity(0.06))
+                    .strokeBorder(.white.opacity(frosted ? 0.12 : 0.06))
             }
             .contentShape(.rect(cornerRadius: HomeWidgetMetrics.cornerRadius))
             // A widget with nothing to open still takes the click, so it doesn't shrink the panel.
