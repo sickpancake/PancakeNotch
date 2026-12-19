@@ -421,20 +421,28 @@ extension AppWindowController {
         try render("overview-off", section: .overview)
         preferences.notchEnabled = true
 
-        // A saved shortcut, so Home shows key caps. Registering it may fail if it's taken; the
-        // key caps still show.
+        // Saved shortcuts, so Home and Keyboard show key caps. Registering them may fail if taken;
+        // the key caps still show.
         if let hotKey = HotKey(keyCode: 45, modifiers: [.option, .command], keyLabel: "N"),
            let data = try? JSONEncoder().encode(hotKey) {
             let shortcutDefaults = UserDefaults(suiteName: suite + ".shortcut")
             shortcutDefaults?.set(data, forKey: "toggleNotchShortcut")
+            if let shelfKey = HotKey(keyCode: 18, modifiers: [.control, .command], keyLabel: "1"),
+               let shelfData = try? JSONEncoder().encode(shelfKey) {
+                shortcutDefaults?.set(shelfData, forKey: "moduleShortcut.shelf")
+            }
+            if let notesKey = HotKey(keyCode: 19, modifiers: [.control, .command], keyLabel: "2"),
+               let notesData = try? JSONEncoder().encode(notesKey) {
+                shortcutDefaults?.set(notesData, forKey: "moduleShortcut.notes")
+            }
             defer { shortcutDefaults?.removePersistentDomain(forName: suite + ".shortcut") }
             if let shortcutDefaults {
-                let withShortcut = ShortcutController(defaults: shortcutDefaults) {}
+                let withShortcut = ShortcutController(defaults: shortcutDefaults, action: {})
                 try render("overview-shortcut", section: .overview, shortcuts: withShortcut)
-                try render("keyboard-shortcut", section: .keyboard, shortcuts: withShortcut)
+                try render("keyboard-shortcut", section: .keyboard, shortcuts: withShortcut, size: CGSize(width: 1000, height: 1200))
                 try render("notch-long-shortcut", section: .notch, shortcuts: withShortcut, size: CGSize(width: 1000, height: 2000))
-                // Unregisters it: the system hot key mustn't outlive its controller.
-                withShortcut.set(nil)
+                // Unregisters them: system hot keys mustn't outlive their controller.
+                withShortcut.unregisterAll()
             }
         }
     }

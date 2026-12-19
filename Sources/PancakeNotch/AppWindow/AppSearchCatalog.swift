@@ -340,6 +340,8 @@ enum AppSearchCatalog {
         return [
             shortcut("keyboard.notch", String(localized: "Open and close the notch"), keys: nil,
                      String(localized: "global, toggle, record shortcut", comment: "Search words")),
+            shortcut("keyboard.modules", String(localized: "Jump to a module"), keys: nil,
+                     String(localized: "module shortcut, shelf, notes, timer, now playing, agents, keep awake, calendar, direct, hotkey", comment: "Search words")),
             shortcut("keyboard.search", String(localized: "Search PancakeNotch"), keys: "⌘K",
                      String(localized: "find, command K, palette", comment: "Search words")),
             shortcut("keyboard.shelfPreview", String(localized: "Preview or edit the selected item"), keys: "↩",
