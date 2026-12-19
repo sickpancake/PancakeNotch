@@ -22,7 +22,25 @@ struct ShortcutRecorder: View {
     private var canClear: Bool { shortcut != nil && !isRecording }
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(alignment: .center, spacing: 6) {
+            if canClear {
+                Button {
+                    withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) {
+                        controller.set(nil, for: target)
+                    }
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.app(size: 14))
+                        .foregroundStyle(AppPalette.secondaryText)
+                        .frame(width: 24, height: 24)
+                        .contentShape(.circle)
+                }
+                .buttonStyle(.plain)
+                .help(Text("Clear shortcut"))
+                .accessibilityLabel(Text("Clear shortcut"))
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.85)))
+            }
+
             Button(action: toggleRecording) {
                 field
             }
@@ -33,23 +51,6 @@ struct ShortcutRecorder: View {
             .accessibilityHint(Text(isRecording
                 ? String(localized: "Press the keys you want, or Esc to cancel.")
                 : String(localized: "Records a new shortcut.")))
-
-            if canClear {
-                Button {
-                    withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) {
-                        controller.set(nil, for: target)
-                    }
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.app(size: 13))
-                        .foregroundStyle(AppPalette.secondaryText)
-                        .contentShape(.circle)
-                }
-                .buttonStyle(.plain)
-                .help(Text("Clear shortcut"))
-                .accessibilityLabel(Text("Clear shortcut"))
-                .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.85)))
-            }
         }
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: canClear)
         .onDisappear(perform: stopRecording)
@@ -65,7 +66,7 @@ struct ShortcutRecorder: View {
     }
 
     private var field: some View {
-        HStack(spacing: 4) {
+        HStack(alignment: .center, spacing: 4) {
             if isRecording {
                 RecordingDot()
                 Text("Type shortcut…")
@@ -80,8 +81,8 @@ struct ShortcutRecorder: View {
                     .font(.app(size: 13, weight: .semibold))
             }
         }
-        .padding(.horizontal, 8)
-        .frame(minWidth: 150, minHeight: 36)
+        .padding(.horizontal, 10)
+        .frame(minWidth: 150, minHeight: 36, alignment: .center)
         .background(isHovered && !isRecording ? AppPalette.selection : AppPalette.hover,
                     in: .rect(cornerRadius: 10, style: .continuous))
         .overlay {

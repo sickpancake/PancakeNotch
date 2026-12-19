@@ -69,16 +69,16 @@ final class ShortcutController {
         defaults: UserDefaults = .standard,
         knownModules: [String] = ModuleArrangement.knownModules,
         activeModules: Set<String>? = nil,
-        makeRegistration: @escaping @MainActor (@escaping @MainActor () -> Void) -> any HotKeyRegistration = { GlobalHotKey(action: $0) },
+        makeRegistration: (@MainActor (@escaping @MainActor () -> Void) -> any HotKeyRegistration)? = nil,
         action: @escaping @MainActor () -> Void,
-        moduleAction: @escaping @MainActor (String) -> Void = { _ in }
+        moduleAction: (@MainActor (String) -> Void)? = nil
     ) {
         self.defaults = defaults
         self.knownModules = knownModules
         self.activeModules = activeModules ?? Set(knownModules)
-        self.makeRegistration = makeRegistration
+        self.makeRegistration = makeRegistration ?? { GlobalHotKey(action: $0) }
         self.toggleAction = action
-        self.moduleAction = moduleAction
+        self.moduleAction = moduleAction ?? { _ in }
 
         loadSavedShortcuts()
         reregisterAll()

@@ -660,17 +660,17 @@ struct KeyboardSettingsView: View {
         let target = ShortcutTarget.module(moduleID)
         let feedback = hints[target] ?? shortcuts.errorMessage(for: target)
 
-        return HStack(spacing: 24) {
-            HStack(spacing: 12) {
+        return HStack(alignment: .center, spacing: 24) {
+            HStack(alignment: .center, spacing: 12) {
                 Image(systemName: info.symbol)
                     .font(.app(size: 14, weight: .medium))
                     .foregroundStyle(AppPalette.secondaryText)
-                    .frame(width: 20, alignment: .center)
+                    .frame(width: 20, height: 20, alignment: .center)
                     .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(info.title)
-                        .font(.app(size: 14, weight: .medium))
+                        .font(.app(size: 13.5, weight: .medium))
                         .foregroundStyle(AppPalette.primaryText)
                     if let feedback {
                         Text(feedback)
