@@ -36,8 +36,8 @@ struct ShortcutRecorder: View {
                         .contentShape(.circle)
                 }
                 .buttonStyle(.plain)
-                .help(Text("Clear shortcut"))
-                .accessibilityLabel(Text("Clear shortcut"))
+                .help(Text(clearAccessibilityLabel))
+                .accessibilityLabel(Text(clearAccessibilityLabel))
                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.85)))
             }
 
@@ -94,6 +94,10 @@ struct ShortcutRecorder: View {
         .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: isHovered)
         .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: isRecording)
         .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: shortcut)
+    }
+
+    var clearAccessibilityLabel: String {
+        String(localized: "Clear \(accessibilityLabel)")
     }
 
     private var accessibilityValue: String {

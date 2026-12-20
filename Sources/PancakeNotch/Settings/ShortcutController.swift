@@ -112,6 +112,8 @@ final class ShortcutController {
         guard moduleIDs != activeModules else { return }
         let removed = activeModules.subtracting(moduleIDs)
         let added = moduleIDs.subtracting(activeModules)
+        let retainedModuleIDs = activeModules.intersection(moduleIDs)
+        var acceptedAdded: Set<String> = []
         activeModules = moduleIDs
 
         for id in removed {
@@ -123,6 +125,17 @@ final class ShortcutController {
         for id in knownModules where added.contains(id) {
             let target = ShortcutTarget.module(id)
             guard let candidate = shortcuts[target] else { continue }
+            let activeConflictModuleIDs = retainedModuleIDs.union(acceptedAdded)
+            if let conflict = internalConflictMessage(
+                for: candidate,
+                assigningTo: target,
+                activeModuleIDs: activeConflictModuleIDs
+            ) {
+                registrations[target]?.unregister()
+                errorMessages[target] = conflict
+                continue
+            }
+            acceptedAdded.insert(id)
             errorMessages[target] = register(candidate, for: target)
         }
     }
@@ -211,8 +224,18 @@ final class ShortcutController {
         }
     }
 
-    private func internalConflictMessage(for candidate: HotKey, assigningTo target: ShortcutTarget) -> String? {
-        for (otherTarget, existing) in shortcuts where otherTarget != target && existing == candidate {
+    private func internalConflictMessage(
+        for candidate: HotKey,
+        assigningTo target: ShortcutTarget,
+        activeModuleIDs: Set<String>? = nil
+    ) -> String? {
+        let activeModuleIDs = activeModuleIDs ?? activeModules
+        if target != .toggleNotch, shortcuts[.toggleNotch] == candidate {
+            return conflictMessage(for: candidate, ownedBy: .toggleNotch)
+        }
+        for id in knownModules where activeModuleIDs.contains(id) {
+            let otherTarget = ShortcutTarget.module(id)
+            guard otherTarget != target, shortcuts[otherTarget] == candidate else { continue }
             return conflictMessage(for: candidate, ownedBy: otherTarget)
         }
         return nil

@@ -177,6 +177,90 @@ struct ShortcutControllerTests {
         #expect(opened == ["shelf"])
     }
 
+    @Test func disabledModuleShortcutDoesNotBlockActiveAssignment() throws {
+        let (defaults, suite) = try makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let controller = ShortcutController(
+            defaults: defaults,
+            knownModules: ["shelf", "notes"],
+            activeModules: ["shelf", "notes"],
+            makeRegistration: { FakeHotKeyRegistration(action: $0) },
+            action: {}
+        )
+
+        let shortcut = try key(kVK_ANSI_1, modifiers: [.control, .command], label: "1")
+        controller.set(shortcut, for: .module("shelf"))
+        controller.setActiveModules(["notes"])
+
+        controller.set(shortcut, for: .module("notes"))
+
+        #expect(controller.shortcut(for: .module("notes")) == shortcut)
+        #expect(controller.errorMessage(for: .module("notes")) == nil)
+    }
+
+    @Test func reenabledModuleConflictNamesInternalOwner() throws {
+        let (defaults, suite) = try makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        var registrations: [FakeHotKeyRegistration] = []
+        let controller = ShortcutController(
+            defaults: defaults,
+            knownModules: ["shelf", "notes"],
+            activeModules: ["shelf", "notes"],
+            makeRegistration: { action in
+                let registration = FakeHotKeyRegistration(action: action)
+                registrations.append(registration)
+                return registration
+            },
+            action: {}
+        )
+
+        let shortcut = try key(kVK_ANSI_1, modifiers: [.control, .command], label: "1")
+        controller.set(shortcut, for: .module("shelf"))
+        controller.setActiveModules(["notes"])
+        controller.set(shortcut, for: .module("notes"))
+
+        controller.setActiveModules(["shelf", "notes"])
+
+        let message = try #require(controller.errorMessage(for: .module("shelf")))
+        #expect(message.contains("Notes"))
+        #expect(!message.contains("another app"))
+        #expect(registrations[0].registered == nil)
+        #expect(registrations[1].registered == shortcut)
+    }
+
+    @Test func simultaneouslyReenabledModulesKeepFirstConflictWinner() throws {
+        let (defaults, suite) = try makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let shortcut = try key(kVK_ANSI_1, modifiers: [.control, .command], label: "1")
+        let data = try JSONEncoder().encode(shortcut)
+        defaults.set(data, forKey: "moduleShortcut.shelf")
+        defaults.set(data, forKey: "moduleShortcut.notes")
+
+        var registrations: [FakeHotKeyRegistration] = []
+        let controller = ShortcutController(
+            defaults: defaults,
+            knownModules: ["shelf", "notes"],
+            activeModules: [],
+            makeRegistration: { action in
+                let registration = FakeHotKeyRegistration(action: action)
+                registrations.append(registration)
+                return registration
+            },
+            action: {}
+        )
+
+        controller.setActiveModules(["shelf", "notes"])
+
+        #expect(controller.errorMessage(for: .module("shelf")) == nil)
+        let message = try #require(controller.errorMessage(for: .module("notes")))
+        #expect(message.contains("Shelf"))
+        #expect(registrations.count == 1)
+        #expect(registrations[0].registered == shortcut)
+    }
+
     @Test func recordingPausesAllShortcutsAndResumesOnStop() throws {
         let (defaults, suite) = try makeDefaults()
         defer { defaults.removePersistentDomain(forName: suite) }
