@@ -44,7 +44,7 @@ struct ClipboardHomeWidget: View {
                 HomeWidgetTile(kind: .clipboard, line: String(localized: "History off", comment: "Home clipboard widget: history is off"))
             }
         case .medium, .large:
-            VStack(alignment: .leading, spacing: size == .medium ? 2 : 4) {
+            VStack(alignment: .leading, spacing: size == .medium ? 2 : 6) {
                 HomeWidgetHeader(symbol: HomeWidgetKind.clipboard.symbol, title: HomeWidgetKind.clipboard.title) {
                     Text(Self.countText(entries.count))
                         .font(.system(size: 10, weight: .medium).monospacedDigit())
@@ -66,9 +66,9 @@ struct ClipboardHomeWidget: View {
     @ViewBuilder
     private func rows(_ entries: [ShelfClipboardEntry]) -> some View {
         let compact = size == .medium
-        let rowHeight: CGFloat = compact ? 10 : 18
-        let spacing: CGFloat = compact ? 0 : 2
-        let room = max(0, context.contentSize.height - (compact ? 16 : 18))
+        let rowHeight: CGFloat = compact ? 11 : 18
+        let spacing: CGFloat = compact ? 1 : 2
+        let room = max(0, context.contentSize.height - (compact ? 16 : 20))
         let count = max(1, Int((room + spacing) / (rowHeight + spacing)))
         VStack(alignment: .leading, spacing: spacing) {
             ForEach(entries.prefix(count)) { entry in
@@ -128,26 +128,11 @@ private struct ClipboardHomeRow: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: compact ? 3 : 6) {
-            if compact {
-                Image(systemName: kindSymbol)
-                    .font(.system(size: 6.5, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.6))
-                    .frame(width: 8)
-                    .accessibilityHidden(true)
-            } else {
-                preview
-                    .frame(width: rowHeight - 2, height: rowHeight - 2)
-            }
-            if entry.isPinned {
-                Image(systemName: "pin.fill")
-                    .font(.system(size: compact ? 5.5 : 7, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.65))
-                    .accessibilityHidden(true)
-            }
+        HStack(spacing: 6) {
+            leading
             Text(entry.item.displayName)
-                .font(.system(size: compact ? 8 : 10.5, weight: .medium))
-                .foregroundStyle(.white.opacity(0.82))
+                .font(.system(size: compact ? 9 : 11, weight: .medium))
+                .foregroundStyle(.white.opacity(0.9))
                 .lineLimit(1)
                 .truncationMode(.tail)
             Spacer(minLength: compact ? 2 : 4)
@@ -155,10 +140,11 @@ private struct ClipboardHomeRow: View {
                 actions.transition(.opacity)
             }
         }
-        .padding(.horizontal, compact ? 2 : 4)
+        .padding(.horizontal, Self.inset)
         .frame(height: rowHeight)
-        .background(.white.opacity(isHovering ? 0.1 : (compact ? 0.02 : 0.05)), in: .rect(cornerRadius: compact ? 4 : 6, style: .continuous))
-        .contentShape(.rect(cornerRadius: compact ? 4 : 6, style: .continuous))
+        .background(.white.opacity(isHovering ? 0.08 : 0), in: Self.shape)
+        .contentShape(Self.shape)
+        .padding(.horizontal, -Self.inset)
         .onHover { isHovering = $0 }
         .onTapGesture { module.clipboardTileClicked(entry) }
         .overlay {
@@ -188,6 +174,38 @@ private struct ClipboardHomeRow: View {
             Button(entry.isPinned ? String(localized: "Unpin") : String(localized: "Pin")) { module.clipboard?.togglePin(entry.id) }
             Button(String(localized: "Keep on Shelf")) { module.keepClipboardEntry(entry) }
         }
+    }
+
+    private static let inset: CGFloat = 5
+    private static let shape = RoundedRectangle(cornerRadius: HomeWidgetMetrics.cornerRadius - inset, style: .continuous)
+
+    /// The kind or image, with the pin badged on top so pinning never moves the text sideways.
+    @ViewBuilder
+    private var leading: some View {
+        Group {
+            if compact {
+                Image(systemName: kindSymbol)
+                    .font(.system(size: 7, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.7))
+                    .frame(width: 16, height: 10)
+                    .accessibilityHidden(true)
+            } else {
+                preview
+                    .frame(width: rowHeight - 2, height: rowHeight - 2)
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            if entry.isPinned {
+                Image(systemName: "pin.fill")
+                    .font(.system(size: compact ? 5 : 6.5, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.9))
+                    .shadow(color: .black.opacity(0.8), radius: 1)
+                    .offset(x: compact ? 1 : 2, y: 0)
+                    .transition(reduceMotion ? .opacity : .scale.combined(with: .opacity))
+                    .accessibilityHidden(true)
+            }
+        }
+        .animation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.3, dampingFraction: 0.7), value: entry.isPinned)
     }
 
     @ViewBuilder
