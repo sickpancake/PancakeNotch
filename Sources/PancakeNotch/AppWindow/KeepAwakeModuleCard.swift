@@ -37,6 +37,7 @@ struct KeepAwakeModuleCard: View {
 struct KeepAwakeSettingsRows: View {
     let context: AppContext
     @Bindable var settings: KeepAwakeSettings
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HairlineRows {
@@ -139,6 +140,16 @@ struct KeepAwakeSettingsRows: View {
                     .labelsHidden()
             }
             .searchTarget("keepAwake.warn")
+            if settings.warnsLowCharge {
+                SettingsRow(
+                    title: String(localized: "Show battery warnings in full screen"),
+                    subtitle: String(localized: "If the notch is hiding for a full-screen app (Notch settings), it can still show the 20% and 10% plug-in strips briefly, then hide again.")
+                ) {
+                    Toggle(String(localized: "Show battery warnings in full screen"), isOn: $settings.batteryWarningsRevealInFullScreen)
+                        .labelsHidden()
+                }
+                .transition(.opacity)
+            }
             SettingsRow(
                 title: String(localized: "If PancakeNotch quits"),
                 subtitle: String(localized: "Whether a Keep Awake you turned on comes back when PancakeNotch opens again, after an update or if you quit it. Turn back on doesn't bring it back after your Mac restarts, so it's never left on from yesterday.")
@@ -155,6 +166,7 @@ struct KeepAwakeSettingsRows: View {
             }
             .searchTarget("keepAwake.reopen")
         }
+        .animation(.easeInOut(duration: reduceMotion ? 0.15 : 0.25), value: settings.warnsLowCharge)
     }
 
     private var agentsSubtitle: String {

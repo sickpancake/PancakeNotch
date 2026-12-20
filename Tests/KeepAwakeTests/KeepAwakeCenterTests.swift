@@ -604,6 +604,14 @@ struct KeepAwakeCenterTests {
         #expect(KeepAwakeSettings(defaults: defaults).warnsLowCharge, "Saved")
     }
 
+    @Test func batteryWarningsRevealInFullScreenDefaultsOnAndPersists() {
+        #expect(settings.batteryWarningsRevealInFullScreen, "Default on")
+        settings.batteryWarningsRevealInFullScreen = false
+        #expect(!KeepAwakeSettings(defaults: defaults).batteryWarningsRevealInFullScreen, "Saved off")
+        settings.batteryWarningsRevealInFullScreen = true
+        #expect(KeepAwakeSettings(defaults: defaults).batteryWarningsRevealInFullScreen, "Saved on")
+    }
+
     @Test func aKeepAwakeBatteryStripTakesThePlaceOfTheWarning() {
         settings.batteryCutoff = 20
         var notices: [KeepAwakeNotice] = []
