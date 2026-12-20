@@ -3,7 +3,7 @@
   "toolchain": "Apple Swift 6.3.3 (swiftlang-6.3.3.1.3 clang-2100.1.1.101), SDK selected by scripts/swift.sh; Python 3.9.6",
   "sha256": {
     "Sources/NotchCore/EarAllocator.swift": "6156b64fb185c49f443085beb581e2b783eb3cee3f1e645b65b308b43ce5374d",
-    "Sources/NotchCore/NotchViewModel.swift": "20e2f023fea5f94b0fe37a52b06dde395a82c9dad12a69cf8641d33b7ab192ff",
+    "Sources/NotchCore/NotchViewModel.swift": "48eaf71dca4d06e464330ff5b4d37c6253d1e02db573a697f00d277b693e6cb4",
     "Sources/NotchCore/NotchModule.swift": "cc2778f5acd8682eaf2a526b1bb75eb2f483114b9dad7d0b55d7da884ba1cf75",
     "Sources/ModuleNowPlaying/NowPlayingModule.swift": "b1599483732990622ad350de5ddd2f7d2d1cbe01876226bd4b8c3092f133338d",
     "Sources/ModuleTimer/TimerModule.swift": "41d572d685ee9161bae234f5eafb30b5370dd6b96fd60eb011576af6ae198dfb",

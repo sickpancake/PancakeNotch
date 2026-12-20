@@ -1993,7 +1993,8 @@ public final class NotchViewModel {
         if closing { library.tileOrder = nil }
         if opening {
             // The window fit below has to know the foot is there before the opening spring starts.
-            layout.showsMissedPeekStrip = !peekHistoryForStrip.isEmpty
+            let showFoot = !peekHistoryForStrip.isEmpty
+            if layout.showsMissedPeekStrip != showFoot { layout.showsMissedPeekStrip = showFoot }
             peekHistoryWasShown = peekHistoryWasShown || layout.showsMissedPeekStrip
         }
         transitionID += 1
@@ -2005,7 +2006,7 @@ public final class NotchViewModel {
             // A taller panel and the missed-peeks foot shrink along with the close.
             if closing {
                 layout.panelHeight = .regular
-                layout.showsMissedPeekStrip = false
+                if layout.showsMissedPeekStrip { layout.showsMissedPeekStrip = false }
             }
         } completion: { [weak self] in
             // Shrink only after the latest animation, so an earlier one can't clip a newer one.
