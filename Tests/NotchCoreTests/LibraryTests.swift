@@ -389,7 +389,7 @@ struct LibraryTests {
         model.toggleLibrary()
         let before = model.libraryEntries.map(\.id)
         #expect(model.toggleFavorite("notes"))
-        #expect(model.arrangement.order == ["nowPlaying", "shelf", "notes", "agents", "aiUsage", "timer", "keepAwake", "calendar"])
+        #expect(model.arrangement.order == ["nowPlaying", "shelf", "notes", "agents", "aiUsage", "timer", "keepAwake", "calendar", "github"])
         #expect(model.libraryEntries.map(\.id) == before)
         model.toggleLibrary()
         model.toggleLibrary()

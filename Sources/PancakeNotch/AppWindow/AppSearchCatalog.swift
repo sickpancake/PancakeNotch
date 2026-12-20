@@ -113,6 +113,7 @@ enum AppSearchCatalog {
         case "keepAwake": String(localized: "caffeine, caffeinate, coffee, stay awake, no sleep", comment: "Other names for the Keep Awake module in the search, separated by commas")
         case "notes": String(localized: "memo, to-do, todo, notepad", comment: "Other names for the Notes module in the search, separated by commas")
         case "calendar": String(localized: "meetings, events, schedule, agenda", comment: "Other names for the Calendar module in the search, separated by commas")
+        case "github": String(localized: "pull requests, PRs, issues, reviews, checks, code", comment: "Other names for the GitHub module in the search, separated by commas")
         default: ""
         }
     }
@@ -315,6 +316,13 @@ enum AppSearchCatalog {
 
             moduleSetting("calendar.practice", String(localized: "Practice day"),
                           String(localized: "restart practice day, sample calendar, design sync", comment: "Search words")),
+
+            moduleSetting("github.account", String(localized: "GitHub account"),
+                          String(localized: "connect, sign in, GitHub CLI, gh, token", comment: "Search words")),
+            moduleSetting("github.count", String(localized: "Show a count beside the notch"),
+                          String(localized: "ear, badge, review count, checks, merged", comment: "Search words")),
+            moduleSetting("github.alerts", String(localized: "Tell me when"),
+                          String(localized: "notifications, review requested, checks fail, merged, mentioned, popup", comment: "Search words")),
 
             moduleSetting("notes.shelfText", String(localized: "Text dropped on the Shelf"),
                           String(localized: "txt, markdown, md, drop text", comment: "Search words")),

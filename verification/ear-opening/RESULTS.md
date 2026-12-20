@@ -21,7 +21,7 @@ of the application or a substitute for live usability testing.
   before each valid ear/center/strip probe; events include alert changes, Shelf badges, ranking,
   swapped sides, removal, and strips. These are synchronous API histories, not exhaustive
   asynchronous schedules.
-- All seven migrated adapter classes declare content matching the real views they provide.
+- All eight migrated adapter classes declare content matching the real views they provide.
 - The existing interaction regressions pass, including click-only, hover, music yielding,
   Home lifecycle, Timer settings, and Keep Awake ear behavior.
 

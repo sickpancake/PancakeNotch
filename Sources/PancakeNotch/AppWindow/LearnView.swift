@@ -6,6 +6,7 @@ import ModuleShelf
 import ModuleKeepAwake
 import ModuleNotes
 import ModuleCalendar
+import ModuleGitHub
 import ModuleTimer
 import TimerCore
 import NotchCore
@@ -138,6 +139,8 @@ struct LessonPlayer: View {
     @State private var notes: NotesModule?
     /// A practice calendar with made-up events (the Calendar lesson).
     @State private var calendar: CalendarModule?
+    /// Practice pull requests and issues (the GitHub lesson).
+    @State private var github: GitHubModule?
     @State private var practiceFiles: [URL] = []
     @State private var shortcutHint: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -170,11 +173,12 @@ struct LessonPlayer: View {
     private var usesKeepAwake: Bool { lesson.id == .keepAwake }
     private var usesNotes: Bool { lesson.id == .notes }
     private var usesCalendar: Bool { lesson.id == .calendar }
+    private var usesGitHub: Bool { lesson.id == .github }
 
     /// What the practice notch holds: the pretend player first (Now Playing lesson), then the Shelf;
     /// the Agents and AI Usage lessons have only their own.
     private var practiceModules: [any NotchModule] {
-        [nowPlaying?.module as (any NotchModule)?, practice?.module, agents, usage, timer, keepAwake, notes, calendar].compactMap { $0 }
+        [nowPlaying?.module as (any NotchModule)?, practice?.module, agents, usage, timer, keepAwake, notes, calendar, github].compactMap { $0 }
     }
 
     private var hint: String? {
@@ -185,6 +189,7 @@ struct LessonPlayer: View {
         if usesTimer { return String(localized: "A practice timer: your real timer and stopwatch aren't touched.") }
         if usesKeepAwake { return String(localized: "A practice Keep Awake: it doesn't keep your Mac awake.") }
         if usesCalendar { return String(localized: "A practice calendar: the events are made up, your calendars aren't read, and Join opens nothing.") }
+        if usesGitHub { return String(localized: "Practice GitHub: the pull requests and issues are made up, and Open opens nothing.") }
         if usesNotes { return String(localized: "Practice notes: they're made up, and your real notes aren't touched.") }
         if usesHome { return String(localized: "A practice Home with the default widgets: your own Home and modules aren't touched.") }
         return nil
@@ -222,6 +227,8 @@ struct LessonPlayer: View {
         .onDisappear(perform: stop)
         .onChange(of: runner.stepIndex) { stepChanged() }
         .onChange(of: calendar?.center.joined) { stepChanged() }
+        .onChange(of: github?.page) { _, page in if page == .issues { runner.receive(.githubPageSwitched) } }
+        .onChange(of: github?.center.openedURLs) { _, opened in if opened?.isEmpty == false { runner.receive(.githubOpened) } }
         .onChange(of: shortcuts.shortcut != nil) { stepChanged() }
         .onChange(of: runner.justTicked) { _, ticked in
             guard let ticked, let step = lesson.steps.first(where: { $0.id == ticked }) else { return }
@@ -336,6 +343,7 @@ struct LessonPlayer: View {
         notes = nil
         calendar?.center.stop()
         calendar = nil
+        github = nil
     }
 
     private func restart() {
@@ -374,6 +382,10 @@ struct LessonPlayer: View {
         }
         if usesCalendar {
             calendar = CalendarModule.practice()
+            return
+        }
+        if usesGitHub {
+            github = GitHubModule.practice()
             return
         }
         if usesNotes {
@@ -460,6 +472,12 @@ struct LessonPlayer: View {
         // A quick Join can happen during the pause after ticking the first step.
         if step.signal == .calendarJoined, calendar?.center.joined.isEmpty == false {
             runner.receive(.calendarJoined)
+        }
+        if step.signal == .githubPageSwitched, github?.page == .issues {
+            runner.receive(.githubPageSwitched)
+        }
+        if step.signal == .githubOpened, github?.center.openedURLs.isEmpty == false {
+            runner.receive(.githubOpened)
         }
         if step.signal == .shortcutSet, shortcuts.shortcut != nil {
             runner.receive(.shortcutSet)

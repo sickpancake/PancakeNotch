@@ -11,11 +11,11 @@ public enum HomeWidgetSize: String, Codable, CaseIterable, Sendable, Comparable 
 
 /// The gallery order and the options each widget offers.
 public enum HomeWidgetKind: String, Codable, CaseIterable, Sendable, Identifiable {
-    case nowPlaying, timer, stopwatch, agents, aiUsage, shelf, keepAwake, notes, nextEvent, agenda, allModules, clock, battery, statistics
+    case nowPlaying, timer, stopwatch, agents, aiUsage, shelf, keepAwake, notes, github, nextEvent, agenda, allModules, clock, battery, statistics
     public var id: String { rawValue }
     public var moduleID: String? {
         switch self {
-        case .nowPlaying, .agents, .aiUsage, .shelf, .keepAwake, .notes: rawValue
+        case .nowPlaying, .agents, .aiUsage, .shelf, .keepAwake, .notes, .github: rawValue
         case .timer, .stopwatch: "timer"
         case .nextEvent, .agenda: "calendar"
         default: nil
@@ -45,6 +45,7 @@ public enum HomeWidgetKind: String, Codable, CaseIterable, Sendable, Identifiabl
         case .shelf: String(localized: "Shelf", comment: "Home widget name")
         case .keepAwake: String(localized: "Keep Awake", comment: "Home widget name")
         case .notes: String(localized: "Notes", comment: "Home widget name")
+        case .github: String(localized: "GitHub", comment: "Home widget name")
         case .nextEvent: String(localized: "Next Event", comment: "Home widget name")
         case .agenda: String(localized: "Agenda", comment: "Home widget name")
         case .allModules: String(localized: "All Modules", comment: "Home widget name")
@@ -63,6 +64,7 @@ public enum HomeWidgetKind: String, Codable, CaseIterable, Sendable, Identifiabl
         case .shelf: "tray"
         case .keepAwake: "cup.and.saucer"
         case .notes: "note.text"
+        case .github: "arrow.triangle.pull"
         case .nextEvent: "calendar"
         case .agenda: "list.bullet.rectangle"
         case .allModules: "square.grid.2x2"
@@ -97,6 +99,8 @@ extension HomeWidgetKind {
                                 comment: "Words that find the Keep Awake widget in the Home widget search, separated by commas")
         case .notes: String(localized: "notes, text, write, memo, reminder, later, list, to-do, todo, ideas, txt",
                             comment: "Words that find the Notes widget in the Home widget search, separated by commas")
+        case .github: String(localized: "GitHub, pull request, PR, issue, review, checks, code",
+                             comment: "Words that find the GitHub widget in the Home widget search, separated by commas")
         case .nextEvent: String(localized: "calendar, meeting, event, schedule, join, call, Zoom, Meet, Teams, FaceTime",
                                 comment: "Words that find the Next Event widget in the Home widget search, separated by commas")
         case .agenda: String(localized: "calendar, meetings, events, schedule, today, day",

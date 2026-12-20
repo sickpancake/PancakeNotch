@@ -5,6 +5,7 @@ so write them for people using the app: short, plain, no code talk.
 
 ## Unreleased
 
+- **Track GitHub in the notch.** See pull requests waiting for your review, your own pull requests with checks and review state, and assigned or mentioned issues. GitHub uses the GitHub CLI's sign-in, starts off, and has Home widgets, settings, practice rows and a Learn lesson.
 - **Calendar (practice preview).** Try a countdown, meeting reminders and a sample agenda under **Modules** or **Learn**. Join marks a sample meeting as joined without opening a call. Calendar starts off and doesn't read your calendars.
 - **Named timers show beside the notch.** When the timer ending soonest has a name, its name appears above the time beside the notch, including while paused and in End time mode.
 - **Copy Shelf file paths with ⌥⌘C.** Select files in the Shelf and press ⌥⌘C to copy their paths, one per line.

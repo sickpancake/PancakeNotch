@@ -1,4 +1,5 @@
 import AgentsCore
+import NotchCore
 import SwiftUI
 
 /// Two letters on a gray disc: the same gray for the same account.

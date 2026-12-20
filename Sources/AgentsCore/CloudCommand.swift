@@ -1,29 +1,35 @@
 import Foundation
 import os
 
-/// Runs a coding service's own command-line tool for a moment (issue #55): `gh agent-task list` and
-/// `gh pr checks` for GitHub. Each tool uses its own sign-in, so
-/// PancakeNotch never sees a token. Blocking, so it runs on a background queue.
-enum CloudCommand {
+/// Runs the GitHub CLI for a moment: coding-agent tasks and checks (issue #55), and GitHub's
+/// pull requests and issues (issue #98). The CLI uses its own sign-in, so PancakeNotch never sees
+/// a token. Blocking, so it runs on a background queue.
+public enum CloudCommand {
     /// How long a tool gets to answer before it's stopped.
-    static let timeout: TimeInterval = 20
+    public static let timeout: TimeInterval = 20
 
     /// What a run gives back: its exit status and what it printed.
-    struct Output: Equatable, Sendable {
-        var status: Int32
-        var data: Data
+    public struct Output: Equatable, Sendable {
+        public var status: Int32
+        public var data: Data
         /// The start of what it printed as errors: tells a tool that's too old from one that's signed out.
-        var message = ""
+        public var message = ""
+
+        public init(status: Int32, data: Data, message: String = "") {
+            self.status = status
+            self.data = data
+            self.message = message
+        }
     }
 
-    enum Program: String, Sendable {
+    public enum Program: String, Sendable {
         case gh
     }
 
     /// Runs `program` with `arguments`; nil when the program isn't installed or couldn't start.
-    typealias Run = @Sendable (Program, [String]) async -> Output?
+    public typealias Run = @Sendable (Program, [String]) async -> Output?
 
-    static let live: Run = { program, arguments in
+    public static let live: Run = { program, arguments in
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .utility).async {
                 continuation.resume(returning: run(program, arguments))
@@ -41,7 +47,7 @@ enum CloudCommand {
     }
 
     /// Runs `binary` to its end or `timeout`; nil when it couldn't start.
-    static func launch(_ binary: URL, _ arguments: [String], environment: [String: String], timeout: TimeInterval = timeout) -> Output? {
+    public static func launch(_ binary: URL, _ arguments: [String], environment: [String: String], timeout: TimeInterval = timeout) -> Output? {
         let process = Process()
         process.executableURL = binary
         process.arguments = arguments
@@ -77,7 +83,7 @@ enum CloudCommand {
     }
 
     /// Find the tool directly in supported install locations.
-    static func binary(_ program: Program, home: URL) -> URL? {
+    public static func binary(_ program: Program, home: URL) -> URL? {
         switch program {
         case .gh: ghBinary(in: ghFolders(home: home))
         }

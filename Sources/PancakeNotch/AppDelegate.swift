@@ -1,7 +1,9 @@
 import AgentsCore
 import AppKit
 import CalendarCore
+import GitHubCore
 import ModuleCalendar
+import ModuleGitHub
 import KeepAwakeCore
 import NotesCore
 import Learn
@@ -123,6 +125,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let calendar = CalendarCenter()
     /// Exists only while Calendar is switched on.
     private var calendarModule: CalendarModule?
+    private let githubSettings = GitHubSettings()
+    /// GitHub pull requests and issues, read through the GitHub CLI only while GitHub is switched on.
+    private lazy var github = GitHubCenter(settings: githubSettings)
+    /// Exists only while GitHub is switched on.
+    private var githubModule: GitHubModule?
     private var loadedNotesStore: NotesStore?
     /// Load once when Notes or the app window first needs it.
     private var notesStore: NotesStore {
@@ -175,6 +182,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             notesSettings: notesSettings,
             notesStore: notesStore,
             calendarSettings: calendarSettings,
+            githubSettings: githubSettings,
+            github: github,
             makeLiveModules: { [weak self] in self?.makeLiveModules() ?? [] },
             screenshots: screenshots
         )
@@ -316,6 +325,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if timerModule != nil { timers.stop() }
         // macOS drops the power hold with the process anyway; this makes it immediate.
         if keepAwakeModule != nil { keepAwake.stop() }
+        if githubModule != nil { github.stop() }
         loadedNotesStore?.waitForWrites()
         statistics.waitForWrites()
     }
@@ -407,6 +417,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             modules.append(notes)
         }
         if calendarSettings.isEnabled { modules.append(CalendarModule(center: calendar, presents: false)) }
+        if githubSettings.isEnabled { modules.append(GitHubModule(center: github, peeks: false)) }
         observeWork()
         return modules
     }
@@ -414,10 +425,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Creates each module while it's switched on and drops it when it's off (Now Playing's helper
     /// stops; the Shelf takes no drops). Runs again whenever a switch changes (no polling).
     private func observeModules() {
-        let (nowPlayingOn, shelfOn, agentsOn, usageOn, accountFolders, timerOn, keepAwakeOn, notesOn, calendarOn) = withObservationTracking {
+        let (nowPlayingOn, shelfOn, agentsOn, usageOn, accountFolders, timerOn, keepAwakeOn, notesOn, calendarOn, githubOn) = withObservationTracking {
             (nowPlayingSettings.isEnabled, shelfSettings.isEnabled, agentsSettings.agentsEnabled,
              agentsSettings.usageEnabled, agentsSettings.addedFolders, timerSettings.isEnabled, keepAwakeSettings.isEnabled,
-             notesSettings.isEnabled, calendarSettings.isEnabled)
+             notesSettings.isEnabled, calendarSettings.isEnabled, githubSettings.isEnabled)
         } onChange: { [weak self] in
             Task { @MainActor in self?.observeModules() }
         }
@@ -513,10 +524,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             calendarModule = nil
             calendar.stop()
         }
+        if githubOn {
+            if githubModule == nil {
+                github.start()
+                githubModule = GitHubModule(center: github)
+            }
+        } else if githubModule != nil {
+            githubModule = nil
+            github.stop()
+        }
         devinCloud.follow(agents: agentsModule == nil ? nil : agents, usage: usageModule == nil ? nil : usage)
         cloudAgents.follow(agents: agentsModule == nil ? nil : agents)
         notchController.modules = [nowPlayingModule as (any NotchModule)?, shelf, agentsModule, usageModule, timerModule, keepAwakeModule,
-                                   notesModule, calendarModule]
+                                   notesModule, calendarModule, githubModule]
             .compactMap { $0 }
         observeWork(startsTail: !(hadWorkModules.0 && agentsModule == nil) && !(hadWorkModules.1 && shelf == nil))
         menuBar.updateIcon()
@@ -625,6 +645,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let calendarURL = URL(fileURLWithPath: url.deletingPathExtension().path + "-calendar.png")
             try NotchSnapshot.write(geometry: geometry, to: calendarURL, includesStates: false,
                                     moduleRows: { CalendarSnapshot.models(layout: $0) { [NowPlayingSnapshot.module()] } })
+            // GitHub on its own sheet too ("notch-github.png").
+            let githubURL = URL(fileURLWithPath: url.deletingPathExtension().path + "-github.png")
+            try NotchSnapshot.write(geometry: geometry, to: githubURL, includesStates: false,
+                                    moduleRows: { GitHubSnapshot.models(layout: $0) { [NowPlayingSnapshot.module()] } })
             // The Library on its own sheet too ("notch-library.png", ADR-0045).
             let libraryURL = URL(fileURLWithPath: url.deletingPathExtension().path + "-library.png")
             try NotchSnapshot.write(geometry: geometry, to: libraryURL, includesStates: false,

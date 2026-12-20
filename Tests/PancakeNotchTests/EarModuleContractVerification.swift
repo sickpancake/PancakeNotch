@@ -1,6 +1,7 @@
 import AppKit
 import AgentsCore
 import ModuleAgents
+import ModuleGitHub
 import ModuleKeepAwake
 import ModuleNowPlaying
 import ModuleShelf
@@ -18,7 +19,7 @@ struct EarModuleContractVerification {
             NowPlayingModule(center: .practice()), shelf.module, ShelfPreviewModule(),
             AgentsModule(center: .practiceEmpty(), peeks: false),
             AIUsageModule(center: .practiceEmpty(), peeks: false),
-            TimerSnapshot.module(), KeepAwakeSnapshot.module()
+            TimerSnapshot.module(), KeepAwakeSnapshot.module(), GitHubModule.practice()
         ]
         let layout = NotchLayout(geometry: .simulated(in: CGRect(x: 0, y: 0, width: 1512, height: 982)))
         for module in modules {
