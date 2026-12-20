@@ -6,25 +6,24 @@ so write them for people using the app: short, plain, no code talk.
 ## Unreleased
 
 - **Power: your Mac's battery in the notch.** Show the charge beside the notch always, only on battery, only below a chosen percent, or never. Open Power for the charge ring, source, time estimate when macOS has one, battery condition and Low Power Mode; Home's Battery widget opens it.
-- **Battery warnings in full screen.** Keep Awake's 20% and 10% plug-in strips can now appear briefly over full-screen apps, with a toggle under Keep Awake settings.
-- **Calendar (practice preview).** Try a countdown, meeting reminders and a sample agenda under **Modules** or **Learn**. Join marks a sample meeting as joined without opening a call. Calendar starts off and doesn't read your calendars.
-- **Named timers show beside the notch.** When the timer ending soonest has a name, its name appears above the time beside the notch, including while paused and in End time mode.
-- **Copy Shelf file paths with ⌥⌘C.** Select files in the Shelf and press ⌥⌘C to copy their paths, one per line.
-- **See hidden modules beside the notch.** Rest the pointer on the **+n** count to list the active modules that didn't fit, and click one to open it straight away.
-- **Search Clipboard history.** Filter recent copies in the Shelf's Clipboard row with ⌘F, move through matches with ↑/↓, press Return to copy, and Esc to clear. Toggle it in Shelf settings.
-- **Drag Home widgets across pages at the edge.** While editing Home, hold a dragged widget near the top or bottom edge of the notch (or the left or right edge in the Home editor) to turn to the next or previous page and drop it there.
-- **Double-click a Home widget to resize it.** In the Home editor, double-click any widget tile to step through its sizes, with Undo support.
-- **Long song titles scroll in Now Playing.** Overflowing track titles gently glide across the open player, Home widgets, and song peek strip instead of cutting off; Reduce Motion keeps them static.
-- **Open Settings from the menu bar.** Click the PancakeNotch menu bar icon and choose Settings… to jump straight to General settings.
-- **Jump straight to a module.** Set a global shortcut for any active module under Keyboard settings. It opens the notch on that module, switches to it when another page is open, or closes the notch when you're already there.
-- **Keep Awake shows time left beside the notch.** Timed Keep Awake sessions now display the rounded remaining time (like `25m` or `2h`) next to the dial when the spot has room, and fall back to the dial alone when sharing space.
-- **See when Shelf items will auto-clear.** With auto-clear turned on, unpinned tiles show a small countdown badge in the corner (`2d`, `12h`, or `soon`); pinned items keep their pin mark instead.
-- **Pinned copies stay after you quit.** Copies you pin in the Shelf's Clipboard row are still there when PancakeNotch opens again. Unpinned ones are still forgotten, and turning off Remember what I copy forgets pinned ones too.
-- **Right-click recent copies.** In the Shelf's Clipboard row, right-click a copy to copy it again, pin it, keep it on the Shelf, AirDrop it, or open a copied link.
-- **Disconnecting asks once more.** Removing a usage hub or cloud account's key now takes a second click, and VoiceOver announces the confirmation.
+
+## 0.8.0
+
+**This is a beta.** PancakeNotch is still being tested, so expect bugs: some things may not work as they should yet. If something goes wrong, please report it on GitHub.
+
 - **Themes: Frosted and Liquid Glass.** Under Notch › Theme, pick Frosted (matte black fading into a soft blur of what's behind) or Liquid Glass (macOS 26 or later; older Macs get Frosted) for the open notch and the PancakeNotch window. Monochrome stays the default, the closed notch stays black, and Reduce transparency or Increase contrast keeps everything solid.
+- **Jump straight to a module.** Set a global shortcut for any active module under Keyboard settings. It opens the notch on that module, switches to it when another page is open, or closes the notch when you're already there.
+- **Calendar (practice preview).** Try a countdown, meeting reminders and a sample agenda under **Modules** or **Learn**. Join marks a sample meeting as joined without opening a call. Calendar starts off and doesn't read your calendars.
+- **Battery warnings in full screen.** Keep Awake's 20% and 10% plug-in strips can now appear briefly over full-screen apps, with a toggle under Keep Awake settings.
+- **More at a glance beside the notch.** The timer ending soonest shows its name when it has one, timed Keep Awake sessions show rounded time left, and the **+n** count lists the hidden active modules so you can open one directly.
+- **Long song titles scroll in Now Playing.** Overflowing track titles gently glide across the open player, Home widgets, and song peek strip instead of cutting off; Reduce Motion keeps them static.
+- **Clipboard history is easier to reuse.** Search recent copies with ⌘F, move through matches with ↑/↓, press Return to copy, and Esc to clear. Right-click a copy to copy it again, pin it, keep it on the Shelf, AirDrop it, or open a copied link. Pinned copies stay after you quit; unpinned ones are still forgotten, and turning off Remember what I copy forgets pinned ones too.
+- **Copy Shelf file paths with ⌥⌘C.** Select files in the Shelf and press ⌥⌘C to copy their paths, one per line.
+- **See when Shelf items will auto-clear.** With auto-clear turned on, unpinned tiles show a small countdown badge in the corner (`2d`, `12h`, or `soon`); pinned items keep their pin mark instead.
 - **Send a note to the Shelf.** In Notes, click Send to Shelf above a note, or right-click it in the list, to put a copy on the Shelf as a Markdown file named after its first line. Drag it into an email or chat, AirDrop it or convert it like any file, and click Undo to take it back off.
-- **CLIProxyAPI accounts can disconnect in AI Usage.** A linked account in Hubs now has a two-click Disconnect, and the usage hub form uses PancakeNotch's monochrome controls.
+- **Home editing is quicker.** While editing Home, hold a dragged widget near the top or bottom edge of the notch (or the left or right edge in the Home editor) to turn pages. In the Home editor, double-click any widget tile to step through its sizes, with Undo support.
+- **Open Settings from the menu bar.** Click the PancakeNotch menu bar icon and choose Settings… to jump straight to General settings.
+- **Disconnecting asks once more.** Removing a usage hub or cloud account's key now takes a second click, and VoiceOver announces the confirmation. Linked CLIProxyAPI accounts in AI Usage have a two-click Disconnect too.
 
 ## 0.7.0
 

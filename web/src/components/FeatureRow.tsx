@@ -14,19 +14,21 @@ type Feature = { title: string; line: string; art: ReactNode; top?: boolean; fre
 const FEATURES: Feature[] = [
   { title: 'Now Playing', line: 'Music from any app: the cover and sound bars beside the notch, the controls inside.', art: <NowPlayingArt />, top: true },
   { title: 'Library', line: 'Every module in one place, a swipe from Home. Search, star favorites, open any one.', art: <LibraryArt /> },
-  { title: 'Notes', line: 'Jot things down right in the notch. Pin, search with ⌘F, and press ⌘N for the next one.', art: <NotesArt />, fresh: true },
-  { title: 'Shelf', line: 'Drop files right at the top edge, or paste them. Double-click or press ⌘O to open one.', art: <ShelfArt />, fresh: true },
+  { title: 'Notes', line: 'Jot things down right in the notch. Pin, search with ⌘F, or send one to the Shelf.', art: <NotesArt /> },
+  { title: 'Shelf', line: 'Drop files right at the top edge, paste them, or reuse clipboard history with ⌘F and right-click.', art: <ShelfArt />, fresh: true },
+  { title: 'Calendar', line: 'A practice preview: a countdown, meeting reminders and a sample agenda. It starts off.', art: <CalendarArt />, fresh: true },
   { title: 'Convert', line: 'Turn pictures, PDFs, sound and video into another format in one click.', art: <ConvertArt /> },
-  { title: 'Timers and Stopwatch', line: 'Name several timers or keep laps. Each shades to yellow, orange, then red as it runs out.', art: <TimerArt />, top: true },
-  { title: 'Keep Awake', line: 'Keep your Mac and its screen awake while your agents work.', art: <KeepAwakeArt /> },
-  { title: 'Agents', line: 'Claude Code, Codex, Cursor and Devin, plus cloud agents from Devin, Grok Build and Copilot.', art: <AgentsArt />, fresh: true },
-  { title: 'AI Usage', line: 'Claude and Codex limits, Devin ACUs, and quota accounts from connected usage hubs.', art: <UsageArt />, fresh: true },
-  { title: 'Home', line: 'Every module as a widget, in the open notch. It opens on the page you were last on.', art: <MenuArt />, fresh: true },
-  { title: 'Window search', line: 'Press ⌘K in the PancakeNotch window to find any setting, module, lesson or Help topic.', art: <WindowSearchArt />, fresh: true },
+  { title: 'Timers and Stopwatch', line: 'Name several timers or keep laps. The one ending soonest shows its name beside the notch.', art: <TimerArt />, top: true },
+  { title: 'Keep Awake', line: 'Keep your Mac and its screen awake while your agents work. Battery warnings can appear in full screen.', art: <KeepAwakeArt />, fresh: true },
+  { title: 'Agents', line: 'Claude Code, Codex, Cursor and Devin, plus cloud agents from Devin, Grok Build and Copilot.', art: <AgentsArt /> },
+  { title: 'AI Usage', line: 'Claude and Codex limits, Devin ACUs, and quota accounts from connected usage hubs.', art: <UsageArt /> },
+  { title: 'Home', line: 'Every module as a widget. Drag across an edge to turn pages, or double-click one to resize it.', art: <MenuArt />, fresh: true },
+  { title: 'Window search', line: 'Press ⌘K in the PancakeNotch window to find any setting, module, lesson or Help topic.', art: <WindowSearchArt /> },
   { title: 'Statistics', line: 'What you listen to, and how light the app stays.', art: <StatsArt /> },
   { title: 'Full screen', line: 'Steps aside while you watch a video.', art: <FullScreenArt /> },
+  { title: 'Themes', line: 'Frosted or Liquid Glass for the open notch and window. Monochrome stays the default.', art: <ThemesArt />, fresh: true },
   { title: 'Reduce motion', line: 'Fades instead of springs and still sound bars. Follows your Mac’s setting too.', art: <ReduceMotionArt /> },
-  { title: 'Your shortcut', line: 'Open it from the keyboard, with keys you choose.', art: <ShortcutArt /> },
+  { title: 'Your shortcut', line: 'Open it from the keyboard, or jump straight to a module with keys you choose.', art: <ShortcutArt />, fresh: true },
   { title: 'Open on click', line: 'Rather it opened only when you click? One switch.', art: <ClickArt />, top: true },
 ]
 
@@ -354,6 +356,22 @@ function FullScreenArt() {
   )
 }
 
+/** The open notch fading from solid black into the soft Frosted theme. */
+function ThemesArt() {
+  return (
+    <div aria-hidden="true" className="flex flex-col items-center">
+      <span className="block h-8 w-40 rounded-b-2xl bg-gradient-to-b from-black via-black/80 to-white/18 ring-1 ring-white/10" />
+      <span className="mt-4 flex gap-2">
+        {['Mono', 'Frosted', 'Glass'].map((name, i) => (
+          <span key={name} className={cn('grid h-6 place-items-center rounded-full px-2.5 text-[10px] leading-none font-semibold', i === 1 ? 'bg-white text-black' : 'bg-[#1f1f1f] text-ink')}>
+            {name}
+          </span>
+        ))}
+      </span>
+    </div>
+  )
+}
+
 function ShortcutArt() {
   return (
     <div className="flex items-center gap-2.5">
@@ -363,6 +381,23 @@ function ShortcutArt() {
         </kbd>
       ))}
       <kbd className="grid h-12 w-24 place-items-center rounded-xl bg-[#1f1f1f] font-sans text-sm text-ink ring-1 ring-white/10">Space</kbd>
+    </div>
+  )
+}
+
+/** Calendar's practice day: a date tile, a countdown and one meeting row. */
+function CalendarArt() {
+  return (
+    <div aria-hidden="true" className={cn('flex w-[14rem] items-center gap-3 rounded-2xl p-3.5', SURFACE)}>
+      <div className="w-16 flex-none overflow-hidden rounded-xl bg-[#1f1f1f] ring-1 ring-white/10">
+        <div className="grid h-5 place-items-center bg-white/12 text-[10px] leading-none font-semibold text-ink">Fri</div>
+        <div className="grid h-12 place-items-center text-2xl font-semibold text-ink">19</div>
+      </div>
+      <div className="min-w-0 flex-1 space-y-2.5">
+        <span className="block h-2 w-20 rounded-full bg-white/65" />
+        <span className="block h-1.5 w-full rounded-full bg-white/18" />
+        <span className="grid h-6 w-24 place-items-center rounded-full bg-white text-[11px] leading-none font-semibold text-black">Join</span>
+      </div>
     </div>
   )
 }
