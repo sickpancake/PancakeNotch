@@ -15,13 +15,14 @@
     {
       "slug": "notch",
       "title": "The notch",
-      "blurb": "Opening the notch, what shows beside it, Home, the Library, shortcuts and motion.",
+      "blurb": "Opening the notch, what shows beside it, Home, the Library, shortcuts, themes and motion.",
       "pages": [
         { "slug": "not-showing", "id": "notch-not-showing", "title": "The notch doesn't show or open", "description": "Quick checks, and why it hides in full screen." },
         { "slug": "beside-the-notch", "id": "beside-the-notch", "title": "What shows beside the notch", "description": "Which modules get the two spots, and in what order." },
         { "slug": "home", "id": "home", "title": "Home and widgets", "description": "Use, arrange and edit Home's widgets." },
         { "slug": "library", "id": "library", "title": "A module isn't in the bar (the Library)", "description": "Find every module, and choose your favorites." },
         { "slug": "shortcut", "id": "shortcut", "title": "Keyboard shortcut", "description": "Open and close the notch from any app." },
+        { "slug": "themes", "id": "themes", "title": "Themes", "description": "Monochrome, Frosted and Liquid Glass." },
         { "slug": "reduce-motion", "id": "reduce-motion", "title": "Reduce motion", "description": "Calmer fades instead of springs and bounces." }
       ]
     },

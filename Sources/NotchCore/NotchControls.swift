@@ -31,6 +31,7 @@ public struct NotchPill: View {
     var prominent = false
     let action: () -> Void
     @State private var isHovered = false
+    @Environment(\.hasFrostedSurfaces) private var frosted
 
     public init(title: String, symbol: String? = nil, prominent: Bool = false, action: @escaping () -> Void) {
         self.title = title
@@ -53,7 +54,10 @@ public struct NotchPill: View {
             .foregroundStyle(prominent ? .black : .white)
             .padding(.horizontal, 11)
             .frame(height: 24)
-            .background(prominent ? .white.opacity(isHovered ? 0.88 : 1) : .white.opacity(isHovered ? 0.2 : 0.13), in: Capsule())
+            .background(prominent ? AnyShapeStyle(.white.opacity(isHovered ? 0.88 : 1))
+                        : frosted ? AnyShapeStyle(FrostedFill(isHovered: isHovered))
+                        : AnyShapeStyle(.white.opacity(isHovered ? 0.2 : 0.13)), in: Capsule())
+            .overlay { if frosted, !prominent { Capsule().strokeBorder(.white.opacity(0.12)) } }
             .contentShape(Capsule())
             .animation(.easeOut(duration: 0.15), value: isHovered)
         }
@@ -70,6 +74,7 @@ public struct NotchRoundButton: View {
     var size: CGFloat = 36
     let action: () -> Void
     @State private var isHovered = false
+    @Environment(\.hasFrostedSurfaces) private var frosted
 
     public init(symbol: String, label: String, prominent: Bool = false, size: CGFloat = 36, action: @escaping () -> Void) {
         self.symbol = symbol
@@ -86,7 +91,10 @@ public struct NotchRoundButton: View {
                 .motionContentTransition(.symbolEffect(.replace))
                 .foregroundStyle(prominent ? .black : .white)
                 .frame(width: size, height: size)
-                .background(prominent ? .white.opacity(isHovered ? 0.88 : 1) : .white.opacity(isHovered ? 0.2 : 0.13), in: Circle())
+                .background(prominent ? AnyShapeStyle(.white.opacity(isHovered ? 0.88 : 1))
+                        : frosted ? AnyShapeStyle(FrostedFill(isHovered: isHovered))
+                        : AnyShapeStyle(.white.opacity(isHovered ? 0.2 : 0.13)), in: Circle())
+            .overlay { if frosted, !prominent { Circle().strokeBorder(.white.opacity(0.12)) } }
                 .contentShape(Circle())
                 .animation(.easeOut(duration: 0.15), value: isHovered)
         }

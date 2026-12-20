@@ -30,6 +30,52 @@ The only colour allowed:
 
 App icons shown in the notch (the playing app, the media apps menu) are drawn **in grey**, not in colour.
 
+### Themes
+
+Monochrome is the default and the look every rule in this guide describes. A theme (`NotchTheme`,
+`Sources/NotchCore/NotchTheme.swift`, picked under Notch › Theme) only swaps the **surface behind**
+the open notch and the app window for `ThemeBackdrop`; text and controls stay white on dark. Home cards add a dark backing to keep muted labels readable over white windows.
+
+| Theme | Open notch | App window |
+| --- | --- | --- |
+| Monochrome | `Color.black` | `AppPalette.background` / `sidebar` |
+| Frosted | Matte black at the cutout fading evenly, top to bottom, into a pale blur of the desktop; Home cards, notch buttons and module pages carry the same fade (`FrostedFill`) | The same blur behind the page and sidebar at 35% |
+| Liquid Glass | `NSGlassEffectView` (macOS 26); Frosted on older Macs | Same glass behind the page and sidebar |
+
+- The closed notch, the compact notch and its ears are **pure black in every theme**.
+- Reduce transparency or Increase contrast draws every theme as Monochrome; the choice is kept, and the Theme card says why.
+- The backdrop never moves or animates; changing theme cross-fades.
+- Off-screen pictures can't draw the blur, so they show the tint alone (`isSnapshot`).
+- Never read `ThemeSettings.theme` to draw: use `resolved(reduceTransparency:increaseContrast:)`.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Monochrome: first launch, or a saved theme this version doesn't know
+    Monochrome --> Frosted: pick Frosted
+    Monochrome --> LiquidGlass: pick Liquid Glass
+    Frosted --> Monochrome: pick Monochrome
+    Frosted --> LiquidGlass: pick Liquid Glass
+    LiquidGlass --> Monochrome: pick Monochrome
+    LiquidGlass --> Frosted: pick Frosted
+
+    state "Frosted (chosen)" as Frosted {
+        [*] --> FrostedDrawn
+        FrostedDrawn --> FrostedSolid: Reduce transparency or Increase contrast on
+        FrostedSolid --> FrostedDrawn: both off
+    }
+    state "Liquid Glass (chosen)" as LiquidGlass {
+        [*] --> GlassDrawn: macOS 26+
+        [*] --> GlassAsFrosted: macOS 15 (card explains)
+        GlassDrawn --> GlassSolid: Reduce transparency or Increase contrast on
+        GlassAsFrosted --> GlassSolid: Reduce transparency or Increase contrast on
+        GlassSolid --> GlassDrawn: both off, macOS 26+
+        GlassSolid --> GlassAsFrosted: both off, macOS 15
+    }
+```
+
+What is drawn also depends on the notch: closed and compact are always black; the backdrop fades in
+as the notch opens and out before it closes.
+
 ### In the notch
 
 The notch has no colour enum; it uses a small, consistent set of white opacities. Pick from this table rather

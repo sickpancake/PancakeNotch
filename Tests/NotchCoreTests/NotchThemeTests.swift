@@ -1,0 +1,90 @@
+import AppKit
+import SwiftUI
+import Testing
+@testable import NotchCore
+
+@MainActor
+struct NotchThemeTests {
+    private func freshDefaults() -> UserDefaults {
+        let name = "NotchThemeTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
+        return defaults
+    }
+
+    @Test func defaultsToMonochrome() {
+        #expect(ThemeSettings(defaults: freshDefaults()).theme == .monochrome)
+    }
+
+    @Test func savesAndLoadsTheChosenTheme() {
+        let defaults = freshDefaults()
+        ThemeSettings(defaults: defaults).theme = .frosted
+        #expect(ThemeSettings(defaults: defaults).theme == .frosted)
+    }
+
+    @Test func unknownSavedThemeReadsAsMonochrome() {
+        let defaults = freshDefaults()
+        defaults.set("neon", forKey: ThemeSettings.key)
+        #expect(ThemeSettings(defaults: defaults).theme == .monochrome)
+    }
+
+    @Test func accessibilitySettingsTurnEveryThemeSolid() {
+        for theme in NotchTheme.allCases {
+            #expect(theme.resolved(reduceTransparency: true, increaseContrast: false, supportsLiquidGlass: true) == .monochrome)
+            #expect(theme.resolved(reduceTransparency: false, increaseContrast: true, supportsLiquidGlass: true) == .monochrome)
+        }
+    }
+
+    @Test(arguments: [NotchTheme.frosted, .liquidGlass])
+    func mutedHomeLabelsOverWhiteWindows(_ theme: NotchTheme) throws {
+        let sample = HomeWidgetCard(kind: .nowPlaying, size: CGSize(width: 100, height: 60), opens: false) {
+            // Half-opacity white like HomeWidgetEmptyLine, beside the bare card.
+            HStack(spacing: 0) { Color.white.opacity(0.5); Color.clear }
+        } open: {}
+        .environment(\.hasTranslucentBackdrop, true)
+        .environment(\.hasFrostedSurfaces, theme == .frosted)
+        // The card sits low in a tall panel, where the backdrop is palest.
+        .frame(height: 240, alignment: .bottom)
+        .background(ThemeBackdrop(theme: theme, fadeHeight: 20, isSnapshot: true))
+        .background(.white)
+        let renderer = ImageRenderer(content: sample)
+        renderer.scale = 1
+        let image = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+        // Sampled by fraction of the picture, so its pixel size doesn't matter.
+        func luminance(_ fraction: Double) throws -> CGFloat {
+            let x = Int(Double(image.pixelsWide) * fraction), y = image.pixelsHigh * 7 / 8
+            let color = try #require(image.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
+            return pow((color.redComponent + 0.055) / 1.055, 2.4)
+        }
+        let ratio = try (luminance(0.25) + 0.05) / (luminance(0.75) + 0.05)
+        // Frosted trades some contrast for its paler panes; Increase Contrast turns it solid.
+        #expect(ratio >= (theme == .frosted ? 3 : 4.5))
+    }
+
+    /// A module's own card (white at 6%) with a muted label (white at 55%), as Timer and Shelf draw them.
+    @Test(arguments: [NotchTheme.frosted, .liquidGlass])
+    func mutedModuleLabelsOverWhiteWindows(_ theme: NotchTheme) throws {
+        let sample = HStack(spacing: 0) { Color.white.opacity(0.55); Color.clear }
+            .frame(width: 100, height: 60)
+            .background(.white.opacity(0.06))
+            .background(ThemeBackdrop(theme: theme, fadeHeight: 20, isSnapshot: true, shadesPage: true))
+            .background(.white)
+        let renderer = ImageRenderer(content: sample)
+        renderer.scale = 1
+        let image = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+        func luminance(_ fraction: Double) throws -> CGFloat {
+            let x = Int(Double(image.pixelsWide) * fraction), y = image.pixelsHigh * 9 / 10
+            let color = try #require(image.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
+            return pow((color.redComponent + 0.055) / 1.055, 2.4)
+        }
+        let ratio = try (luminance(0.25) + 0.05) / (luminance(0.75) + 0.05)
+        // Frosted trades some contrast for its paler panes; Increase Contrast turns it solid.
+        #expect(ratio >= (theme == .frosted ? 3 : 4.5))
+    }
+
+    @Test func liquidGlassFallsBackToFrostedOnOlderMacs() {
+        #expect(NotchTheme.liquidGlass.resolved(reduceTransparency: false, increaseContrast: false, supportsLiquidGlass: false) == .frosted)
+        #expect(NotchTheme.liquidGlass.resolved(reduceTransparency: false, increaseContrast: false, supportsLiquidGlass: true) == .liquidGlass)
+        #expect(NotchTheme.frosted.resolved(reduceTransparency: false, increaseContrast: false, supportsLiquidGlass: false) == .frosted)
+    }
+}

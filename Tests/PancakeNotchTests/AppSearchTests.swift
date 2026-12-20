@@ -39,6 +39,9 @@ struct AppSearchTests {
         ("update", "general.updates"),
         ("version", "page.about"),
         ("delay", "notch.openDelay"),
+        ("theme", "notch.theme"),
+        ("liquid glass", "notch.theme"),
+        ("frosted", "notch.theme"),
         ("haptic", "notch.haptic"),
         ("full screen", "notch.fullScreen"),
         ("privacy", "about.privacy"),
@@ -153,6 +156,7 @@ struct AppSearchTests {
         let exempt: Set<String> = [
             "Waiting for your approval",
             "On for your whole Mac",
+            "Showing solid black for now",
             "Check for updates automatically",
             #"Version \(version) is ready"#,
             "Check for updates now",
