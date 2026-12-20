@@ -6,11 +6,11 @@ The SHA-256 values below identify the reviewed source at this commit. The model 
 | Covered file | Reviewed SHA-256 |
 | --- | --- |
 | `Sources/NotchCore/MotionSettings.swift` | `6b16e2f1012268f2f761b88ec8c8694226011c8d87c42256f3ef692661247e8e` |
-| `Sources/NotchCore/NotchViewModel.swift` | `5c92ee63e5971a231e8ce97814f651d43343cdadf372e33b47b0c3779b1b7d83` |
+| `Sources/NotchCore/NotchViewModel.swift` | `dc5b3ea6909be1491f5296f888f7b0f5437e38f21622a55a34d85a403a45146f` |
 | `Sources/NowPlayingCore/SoundBars.swift` | `7c260d95c3dbf87d17ce7b8e661e2f0b10959e3a2de87b52dc0487a2232c0d2a` |
 | `Sources/ModuleNowPlaying/NowPlayingEars.swift` | `859828d711f232ea0ee966c9a3e31785e2f96b0ca40ccb5c83628d9f5a99e739` |
 | `Sources/PancakeNotch/AppWindow/SettingsPages.swift` | `0854746d0a6c1836ee3f3ee94acd93c9e25bb36c684028480eb83a47a3e64e18` |
-| `Sources/NotchCore/NotchView.swift` | `dd491de633d89658a9ac60c3f42a853766e10ee7c24028f70055135df5244102` |
+| `Sources/NotchCore/NotchView.swift` | `a8693436f073e57f27fd8b87f8bce8bb61a34ffaa2e74d2efcb11da68ace4ed7` |
 | `Sources/NotchCore/NotchWindowController.swift` | `ab24e0dae34805f2971b80cfe6f39300f25353eb3113393bda38eccd45258f5c` |
 | `Sources/NotchCore/NotchPreview.swift` | `ca868f82ac9bb9031de3171faa5168bef4f6986005b7a71381b794d22af475da` |
 | `Sources/NotchCore/NotchSnapshot.swift` | `e67b599e2f806a32317d4eadebf3ac6d7d8754f27842fe45a56886a5782df177` |

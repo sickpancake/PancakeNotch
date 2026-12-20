@@ -47,7 +47,6 @@ public final class NotchViewModel {
         didSet {
             if showsHome { lastHub = .home }
             if !showsHome { endHomeEditing(); resetHomeMotion() }
-            updatePeekHistoryRow()
             guard showsHome, !oldValue else { return }
             homeVisit &+= 1
             onHomeEvent?(.opened)
@@ -156,7 +155,6 @@ public final class NotchViewModel {
     /// Strips that ended while the notch wasn't expanded, newest first. Switching a module off drops its entries.
     public private(set) var peekHistory: [PeekRecord] = []
     @ObservationIgnored private var peekHistoryWasShown = false
-    @ObservationIgnored private var peekHistoryRowGrewPanel = false
     /// Whether the ear overflow popover is currently shown below the "+n" chip.
     public private(set) var isShowingOverflowPopover = false
     @ObservationIgnored private var peekGeneration = 0
@@ -175,8 +173,8 @@ public final class NotchViewModel {
         modules.first { $0.moduleID == selectedID } ?? rankedModules.first
     }
 
-    /// The recorded strips whose modules are still on, newest first, for Home's missed-peeks row.
-    public var peekHistoryForHome: [PeekRecord] {
+    /// The recorded strips whose modules are still on, newest first, for the expanded notch's bottom strip.
+    public var peekHistoryForStrip: [PeekRecord] {
         peekHistory.filter { record in modules.contains { $0.moduleID == record.moduleID } }
     }
 
@@ -194,30 +192,24 @@ public final class NotchViewModel {
         if peekHistory.count > 5 { peekHistory.removeLast(peekHistory.count - 5) }
     }
 
-    /// Home's row needs the medium panel: its 48 points sit above the regular widget grid. While the
-    /// row is away, put back only the growth the row itself asked for (a module's own height stays).
-    private func updatePeekHistoryRow() {
-        guard state == .expanded, showsHome, !isEditingHome, !peekHistoryForHome.isEmpty else {
-            if peekHistoryWasShown {
-                peekHistory.removeAll()
-                peekHistoryWasShown = false
-            }
-            guard peekHistoryRowGrewPanel else { return }
-            peekHistoryRowGrewPanel = false
-            setPanelHeight(.regular)
-            return
+    /// The missed-peeks foot borrows the compact strip's height under the unchanged expanded page.
+    /// Once it has been up, closing counts the entries as seen.
+    private func updateMissedPeekStrip() {
+        let show = state == .expanded && !peekHistoryForStrip.isEmpty
+        if show { peekHistoryWasShown = true }
+        guard layout.showsMissedPeekStrip != show else { return }
+        withAnimation(Self.tallAnimation(reducesMotion: motion.reducesMotion)) {
+            layout.showsMissedPeekStrip = show
         }
-        peekHistoryWasShown = true
-        guard layout.panelHeight == .regular, !peekHistoryRowGrewPanel else { return }
-        peekHistoryRowGrewPanel = true
-        setPanelHeight(.medium)
+        // Grow the window right away; shrinking can wait for the close or the next fit.
+        if show { fitWindow?(state) }
     }
 
     /// Off-screen pictures: records as if their strips had just ended while the notch was closed.
     public func setPeekHistoryForSnapshot(_ records: [PeekRecord]) {
         peekHistory = Array(records.prefix(5))
         peekHistoryWasShown = false
-        updatePeekHistoryRow()
+        updateMissedPeekStrip()
     }
 
     /// Gives the notch keyboard focus, e.g. after a click inside the Shelf. Set by the window controller.
@@ -379,7 +371,7 @@ public final class NotchViewModel {
         if let peekModuleID, !modules.contains(where: { $0.moduleID == peekModuleID }) {
             endPeek(animated: true, recordsHistory: false)
         }
-        updatePeekHistoryRow()
+        updateMissedPeekStrip()
         activityChanged()
     }
 
@@ -868,7 +860,6 @@ public final class NotchViewModel {
         cancelAttentionClose()
         hoverTask?.cancel()
         isEditingHome = true
-        updatePeekHistoryRow()
         chosenHomeLayoutPage = shownPage
         home.hasSeenIntro = true
         requestKeyFocus?()
@@ -891,7 +882,6 @@ public final class NotchViewModel {
         guard isEditingHome else { return }
         let shownPage = homePages.indices.contains(homePage) ? homePages[homePage] : 0
         isEditingHome = false
-        updatePeekHistoryRow()
         chosenHomeLayoutPage = shownPage
         showsHomePicker = false
         if let monitor = homeOutsideLocal { NSEvent.removeMonitor(monitor) }
@@ -2001,14 +1991,22 @@ public final class NotchViewModel {
         let opening = newState == .expanded
         let closing = state == .expanded
         if closing { library.tileOrder = nil }
+        if opening {
+            // The window fit below has to know the foot is there before the opening spring starts.
+            layout.showsMissedPeekStrip = !peekHistoryForStrip.isEmpty
+            peekHistoryWasShown = peekHistoryWasShown || layout.showsMissedPeekStrip
+        }
         transitionID += 1
         let id = transitionID
         fitWindow?(max(state, newState))
         earsAsleep = false
         withAnimation(Self.animation(opening: opening, reducesMotion: motion.reducesMotion)) {
             state = newState
-            // A taller panel shrinks along with the close.
-            if closing { layout.panelHeight = .regular }
+            // A taller panel and the missed-peeks foot shrink along with the close.
+            if closing {
+                layout.panelHeight = .regular
+                layout.showsMissedPeekStrip = false
+            }
         } completion: { [weak self] in
             // Shrink only after the latest animation, so an earlier one can't clip a newer one.
             guard let self, self.transitionID == id else { return }
@@ -2019,7 +2017,6 @@ public final class NotchViewModel {
             if opening, self.wasOpenedByHover { self.pointerMayHaveLeft() }
         }
         if opening {
-            updatePeekHistoryRow()
             onOpen?()
             if showsModule, let selected = selectedModule {
                 selected.notchDidOpen()
@@ -2040,7 +2037,7 @@ public final class NotchViewModel {
             peekHistory.removeAll()
             peekHistoryWasShown = false
         }
-        peekHistoryRowGrewPanel = false
+        layout.showsMissedPeekStrip = false
         resetHub()
         swipe.reset()
     }
@@ -2060,7 +2057,7 @@ public final class NotchViewModel {
         activePeekSummary = nil
         peekHistory.removeAll()
         peekHistoryWasShown = false
-        peekHistoryRowGrewPanel = false
+        layout.showsMissedPeekStrip = false
         transitionID += 1
         staysCompact = false
         waitsForPointerToLeave = false

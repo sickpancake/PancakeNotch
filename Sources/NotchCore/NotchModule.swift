@@ -33,7 +33,7 @@ public protocol NotchModule: AnyObject {
     /// A slim strip under the compact notch, shown for a moment by `NotchViewModel.peek(_:for:)`
     /// (the new song's title), laid out at the compact width × `NotchLayout.peekStripHeight`.
     func peekView(layout: NotchLayout) -> AnyView?
-    /// The strip's current one-line text, kept for Home's missed-peeks row when the strip ends unseen.
+    /// The strip's current one-line text, kept for the missed-peeks foot when the strip ends unseen.
     var peekSummary: String? { get }
 
     /// Wants a place in the compact ears right now (music playing or paused, the Shelf nearly full).

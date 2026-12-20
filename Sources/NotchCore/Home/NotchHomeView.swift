@@ -70,7 +70,6 @@ struct NotchHomeView: View {
         let pages = model.homePages
         let index = min(model.homePage, max(0, pages.count - 1))
         let showsIntro = !model.isEditingHome && !model.home.hasSeenIntro && !model.homeLayout.isEmpty && model.openAppPage != nil
-        let showsPeekHistory = !model.isEditingHome && !model.peekHistoryForHome.isEmpty
         VStack(spacing: 0) {
             // The band beside the hardware notch: the bar sits on the left (drawn by NotchView), the gear right.
             HStack(spacing: 0) {
@@ -116,30 +115,23 @@ struct NotchHomeView: View {
             .frame(height: notch.height)
             .padding(.horizontal, HomeWidgetMetrics.sidePadding)
 
-            VStack(spacing: MissedPeekRow.spaceAfter) {
-                if showsPeekHistory {
-                    MissedPeekRow(model: model, records: model.peekHistoryForHome, area: area)
+            ZStack {
+                if model.isEditingHome {
+                    NotchHomeEditingGrid(model: model, area: area)
+                } else if pages.indices.contains(index) {
+                    if reduceMotion {
+                        HomePageGrid(model: model, page: pages[index], area: area)
+                            .id(pages[index])
+                            .transition(.opacity)
+                    } else {
+                        pageStack(pages: pages, area: area)
+                    }
+                } else {
+                    HomeEmptyNote(customize: model.openAppPage.map { open in { open(.homeEditor) } })
                         .transition(.opacity)
                 }
-                ZStack {
-                    if model.isEditingHome {
-                        NotchHomeEditingGrid(model: model, area: area)
-                    } else if pages.indices.contains(index) {
-                        if reduceMotion {
-                            HomePageGrid(model: model, page: pages[index], area: area)
-                                .id(pages[index])
-                                .transition(.opacity)
-                        } else {
-                            pageStack(pages: pages, area: area)
-                        }
-                    } else {
-                        HomeEmptyNote(customize: model.openAppPage.map { open in { open(.homeEditor) } })
-                            .transition(.opacity)
-                    }
-                }
-                .frame(width: area.width, height: area.height, alignment: .topLeading)
             }
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: model.peekHistoryForHome.isEmpty)
+            .frame(width: area.width, height: area.height, alignment: .topLeading)
             .padding(.top, HomeWidgetMetrics.topPadding)
             .frame(width: size.width, height: size.height - notch.height, alignment: .top)
             .contentShape(Rectangle())
@@ -163,7 +155,7 @@ struct NotchHomeView: View {
         .overlay(alignment: .trailing) {
             if pages.count > 1 {
                 HomePageDots(count: pages.count, current: index, newPage: model.isEditingHome ? pages.firstIndex(where: { model.homeLayout.isPageEmpty($0) }) : nil) { model.showHomePage($0) }
-                    .padding(.top, notch.height + (showsPeekHistory ? MissedPeekRow.totalSpace : 0))
+                    .padding(.top, notch.height)
                     .frame(width: HomeWidgetMetrics.sidePadding)
                     .transition(.opacity)
             }
@@ -208,110 +200,6 @@ struct NotchHomeView: View {
         }
         .padding(.top, -top)
         .padding(.bottom, -bottom)
-    }
-}
-
-/// The strips that ended while the notch was closed, shown once above Home's regular grid. The model grows
-/// the panel to medium for this row: its 45 points plus the 3 point gap exactly use the extra height.
-private struct MissedPeekRow: View {
-    static let height: CGFloat = 45
-    static let spaceAfter: CGFloat = 3
-    static let totalSpace: CGFloat = height + spaceAfter
-
-    let model: NotchViewModel
-    let records: [PeekRecord]
-    let area: CGSize
-
-    var body: some View {
-        let now = model.snapshotClock ?? Date()
-        let cell = HomeWidgetMetrics.cellSize(in: area)
-        let mediumWidth = 2 * cell.width + HomeWidgetMetrics.gap
-        let available = (area.width - CGFloat(records.count - 1) * HomeWidgetMetrics.gap) / CGFloat(records.count)
-        let cardWidth = min(mediumWidth, available)
-        VStack(alignment: .leading, spacing: 1) {
-            Text("While you were away")
-                .font(.system(size: 9.5, weight: .semibold))
-                .kerning(0.7)
-                .textCase(.uppercase)
-                .foregroundStyle(.white.opacity(0.45))
-                .frame(height: 12, alignment: .leading)
-            HStack(spacing: HomeWidgetMetrics.gap) {
-                ForEach(records) { record in
-                    if let module = model.modules.first(where: { $0.moduleID == record.moduleID }) {
-                        MissedPeekCard(record: record, module: module, now: now, width: cardWidth) {
-                            model.select(record.moduleID)
-                        }
-                    }
-                }
-            }
-        }
-        .frame(width: area.width, height: Self.height, alignment: .topLeading)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text("While you were away"))
-    }
-}
-
-/// One missed strip. The whole card opens its module, like clicking the strip itself would have.
-private struct MissedPeekCard: View {
-    let record: PeekRecord
-    let module: any NotchModule
-    let now: Date
-    let width: CGFloat
-    let open: () -> Void
-    @State private var isHovered = false
-    @Environment(\.hasTranslucentBackdrop) private var translucent
-    @Environment(\.hasFrostedSurfaces) private var frosted
-
-    var body: some View {
-        let ago = record.timeAgo(now: now)
-        Button(action: open) {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 3) {
-                    Image(systemName: module.symbol)
-                        .font(.system(size: 8, weight: .semibold))
-                    Text(module.title)
-                        .font(.system(size: 8, weight: .semibold))
-                        .textCase(.uppercase)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    Text("·")
-                    Text(ago)
-                        .font(.system(size: 8, weight: .medium).monospacedDigit())
-                        .lineLimit(1)
-                        .fixedSize()
-                }
-                .foregroundStyle(.white.opacity(0.48))
-                Text(record.text)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.92))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .padding(.top, -2)
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .frame(width: width, height: 32, alignment: .topLeading)
-            .background {
-                let shade = isHovered ? 0.1 : 0.06
-                let card = RoundedRectangle(cornerRadius: 9, style: .continuous)
-                if frosted {
-                    card.fill(FrostedFill(isCard: true, isHovered: isHovered))
-                } else {
-                    card.fill(translucent ? Color(white: shade).opacity(0.85) : .white.opacity(shade))
-                }
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .strokeBorder(.white.opacity(frosted ? 0.12 : 0.06))
-            }
-            .contentShape(.rect(cornerRadius: 9))
-        }
-        .buttonStyle(PressableStyle())
-        .onHover { isHovered = $0 }
-        .animation(.easeOut(duration: 0.15), value: isHovered)
-        .accessibilityLabel(Text("\(module.title), \(record.text), \(ago)"))
-        .accessibilityHint(Text("Opens \(module.title)"))
-        .help(Text(record.text))
     }
 }
 

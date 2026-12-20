@@ -155,7 +155,7 @@ struct ResetPeekTests {
         for round in 0..<6 {
             strip.summary = "Finished \(round)"
             #expect(notch.peek(strip, for: .milliseconds(5)))
-            try await settle(.milliseconds(30)) { notch.peekHistory.count == min(round + 1, 5) }
+            try await settle(.milliseconds(50)) { notch.peekHistory.first?.text == "Finished \(round)" }
         }
         #expect(notch.peekHistory.map(\.text) == ["Finished 5", "Finished 4", "Finished 3", "Finished 2", "Finished 1"])
         notch.reset()
@@ -175,7 +175,7 @@ struct ResetPeekTests {
         notch.reset()
     }
 
-    @Test func openingHomeShowsTheRowOnceThenClosingClearsIt() async throws {
+    @Test func openingShowsTheBottomStripUntilClosingClearsIt() async throws {
         let notch = model()
         let strip = ResetTestStrip("timer")
         notch.module = strip
@@ -184,21 +184,23 @@ struct ResetPeekTests {
         notch.open(preferringHome: true)
         #expect(notch.state == .expanded)
         #expect(notch.showsHome)
-        #expect(notch.layout.panelHeight == .medium)
+        #expect(notch.layout.panelHeight == .regular)
+        #expect(notch.layout.showsMissedPeekStrip)
         notch.select(strip.moduleID)
-        #expect(notch.peekHistory.isEmpty)
-        #expect(notch.layout.panelHeight == .regular)
-        notch.toggleHome()
-        #expect(notch.layout.panelHeight == .regular)
+        #expect(!notch.showsHome)
+        #expect(notch.layout.showsMissedPeekStrip)
+        #expect(notch.peekHistory.count == 1)
         notch.close()
         try await settle(.milliseconds(30)) { notch.state != .expanded }
+        #expect(!notch.layout.showsMissedPeekStrip)
         #expect(notch.peekHistory.isEmpty)
 
-        // The row can grow the panel again for the next time away.
+        // The foot can come back for the next time away.
         #expect(notch.peek(strip, for: .milliseconds(5)))
         try await settle(.milliseconds(30)) { notch.peekHistory.count == 1 }
         notch.open(preferringHome: true)
-        #expect(notch.layout.panelHeight == .medium)
+        #expect(notch.layout.panelHeight == .regular)
+        #expect(notch.layout.showsMissedPeekStrip)
         notch.reset()
     }
 

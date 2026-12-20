@@ -42,6 +42,7 @@ runtime:
 | The hardware notch | `layout.geometry.notchRect` (its width is the dead zone, its height is the top band) |
 | An ear's size | `layout.compactEarWidth` × `layout.geometry.compactHeight` |
 | A peek strip | `layout.bodySize(for: .compact).width` × `NotchLayout.peekStripHeight` (24) |
+| The missed-peeks foot | `layout.bodySize(for: .expanded).width` × `NotchLayout.peekStripHeight` (24), added below the unchanged open page |
 | A taller panel | `notch.setPanelHeight(.medium)` (228) or `.tall` (360); it returns to normal when the notch closes |
 
 Each module copies what it needs into its own small `…Layout` struct (see below), so views read
@@ -196,12 +197,6 @@ with a reading uses `HomeSmallFace` (symbol and caption on top, value below), a 
 A medium or large widget with a title row uses `HomeWidgetHeader` (symbol in a 14 pt column, name, optional
 trailing count), and "nothing here" text is a `HomeWidgetEmptyLine`, centred in the room under the title.
 
-Strips that end unseen wait in a **While you were away** row above the grid: up to five 32 pt cards in the
-same white 0.06/0.1 card language, each opening its module. The row is why Home can open at the medium panel
-height; its 45 pt plus a 3 pt gap exactly use the extra 48 pt, so the widget grid stays its regular size. It
-is absent in editing, and its entries are forgotten once that first showing ends. Two strips from one
-module are two entries; switching a module off drops its entries.
-
 The in-notch add picker (`HomeWidgetPicker`) fills the same grid area with a horizontal scrolling row,
 without scroll bars. Each button shows a still, non-interactive default-size widget preview and a 10.5 pt
 caption; its fill brightens from white 0.13 to 0.2 on hover, with shared press feedback. A 24 pt Back to Home
@@ -293,6 +288,14 @@ A peek is a 24 pt strip under the compact notch that shows for a moment, then go
 Layout: centred, 12 pt side padding, one line: an icon (10 semibold, white 0.6), a title (11 semibold, white)
 and a detail (11, white 0.6). Wrap it in `ViewThatFits(in: .horizontal)` so the detail drops before anything
 clips. Give it a single combined VoiceOver label.
+
+A strip that ends while the notch wasn't open leaves its one line in memory (up to five, newest first). The
+next time the notch opens, a quiet **While you were away** foot extends the outline 24 pt below the unchanged
+page instead of taking room from it. It keeps the strip's type: the label and module icon are white 0.6, the
+missed line is 11 semibold white 0.75 and its age is 11 monospaced white 0.55. Entries take turns every 3 s,
+rising 3 pt as they change (cross-fading with Reduce Motion). Clicking the current line opens its module;
+VoiceOver also has a **Next missed peek** action. The entries are forgotten when that opening closes. Two
+strips from one module are two entries; switching a module off drops its entries.
 
 ## Controls
 

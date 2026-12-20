@@ -38,6 +38,8 @@ public struct NotchLayout: Equatable, Sendable {
     public var panelHeight: PanelHeight
     /// The compact notch shows a module's peek strip under it (see `NotchViewModel.peek`).
     public var isPeeking: Bool
+    /// The expanded notch carries the missed-peeks strip in a 24 pt foot under its unchanged page.
+    public var showsMissedPeekStrip = false
 
     /// The expanded panel is the tall version (see `NotchViewModel.setTall`).
     public var isTall: Bool {
@@ -103,12 +105,15 @@ public struct NotchLayout: Equatable, Sendable {
     /// Size of the full outline (body plus ears) for a state, i.e. the `NotchShape` frame.
     public func shapeSize(for state: NotchState) -> CGSize {
         let body = bodySize(for: state)
-        return CGSize(width: body.width + 2 * radii(for: state).top, height: body.height)
+        let strip: CGFloat = state == .expanded && showsMissedPeekStrip ? Self.peekStripHeight : 0
+        return CGSize(width: body.width + 2 * radii(for: state).top, height: body.height + strip)
     }
 
-    /// The biggest window any state needs, tall panel included; the notch view is laid out at this size once.
+    /// The biggest window any state needs, tall panel and the missed-peeks foot included; the notch view is
+    /// laid out at this size once.
     public var largestWindowSize: CGSize {
-        let tall = NotchLayout(geometry: geometry, panelHeight: .tall)
+        var tall = NotchLayout(geometry: geometry, panelHeight: .tall)
+        tall.showsMissedPeekStrip = true
         return NotchState.allCases.map { tall.windowFrame(for: $0).size }.reduce(.zero) {
             CGSize(width: max($0.width, $1.width), height: max($0.height, $1.height))
         }
