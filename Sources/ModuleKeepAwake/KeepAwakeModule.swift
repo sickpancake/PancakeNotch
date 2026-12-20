@@ -84,6 +84,13 @@ public final class KeepAwakeModule: NotchModule {
         ended.map { AnyView(KeepAwakePeek(reason: $0, comesBack: comesBack)) }
     }
 
+    public var peekSummary: String? {
+        ended.map {
+            let text = Self.stripText($0, comesBack: comesBack)
+            return text.title + " · " + text.detail
+        }
+    }
+
     public func notchDidOpen() {
         // The page shows it's off: nothing left to tell.
         if notch?.selectedModule === self { endPending = false }

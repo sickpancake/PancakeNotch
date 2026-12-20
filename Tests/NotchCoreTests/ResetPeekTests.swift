@@ -6,18 +6,21 @@ import Testing
 @MainActor
 private final class ResetTestStrip: NotchModule {
     var isActive = false
+    var summary = "Reset finished"
     let moduleID: String
     var onAttach: ((NotchViewModel) -> Void)?
     init(_ id: String) { moduleID = id }
     func attach(to notch: NotchViewModel?) { if let notch { onAttach?(notch) } }
     func expandedView(layout: NotchLayout) -> AnyView { AnyView(Text("Test")) }
     func peekView(layout: NotchLayout) -> AnyView? { AnyView(Text("Reset")) }
+    var peekSummary: String? { summary }
 }
 
 @MainActor
 struct ResetPeekTests {
     func model(missionControl: @escaping @MainActor () -> Bool = { false }) -> NotchViewModel {
         NotchViewModel(layout: NotchLayout(geometry: .simulated(in: CGRect(x: -30_000, y: -30_000, width: 1512, height: 982))),
+                       pointerLocation: { CGPoint(x: 5, y: 5) },
                        isMissionControlActive: missionControl)
     }
 
@@ -104,6 +107,86 @@ struct ResetPeekTests {
         #expect(abs(window.frame.midX - expected.midX) <= 1)
         notch.reset()
         controller.isEnabled = false
+    }
+
+    @Test func aStripThatTimesOutWhileClosedIsRecordedNewestFirst() async throws {
+        let notch = model()
+        let timer = ResetTestStrip("timer"), music = ResetTestStrip("nowPlaying")
+        notch.modules = [timer, music]
+        #expect(notch.peek(timer, for: .milliseconds(5)))
+        try await settle(.milliseconds(30)) { notch.peekHistory.count == 1 }
+        #expect(notch.peek(music, for: .milliseconds(5)))
+        try await settle(.milliseconds(30)) { notch.peekHistory.count == 2 }
+        #expect(notch.peekHistory.map(\.moduleID) == ["nowPlaying", "timer"])
+        notch.modules = [timer]
+        #expect(notch.peekHistory.map(\.moduleID) == ["timer"])
+        notch.modules = []
+        #expect(notch.peekHistory.isEmpty)
+        notch.reset()
+    }
+
+    @Test func openingForAStripDoesNotRecordIt() async throws {
+        let notch = model()
+        let strip = ResetTestStrip("timer")
+        notch.module = strip
+        #expect(notch.peek(strip, for: .seconds(10)))
+        notch.open(focusing: strip.moduleID)
+        #expect(notch.state == .expanded)
+        #expect(notch.peekHistory.isEmpty)
+        notch.close()
+        try await settle(.milliseconds(30)) { notch.state != .expanded }
+        notch.reset()
+    }
+
+    @Test func anExpandedNotchNeverStartsOrRecordsAStrip() {
+        let notch = model()
+        let strip = ResetTestStrip("timer")
+        notch.module = strip
+        notch.open(focusing: strip.moduleID)
+        #expect(!notch.peek(strip, for: .milliseconds(5)))
+        #expect(notch.peekHistory.isEmpty)
+        notch.reset()
+    }
+
+    @Test func sixStripsFromOneModuleKeepTheFiveNewest() async throws {
+        let notch = model()
+        let strip = ResetTestStrip("timer")
+        notch.module = strip
+        for round in 0..<6 {
+            strip.summary = "Finished \(round)"
+            #expect(notch.peek(strip, for: .milliseconds(5)))
+            try await settle(.milliseconds(30)) { notch.peekHistory.count == min(round + 1, 5) }
+        }
+        #expect(notch.peekHistory.map(\.text) == ["Finished 5", "Finished 4", "Finished 3", "Finished 2", "Finished 1"])
+        notch.reset()
+        #expect(notch.peekHistory.isEmpty)
+    }
+
+    @Test func openingHomeShowsTheRowOnceThenClosingClearsIt() async throws {
+        let notch = model()
+        let strip = ResetTestStrip("timer")
+        notch.module = strip
+        #expect(notch.peek(strip, for: .milliseconds(5)))
+        try await settle(.milliseconds(30)) { notch.peekHistory.count == 1 }
+        notch.open(preferringHome: true)
+        #expect(notch.state == .expanded)
+        #expect(notch.showsHome)
+        #expect(notch.layout.panelHeight == .medium)
+        notch.select(strip.moduleID)
+        #expect(notch.peekHistory.isEmpty)
+        #expect(notch.layout.panelHeight == .regular)
+        notch.toggleHome()
+        #expect(notch.layout.panelHeight == .regular)
+        notch.close()
+        try await settle(.milliseconds(30)) { notch.state != .expanded }
+        #expect(notch.peekHistory.isEmpty)
+
+        // The row can grow the panel again for the next time away.
+        #expect(notch.peek(strip, for: .milliseconds(5)))
+        try await settle(.milliseconds(30)) { notch.peekHistory.count == 1 }
+        notch.open(preferringHome: true)
+        #expect(notch.layout.panelHeight == .medium)
+        notch.reset()
     }
 
     @Test func suppressionAndDisplayRemovalBlockReveal() throws {

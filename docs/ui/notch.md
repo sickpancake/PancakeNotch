@@ -196,6 +196,12 @@ with a reading uses `HomeSmallFace` (symbol and caption on top, value below), a 
 A medium or large widget with a title row uses `HomeWidgetHeader` (symbol in a 14 pt column, name, optional
 trailing count), and "nothing here" text is a `HomeWidgetEmptyLine`, centred in the room under the title.
 
+Strips that end unseen wait in a **While you were away** row above the grid: up to five 32 pt cards in the
+same white 0.06/0.1 card language, each opening its module. The row is why Home can open at the medium panel
+height; its 45 pt plus a 3 pt gap exactly use the extra 48 pt, so the widget grid stays its regular size. It
+is absent in editing, and its entries are forgotten once that first showing ends. Two strips from one
+module are two entries; switching a module off drops its entries.
+
 The in-notch add picker (`HomeWidgetPicker`) fills the same grid area with a horizontal scrolling row,
 without scroll bars. Each button shows a still, non-interactive default-size widget preview and a 10.5 pt
 caption; its fill brightens from white 0.13 to 0.2 on hover, with shared press feedback. A 24 pt Back to Home

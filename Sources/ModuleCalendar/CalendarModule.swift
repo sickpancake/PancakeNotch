@@ -67,6 +67,10 @@ public final class CalendarModule: NotchModule {
         CalendarText.strip(center.phase).map { AnyView(CalendarPeek(text: $0, waits: waitsForYou)) }
     }
 
+    public var peekSummary: String? {
+        CalendarText.strip(center.phase).map { $0.title + " · " + $0.detail }
+    }
+
     public func notchDidOpen() {
         // The page shows it: nothing left to tell.
         if notch?.selectedModule === self { stripPending = false }
