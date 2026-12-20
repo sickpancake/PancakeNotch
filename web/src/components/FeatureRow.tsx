@@ -12,10 +12,10 @@ import { EXAMPLES, type ThreadState } from './notch/data'
 type Feature = { title: string; line: string; art: ReactNode; top?: boolean; fresh?: boolean }
 
 const FEATURES: Feature[] = [
-  { title: 'Now Playing', line: 'Music from any app: the cover and sound bars beside the notch, the controls inside.', art: <NowPlayingArt />, top: true },
+  { title: 'Now Playing', line: 'Music from any app: cover, sound bars and controls. Long titles gently scroll.', art: <NowPlayingArt />, top: true },
   { title: 'Library', line: 'Every module in one place, a swipe from Home. Search, star favorites, open any one.', art: <LibraryArt /> },
   { title: 'Notes', line: 'Jot things down right in the notch. Pin, search with ⌘F, or send one to the Shelf.', art: <NotesArt /> },
-  { title: 'Shelf', line: 'Drop files right at the top edge, paste them, or reuse clipboard history with ⌘F and right-click.', art: <ShelfArt />, fresh: true },
+  { title: 'Shelf', line: 'Drop files at the top edge, paste them, search clipboard history, and see when items clear.', art: <ShelfArt />, fresh: true },
   { title: 'Calendar', line: 'A practice preview: a countdown, meeting reminders and a sample agenda. It starts off.', art: <CalendarArt />, fresh: true },
   { title: 'Convert', line: 'Turn pictures, PDFs, sound and video into another format in one click.', art: <ConvertArt /> },
   { title: 'Timers and Stopwatch', line: 'Name several timers or keep laps. The one ending soonest shows its name beside the notch.', art: <TimerArt />, top: true },

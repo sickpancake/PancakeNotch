@@ -224,7 +224,7 @@ write('', document({
   rel: '',
   url: '',
   title: 'Help · PancakeNotch',
-  description: 'Step-by-step help for PancakeNotch: installing, the notch, Now Playing, the Shelf, AI agents and usage, timers, Keep Awake, notes, privacy and uninstalling.',
+  description: 'Step-by-step help for PancakeNotch: installing, the notch, Now Playing, Calendar, the Shelf, AI agents and usage, timers, Keep Awake, notes, privacy and uninstalling.',
   // Old links (help/#first-launch) go straight to the page that has that part now.
   head: `\n<script>(function (m) { var p = m[decodeURIComponent(location.hash.slice(1))]; if (p) location.replace(p); })(${JSON.stringify(redirects)});</script>`,
   main: `  <div class="help-hero">
