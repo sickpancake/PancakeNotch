@@ -63,3 +63,84 @@ struct FullScreenRevealTests {
         #expect(controller.model?.state == .closed)
     }
 }
+
+/// The notchless-screen presentation: a black pill can stay visible, or stay out of the menu bar until
+/// the top edge is touched (issue #295). These windows sit far off screen like the full-screen tests.
+@MainActor
+struct VirtualNotchVisibilityTests {
+    let screen = CGRect(x: -30_000, y: -30_000, width: 1440, height: 900)
+
+    func makeController(state: NotchState? = nil) -> NotchWindowController {
+        let controller = NotchWindowController(initialState: state)
+        controller.update(geometry: .simulated(in: screen))
+        return controller
+    }
+
+    @Test func visibleIsTheDefault() {
+        let controller = makeController()
+        #expect(controller.isShowing)
+    }
+
+    @Test func hoverHidesOnlyTheClosedVirtualNotch() {
+        let controller = makeController()
+        controller.virtualVisibility = .hover
+        #expect(!controller.isShowing)
+
+        let compact = makeController(state: .compact)
+        compact.virtualVisibility = .hover
+        #expect(compact.isShowing)
+    }
+
+    @Test func theShortcutStillOpensAHoverHiddenNotch() {
+        let controller = makeController()
+        controller.virtualVisibility = .hover
+        #expect(!controller.isShowing)
+        controller.toggle()
+        #expect(controller.isShowing)
+        #expect(controller.model?.state == .expanded)
+    }
+
+    @Test func theTopEdgeRevealsAndLeavingHidesAgain() {
+        let controller = makeController()
+        controller.virtualVisibility = .hover
+        #expect(!controller.isShowing)
+        controller.virtualRevealPointerMoved(at: CGPoint(x: screen.midX, y: screen.maxY - 1))
+        #expect(controller.isShowing)
+        controller.virtualRevealPointerMoved(at: CGPoint(x: screen.midX, y: screen.maxY - 40))
+        #expect(!controller.isShowing)
+    }
+
+    @Test func openingAndClosingEndsAHoverReveal() async throws {
+        let controller = makeController()
+        controller.virtualVisibility = .hover
+        controller.virtualRevealPointerMoved(at: CGPoint(x: screen.midX, y: screen.maxY - 1))
+        #expect(controller.isShowing)
+        controller.toggle()
+        #expect(controller.model?.state == .expanded)
+        controller.toggle()
+        try await settle(.milliseconds(600)) { !controller.isShowing }
+        #expect(!controller.isShowing)
+    }
+
+    @Test func aPhysicalNotchNeverUsesTheHoverHiding() throws {
+        let controller = NotchWindowController()
+        let geometry = try #require(NotchGeometry(
+            screenFrame: screen,
+            safeAreaTop: 32,
+            auxiliaryTopLeftWidth: 626,
+            auxiliaryTopRightWidth: 626
+        ))
+        controller.update(geometry: geometry)
+        controller.virtualVisibility = .hover
+        #expect(controller.isShowing)
+    }
+
+    @Test func theTopEdgeTriggerStaysSmallAndCentered() throws {
+        let geometry = try #require(NotchGeometry.virtual(in: screen, menuBarHeight: 24))
+        let trigger = NotchWindowController.virtualRevealTriggerFrame(geometry: geometry)
+        #expect(trigger.height == 2)
+        #expect(trigger.midX == screen.midX)
+        #expect(trigger.maxY == screen.maxY)
+        #expect(trigger.width > geometry.notchRect.width)
+    }
+}

@@ -1,7 +1,7 @@
 <div align="center">
   <img src="site/assets/apple-touch-icon.png" alt="PancakeNotch app icon" width="88" />
   <h1>PancakeNotch</h1>
-  <p><strong>Turn your MacBook's notch into a lightweight, modular Dynamic Island.</strong></p>
+  <p><strong>Turn the top of your Mac's screen into a lightweight, modular Dynamic Island.</strong></p>
 
   <p>
     <a href="https://github.com/sickpancake/PancakeNotch/actions/workflows/ci.yml"><img src="https://github.com/sickpancake/PancakeNotch/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
@@ -55,8 +55,9 @@ The **PancakeNotch window** provides an overview, the Home layout editor, module
 
 ## Requirements
 
-- A MacBook with a hardware notch (14″/16″ MacBook Pro M1 Pro/Max or later, MacBook Air M2 or later)
-- macOS 15 Sequoia or later
+- A Mac running macOS 15 Sequoia or later
+
+On a MacBook with a hardware notch, PancakeNotch uses the camera cutout. On other Macs it draws a slim virtual notch at the top center of the screen.
 
 ## Installation
 
@@ -92,7 +93,7 @@ open build/PancakeNotch.app
 ./scripts/check-memory.sh
 ```
 
-To run on a Mac without a hardware notch during development, build a debug bundle with internal testing enabled and launch with the simulated notch flag:
+On a Mac without a hardware notch, the app uses its menu-bar-sized virtual notch automatically. Debug builds also keep the older fixed-size simulation for tests that need it:
 
 ```sh
 PANCAKENOTCH_INTERNAL_TESTING=1 ./scripts/build-app.sh debug

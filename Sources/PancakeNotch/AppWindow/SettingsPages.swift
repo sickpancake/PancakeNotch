@@ -202,6 +202,25 @@ struct NotchSettingsView: View {
 
             ThemeCard()
 
+            if NSScreen.notchScreen?.notchGeometry == nil {
+                SettingsCard(header: String(localized: "Screens without a notch")) {
+                    SettingsRow(
+                        title: String(localized: "Show the virtual notch"),
+                        subtitle: virtualNotchHint(preferences.virtualNotchVisibility)
+                    ) {
+                        MonochromeSegmented(
+                            title: String(localized: "Show the virtual notch"),
+                            options: [
+                                (.visible, String(localized: "Always")),
+                                (.hover, String(localized: "On hover")),
+                            ],
+                            selection: $preferences.virtualNotchVisibility
+                        )
+                    }
+                    .searchTarget("notch.virtualNotch")
+                }
+            }
+
             SettingsCard(header: String(localized: "Opening and closing")) {
                 SettingsRow(
                     title: String(localized: "Open on click only"),
@@ -402,6 +421,15 @@ extension NotchSettingsView {
         return context.shortcuts.shortcut == nil
             ? String(localized: "Set a shortcut on the Keyboard page to open the notch while it's hidden.")
             : String(localized: "Your keyboard shortcut still opens the notch while it's hidden, except while one of the apps above is full screen.")
+    }
+}
+
+private func virtualNotchHint(_ visibility: VirtualNotchVisibility) -> String {
+    switch visibility {
+    case .visible:
+        String(localized: "A black pill stays at the top center, like a notch.")
+    case .hover:
+        String(localized: "The menu bar stays clear. Touch the screen's top edge to bring the notch in.")
     }
 }
 

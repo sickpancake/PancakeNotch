@@ -2,7 +2,7 @@ import AppKit
 import os
 import SwiftUI
 
-/// Shows the notch window on the built-in display and keeps it aligned with the hardware notch.
+/// Shows the notch window on its display and keeps it aligned with the hardware or virtual notch.
 @MainActor
 public final class NotchWindowController {
     private var panel: NotchPanel?
@@ -11,6 +11,12 @@ public final class NotchWindowController {
     private let initialState: NotchState?
     private let isMissionControlActive: @MainActor () -> Bool
     private var hasGeometry = false
+    private var geometry: NotchGeometry?
+    /// Set while the virtual notch was brought back by touching the screen's top edge.
+    private var isHoverRevealed = false
+    /// Whether the hover choice has the virtual notch hidden right now.
+    private var virtualNotchHidden = false
+    private var virtualRevealMonitors: [Any] = []
 
     /// - Parameters:
     ///   - initialState: if set, start in this state and pin it (debug/screenshot aid).
@@ -77,6 +83,15 @@ public final class NotchWindowController {
     /// Hover delays and haptics from Settings.
     public var behavior = NotchBehavior() {
         didSet { model?.behavior = behavior }
+    }
+
+    /// Whether the virtual notch stays visible or waits for a touch of the top edge (notchless screens).
+    public var virtualVisibility: VirtualNotchVisibility = .visible {
+        didSet {
+            guard virtualVisibility != oldValue else { return }
+            isHoverRevealed = false
+            syncVirtualVisibility()
+        }
     }
 
     /// The modules in the notch (any order: the arrangement ranks them). Empty shows the placeholder
@@ -180,15 +195,19 @@ public final class NotchWindowController {
         updateVisibility()
     }
 
-    /// The window shows: there's a notch, the user wants it, and no full-screen app hides it.
+    /// The window shows: there's a notch, the user wants it, no full-screen app hides it, and a
+    /// hover-hidden virtual notch has been revealed.
     var isShowing: Bool {
-        hasGeometry && !isSuppressed && isEnabled && (!isHiddenForFullScreen || isRevealed)
+        hasGeometry && !isSuppressed && isEnabled && (!isHiddenForFullScreen || isRevealed) && !virtualNotchHidden
     }
 
     /// Show, move, or hide the notch for new geometry. `nil` hides it (e.g. lid closed).
     public func update(geometry: NotchGeometry?) {
+        self.geometry = geometry
         hasGeometry = geometry != nil
         guard let geometry else {
+            isHoverRevealed = false
+            syncVirtualVisibility()
             updateVisibility()
             return
         }
@@ -205,6 +224,7 @@ public final class NotchWindowController {
         } else {
             createPanel(layout: layout)
         }
+        syncVirtualVisibility()
         updateVisibility()
     }
 
@@ -218,6 +238,75 @@ public final class NotchWindowController {
         }
         model?.isOnScreen = isShowing && panel?.occlusionState.contains(.visible) == true
         updateDragWatcher()
+        updateVirtualRevealMonitor()
+    }
+
+    /// Recomputes whether the hover choice hides the virtual notch. State changes reach here through
+    /// `fitWindow`; geometry and setting changes call it directly.
+    private func syncVirtualVisibility(state: NotchState? = nil) {
+        let effectiveState = state ?? model?.state
+        if effectiveState != .closed { isHoverRevealed = false }
+        let hidden = virtualVisibility == .hover
+            && geometry?.isSimulated == true
+            && effectiveState == .closed
+            && !isHoverRevealed
+        guard hidden != virtualNotchHidden else {
+            updateVirtualRevealMonitor()
+            return
+        }
+        virtualNotchHidden = hidden
+        updateVisibility()
+    }
+
+    /// The strip at the screen's very top that reveals a hidden virtual notch. It stays narrow and
+    /// centered, so menu bar items below it remain clickable.
+    static func virtualRevealTriggerFrame(geometry: NotchGeometry) -> CGRect {
+        CGRect(
+            x: geometry.notchRect.minX - 16,
+            y: geometry.screenFrame.maxY - 2,
+            width: geometry.notchRect.width + 32,
+            height: 2
+        )
+    }
+
+    /// Mouse moves are events, not polling; the monitor exists only while a virtual notch uses the
+    /// hover choice and the notch itself can show.
+    private func updateVirtualRevealMonitor() {
+        let needed = hasGeometry
+            && geometry?.isSimulated == true
+            && virtualVisibility == .hover
+            && isEnabled
+            && !isSuppressed
+            && !isHiddenForFullScreen
+        if needed, virtualRevealMonitors.isEmpty {
+            let events: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]
+            if let monitor = NSEvent.addGlobalMonitorForEvents(matching: events, handler: { [weak self] _ in
+                MainActor.assumeIsolated { self?.virtualRevealPointerMoved() }
+            }) {
+                virtualRevealMonitors.append(monitor)
+            }
+            if let monitor = NSEvent.addLocalMonitorForEvents(matching: events, handler: { [weak self] event in
+                MainActor.assumeIsolated { self?.virtualRevealPointerMoved() }
+                return event
+            }) {
+                virtualRevealMonitors.append(monitor)
+            }
+        } else if !needed {
+            virtualRevealMonitors.forEach(NSEvent.removeMonitor)
+            virtualRevealMonitors.removeAll()
+        }
+    }
+
+    func virtualRevealPointerMoved(at point: CGPoint = NSEvent.mouseLocation) {
+        guard let geometry, geometry.isSimulated, let model, model.state == .closed else { return }
+        if NotchLayout.area(Self.virtualRevealTriggerFrame(geometry: geometry), contains: point) {
+            guard !isHoverRevealed else { return }
+            isHoverRevealed = true
+            syncVirtualVisibility()
+        } else if isHoverRevealed, !model.layout.outline(for: .closed, contains: point) {
+            isHoverRevealed = false
+            syncVirtualVisibility()
+        }
     }
 
     /// Watches for file drags heading to the notch while it's showing and a module takes drops.
@@ -299,6 +388,7 @@ public final class NotchWindowController {
             guard let panel, let model else { return }
             panel.showsOverflowPopover = model.isShowingOverflowPopover
             panel.fit(model.layout, state: state)
+            self?.syncVirtualVisibility(state: state)
             // A transition's end (the size asked for is the state it settled in) after the shortcut's reveal.
             if state == model.state { self?.hideAfterReveal() }
         }

@@ -21,7 +21,7 @@ import ModuleTimer
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let logger = Logger(subsystem: "io.github.sickpancake.PancakeNotch", category: "app")
 
-    /// Set `PANCAKENOTCH_SIMULATE_NOTCH=1` to fake a notch on screens without one (CI, external displays).
+    /// Set `PANCAKENOTCH_SIMULATE_NOTCH=1` to keep the old fixed-size virtual notch in testing.
     private let simulateNotch = ProcessInfo.processInfo.environment["PANCAKENOTCH_SIMULATE_NOTCH"] == "1"
 
     /// Module ranking, favorites, ear sides and navigation, shared by the notch and the app window.
@@ -206,7 +206,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var appObserver: NSObjectProtocol?
     private var activeObserver: NSObjectProtocol?
     /// Hides the notch in full screen as the user chose.
-    private lazy var fullScreen = FullScreenWatch(preferences: preferences, nowPlaying: nowPlaying, notch: notchController)
+    private lazy var fullScreen = FullScreenWatch(
+        preferences: preferences,
+        nowPlaying: nowPlaying,
+        notch: notchController,
+        screen: { NSScreen.notchScreen }
+    )
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Writing to a helper that already quit (Codex's limits request) is an error, not a reason to quit.
@@ -353,13 +358,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Applies preferences now and again whenever one changes (no polling). Only the preferences are
     /// read while tracking: applying them touches the notch, whose changes mustn't re-run this.
     private func observePreferences() {
-        let (enabled, behavior, menuBarIcon, _) = withObservationTracking {
-            (preferences.notchEnabled, preferences.notchBehavior, preferences.showMenuBarIcon, preferences.fullScreenHiding)
+        let (enabled, behavior, menuBarIcon, virtualVisibility, _) = withObservationTracking {
+            (preferences.notchEnabled, preferences.notchBehavior, preferences.showMenuBarIcon,
+             preferences.virtualNotchVisibility, preferences.fullScreenHiding)
         } onChange: { [weak self] in
             Task { @MainActor in self?.observePreferences() }
         }
         notchController.isEnabled = enabled
         notchController.behavior = behavior
+        notchController.virtualVisibility = virtualVisibility
         menuBar.isVisible = menuBarIcon
         fullScreen.update()
     }
@@ -707,9 +714,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func currentGeometry() -> NotchGeometry? {
-        if let geometry = NSScreen.builtIn?.notchGeometry { return geometry }
-        if simulateNotch, let screen = NSScreen.main { return .simulated(in: screen.frame) }
-        return nil
+        guard let screen = NSScreen.notchScreen else { return nil }
+        if let geometry = screen.notchGeometry { return geometry }
+        if simulateNotch { return .simulated(in: screen.frame) }
+        return screen.virtualNotchGeometry
     }
 }
 

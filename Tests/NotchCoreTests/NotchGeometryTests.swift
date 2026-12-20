@@ -59,4 +59,20 @@ struct NotchGeometryTests {
         #expect(geometry.notchRect.maxY == screen.maxY)
         #expect(geometry.notchRect.size == NotchGeometry.simulatedSize)
     }
+
+    /// On a notchless screen the virtual notch follows the menu bar: shorter than the MacBook Pro's
+    /// camera cutout, and narrower in the same proportion (issue #295).
+    @Test func virtualNotchScalesWithTheMenuBar() throws {
+        let geometry = try #require(NotchGeometry.virtual(in: screen, menuBarHeight: 24))
+        #expect(geometry.isSimulated)
+        #expect(geometry.notchRect.height == 24)
+        #expect(abs(geometry.notchRect.width - 24 * NotchGeometry.simulatedSize.width / NotchGeometry.simulatedSize.height) < 0.001)
+        #expect(geometry.compactHeight == 24)
+        #expect(geometry.notchRect.midX == screen.midX)
+        #expect(geometry.notchRect.maxY == screen.maxY)
+    }
+
+    @Test func noVirtualNotchWhileTheMenuBarHides() {
+        #expect(NotchGeometry.virtual(in: screen, menuBarHeight: 0) == nil)
+    }
 }

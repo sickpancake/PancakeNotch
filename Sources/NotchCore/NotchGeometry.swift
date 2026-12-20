@@ -63,6 +63,16 @@ public struct NotchGeometry: Equatable, Sendable {
         )
     }
 
+    /// A virtual notch for a screen without one, sized from its menu bar. `nil` while the menu bar
+    /// auto-hides (`visibleFrame` then reaches the top of the screen).
+    public static func virtual(in screenFrame: CGRect, menuBarHeight: CGFloat) -> NotchGeometry? {
+        guard menuBarHeight > 0 else { return nil }
+        return simulated(
+            in: screenFrame,
+            size: CGSize(width: menuBarHeight * simulatedSize.width / simulatedSize.height, height: menuBarHeight)
+        )
+    }
+
     private init(screenFrame: CGRect, notchRect: CGRect, isSimulated: Bool) {
         self.screenFrame = screenFrame
         self.notchRect = notchRect

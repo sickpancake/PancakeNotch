@@ -21,4 +21,14 @@ struct PreferencesTests {
         reloaded.openOnClickOnly = false
         #expect(!Preferences(defaults: defaults).notchBehavior.openOnClickOnly)
     }
+
+    @Test func virtualNotchVisibilityDefaultsVisibleAndPersists() throws {
+        let suite = "PancakeNotch.PreferencesTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = Preferences(defaults: defaults)
+        #expect(preferences.virtualNotchVisibility == .visible)
+        preferences.virtualNotchVisibility = .hover
+        #expect(Preferences(defaults: defaults).virtualNotchVisibility == .hover)
+    }
 }

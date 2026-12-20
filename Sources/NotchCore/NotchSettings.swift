@@ -13,8 +13,16 @@ public enum NotchSettings {
     }
 }
 
-/// Whether the notch hides while a full-screen app (a video, a game, a presentation) fills the built-in
-/// display (ADR-0030). Hidden means nothing is drawn and hovering does nothing; the keyboard shortcut
+/// How the virtual notch rests on a screen without a hardware notch.
+public enum VirtualNotchVisibility: String, CaseIterable, Sendable {
+    /// A black pill stays at the top center, like the hardware cutout.
+    case visible
+    /// Nothing is drawn at rest; touching the top edge reveals the pill.
+    case hover
+}
+
+/// Whether the notch hides while a full-screen app (a video, a game, a presentation) fills the display
+/// it is on (ADR-0030). Hidden means nothing is drawn and hovering does nothing; the keyboard shortcut
 /// still opens it.
 public enum FullScreenHiding: String, CaseIterable, Sendable {
     /// Hidden while the full-screen app itself plays and the user sits still: scrolling or moving the

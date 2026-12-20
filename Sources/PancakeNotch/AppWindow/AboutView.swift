@@ -60,7 +60,7 @@ struct AboutView: View {
                     guard !Task.isCancelled else { return }
                     copied = false
                 }
-                Text(String(localized: "A free, open-source app that puts your MacBook's notch to work."))
+                Text(String(localized: "A free, open-source app that puts the top of your Mac's screen to work."))
                     .font(.app(size: 14))
                     .foregroundStyle(AppPalette.secondaryText)
                     .multilineTextAlignment(.center)
