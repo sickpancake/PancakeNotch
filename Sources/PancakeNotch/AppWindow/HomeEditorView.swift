@@ -358,7 +358,8 @@ struct HomeEditorView: View {
     // MARK: Gallery
 
     private func gallery(resolver: HomeWidgetResolver) -> some View {
-        let available = HomeWidgetKind.allCases.filter { kind in kind.moduleID.map(context.isEnabled) ?? true }
+        let moduleAvailable = HomeWidgetKind.allCases.filter { kind in kind.moduleID.map(context.isEnabled) ?? true }
+        let available = moduleAvailable.filter { $0 != .clipboard || context.offersClipboardWidget }
         let kinds = available.filter { $0.matches(search: search) }
         return VStack(alignment: .leading, spacing: 10) {
             SectionLabel(title: String(localized: "Widgets"))
@@ -368,7 +369,7 @@ struct HomeEditorView: View {
             // never slide from their old spot to a new one.
             ZStack(alignment: .top) {
                 if kinds.isEmpty {
-                    noMatches(available: available)
+                    noMatches(moduleAvailable: moduleAvailable, available: available)
                         .transition(.opacity)
                 } else {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
@@ -390,6 +391,13 @@ struct HomeEditorView: View {
                 .foregroundStyle(AppPalette.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 20)
+            if context.isEnabled("shelf"), !context.offersClipboardWidget {
+                Text("Clipboard appears here once you turn on Shelf's Remember what I copy setting.")
+                    .font(.app(size: 12.5))
+                    .foregroundStyle(AppPalette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 20)
+            }
         }
     }
 
@@ -437,17 +445,24 @@ struct HomeEditorView: View {
 
     /// Shown instead of the gallery when nothing matches. If a widget of a module that's off would match,
     /// it says so and offers the Modules page.
-    private func noMatches(available: [HomeWidgetKind]) -> some View {
+    private func noMatches(moduleAvailable: [HomeWidgetKind], available: [HomeWidgetKind]) -> some View {
         let typed = search.trimmingCharacters(in: .whitespaces)
         var offModules: [String] = []
-        for kind in HomeWidgetKind.allCases where !available.contains(kind) && kind.matches(search: search) {
+        for kind in HomeWidgetKind.allCases where !moduleAvailable.contains(kind) && kind.matches(search: search) {
             if let module = kind.moduleID, !offModules.contains(module) { offModules.append(module) }
         }
+        let clipboardHidden = moduleAvailable.contains(.clipboard) && !available.contains(.clipboard) && HomeWidgetKind.clipboard.matches(search: search)
         let names = offModules.map { AppContext.moduleInfo($0).title }.formatted(.list(type: .and))
         return VStack(spacing: 6) {
             Text("No widgets match “\(typed)”.")
                 .font(.app(size: 13.5, weight: .semibold))
-            if !offModules.isEmpty {
+            if clipboardHidden {
+                Text("Clipboard needs Shelf's Remember what I copy setting.")
+                    .font(.app(size: 12.5))
+                    .foregroundStyle(AppPalette.secondaryText)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if !offModules.isEmpty {
                 Text(offModules.count == 1
                      ? String(localized: "\(names) is off. Turn it on in Modules to use its widgets.")
                      : String(localized: "\(names) are off. Turn them on in Modules to use their widgets."))
@@ -458,7 +473,7 @@ struct HomeEditorView: View {
             }
             HStack(spacing: 8) {
                 Button(String(localized: "Clear Search")) { search = ""; isSearching = true }
-                if !offModules.isEmpty {
+                if clipboardHidden || !offModules.isEmpty {
                     Button(String(localized: "Open Modules")) { context.navigation.section = .modules }
                 }
             }

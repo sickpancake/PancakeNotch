@@ -119,6 +119,72 @@ import Testing
         #expect(module.copiedID == second.id)
     }
 
+    @Test func homeClipboardWidgetPinsFirstAndCounts() throws {
+        let clipboard = ShelfClipboard(directory: folder.appending(path: "HomeClipboard", directoryHint: .isDirectory), pasteboard: pasteboard())
+        let pinned = try #require(clipboard.record(.text("pinned")))
+        clipboard.record(.text("newer"))
+        clipboard.record(.link(URL(string: "https://example.com")!))
+        clipboard.togglePin(pinned.id)
+
+        let ordered = ClipboardHomeWidget.ordered(clipboard.entries)
+        #expect(ordered.first?.id == pinned.id)
+        #expect(ordered.dropFirst().allSatisfy { !$0.isPinned })
+        #expect(ClipboardHomeWidget.countText(1) == "1 clip")
+        #expect(ClipboardHomeWidget.countText(3) == "3 clips")
+        #expect(ClipboardHomeWidget.pinnedText(2) == "2 pinned")
+    }
+
+    @Test func homeClipboardWidgetIsOfferedOnlyWithHistoryOrPins() throws {
+        let clipboard = ShelfClipboard(directory: folder.appending(path: "OfferClipboard", directoryHint: .isDirectory), pasteboard: pasteboard())
+        let module = ShelfModule(
+            store: ShelfStore(directory: folder.appending(path: "OfferShelf", directoryHint: .isDirectory)),
+            settings: ShelfSettings(defaults: UserDefaults(suiteName: "ShelfClipboardTests-\(UUID().uuidString)")!),
+            clipboard: clipboard
+        )
+        #expect(!module.offersHomeWidget(.clipboard))
+
+        clipboard.setRunning(true)
+        #expect(module.offersHomeWidget(.clipboard))
+        let pinned = try #require(clipboard.record(.text("keep me")))
+        clipboard.togglePin(pinned.id)
+        clipboard.setRunning(false, keepingPinned: true)
+        #expect(module.offersHomeWidget(.clipboard))
+        clipboard.togglePin(pinned.id)
+        #expect(!module.offersHomeWidget(.clipboard))
+        #expect(module.offersHomeWidget(.shelf))
+    }
+
+    @Test func openingHomeClipboardWidgetShowsTheClipboardRow() throws {
+        let clipboard = ShelfClipboard(directory: folder.appending(path: "OpenClipboard", directoryHint: .isDirectory), pasteboard: pasteboard())
+        clipboard.record(.text("copied"))
+        let module = ShelfModule(
+            store: ShelfStore(directory: folder.appending(path: "OpenShelf", directoryHint: .isDirectory)),
+            settings: ShelfSettings(defaults: UserDefaults(suiteName: "ShelfClipboardTests-\(UUID().uuidString)")!),
+            clipboard: clipboard
+        )
+        clipboard.setRunning(true)
+        module.openedFromHome(.clipboard)
+        #expect(module.showsClipboard)
+        clipboard.setRunning(false)
+    }
+
+    @Test func clickingAHomeClipboardRowUsesTheSameCopyPath() throws {
+        let clipboard = ShelfClipboard(directory: folder.appending(path: "ClickClipboard", directoryHint: .isDirectory), pasteboard: pasteboard())
+        let entry = try #require(clipboard.record(.text("copy me")))
+        let module = ShelfModule(
+            store: ShelfStore(directory: folder.appending(path: "ClickShelf", directoryHint: .isDirectory)),
+            settings: ShelfSettings(defaults: UserDefaults(suiteName: "ShelfClipboardTests-\(UUID().uuidString)")!),
+            clipboard: clipboard
+        )
+        let board = pasteboard()
+        module.pasteboardForCopy = { board }
+
+        module.clipboardTileClicked(entry)
+        #expect(module.clipboardCursor == entry.id)
+        #expect(module.copiedID == entry.id)
+        #expect(board.string(forType: .string) == "copy me")
+    }
+
     @Test func clipboardMenuOpensLinksOnly() throws {
         let clipboard = ShelfClipboard(directory: folder.appending(path: "Clipboard", directoryHint: .isDirectory), pasteboard: pasteboard())
         let url = URL(string: "https://example.com")!

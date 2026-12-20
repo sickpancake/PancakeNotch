@@ -26,9 +26,8 @@ struct NotchHomeEditingGrid: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             if model.showsHomePicker {
-                HomeWidgetPicker(kinds: HomeWidgetKind.allCases.filter {
-                    !model.home.layout.contains($0) && !resolver.isTurnedOff($0)
-                }, resolver: resolver, area: area, add: add, close: { model.showsHomePicker = false })
+                HomeWidgetPicker(kinds: HomeWidgetPicker.addable(layout: model.home.layout, resolver: resolver),
+                                 resolver: resolver, area: area, add: add, close: { model.showsHomePicker = false })
                 // Part of editing: a click between its choices doesn't finish.
                 .contentShape(Rectangle())
                 .onTapGesture {}

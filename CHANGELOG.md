@@ -6,6 +6,7 @@ so write them for people using the app: short, plain, no code talk.
 ## Unreleased
 
 - **Module right-click menus match the notch.** Right-click a module tab or Library tile for the same black PancakeNotch menu style as the Shelf, with arrow-key and VoiceOver support.
+- **Clipboard on Home.** Add a Clipboard widget to Home to copy a recent text, link or image again in one click, pin it, or keep it on the Shelf.
 
 ## 0.8.0
 

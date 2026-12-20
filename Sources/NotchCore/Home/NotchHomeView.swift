@@ -37,6 +37,13 @@ public struct HomeWidgetResolver {
         return !modules.contains { $0.moduleID == moduleID }
     }
 
+    /// Whether the module currently offers the widget in an add gallery (Clipboard history can be off).
+    public func offers(_ kind: HomeWidgetKind) -> Bool {
+        guard let moduleID = kind.moduleID else { return true }
+        guard let module = modules.first(where: { $0.moduleID == moduleID }) else { return false }
+        return module.offersHomeWidget(kind)
+    }
+
     /// The widget's content (no card), or a plain tile if nobody draws it.
     public func content(_ kind: HomeWidgetKind, size: HomeWidgetSize, context: HomeWidgetContext) -> AnyView {
         let view: AnyView? = switch kind {

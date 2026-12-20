@@ -1287,8 +1287,9 @@ public final class ShelfModule: NotchModule {
             guard let image = clipboard?.fileURL(for: entry).flatMap(NSImage.init(contentsOf:)) else { return }
             objects = [image]
         }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.writeObjects(objects)
+        let pasteboard = pasteboardForCopy()
+        pasteboard.clearContents()
+        pasteboard.writeObjects(objects)
         AccessibilityNotification.Announcement(String(localized: "Copied")).post()
         let id = entry.id
         copiedID = id
