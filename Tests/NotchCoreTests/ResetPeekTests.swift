@@ -162,6 +162,19 @@ struct ResetPeekTests {
         #expect(notch.peekHistory.isEmpty)
     }
 
+    @Test func replacingAStripRecordsTheOutgoingTextOnce() async throws {
+        let notch = model()
+        let strip = ResetTestStrip("timer")
+        notch.module = strip
+        strip.summary = "First finished"
+        #expect(notch.peek(strip, for: .seconds(10)))
+        strip.summary = "Second finished"
+        #expect(notch.peek(strip, for: .milliseconds(5)))
+        try await settle(.milliseconds(30)) { notch.peekHistory.count == 2 }
+        #expect(notch.peekHistory.map(\.text) == ["Second finished", "First finished"])
+        notch.reset()
+    }
+
     @Test func openingHomeShowsTheRowOnceThenClosingClearsIt() async throws {
         let notch = model()
         let strip = ResetTestStrip("timer")

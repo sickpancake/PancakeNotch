@@ -160,6 +160,7 @@ public final class NotchViewModel {
     /// Whether the ear overflow popover is currently shown below the "+n" chip.
     public private(set) var isShowingOverflowPopover = false
     @ObservationIgnored private var peekGeneration = 0
+    @ObservationIgnored private var activePeekSummary: String?
 
     /// Window availability for automatic strips; full screen can be temporarily revealed.
     public var automaticPeeksAvailable = true
@@ -179,11 +180,16 @@ public final class NotchViewModel {
         peekHistory.filter { record in modules.contains { $0.moduleID == record.moduleID } }
     }
 
+    /// The text a strip started with, kept so a module's newer state can't rewrite the event already showing.
+    private func capturePeekSummary(for module: any NotchModule) {
+        let text = module.peekSummary?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        activePeekSummary = text.isEmpty ? nil : text
+    }
+
     /// Keeps a strip that ended while nobody had the panel open. Two strips from one module are two
     /// events, so both stay; past five, the oldest drops.
     private func recordPeekEnding(_ moduleID: String) {
-        guard state != .expanded, let module = modules.first(where: { $0.moduleID == moduleID }),
-              let text = module.peekSummary?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return }
+        guard state != .expanded, let text = activePeekSummary else { return }
         peekHistory.insert(PeekRecord(moduleID: moduleID, text: text, endedAt: Date()), at: 0)
         if peekHistory.count > 5 { peekHistory.removeLast(peekHistory.count - 5) }
     }
@@ -1851,6 +1857,7 @@ public final class NotchViewModel {
         cancelPeekTimeout()
         dismissOverflowPopover(animated: false)
         peekModuleID = module.moduleID
+        capturePeekSummary(for: module)
         let grows = !layout.isPeeking
         if grows {
             var target = layout
@@ -1934,6 +1941,7 @@ public final class NotchViewModel {
         peekGeneration += 1
         cancelPeekTimeout()
         peekModuleID = module.moduleID
+        capturePeekSummary(for: module)
         layout.isPeeking = true
     }
 
@@ -1950,12 +1958,14 @@ public final class NotchViewModel {
         cancelPeekTimeout()
         guard layout.isPeeking else {
             peekModuleID = nil
+            activePeekSummary = nil
             return
         }
         if recordsHistory, let peekModuleID { recordPeekEnding(peekModuleID) }
         guard animated else {
             layout.isPeeking = false
             peekModuleID = nil
+            activePeekSummary = nil
             return
         }
         transitionID += 1
@@ -1967,6 +1977,7 @@ public final class NotchViewModel {
             // An unrelated ear/state transition mustn't leave the strip permanently busy.
             guard let self, self.peekGeneration == generation, !self.layout.isPeeking else { return }
             self.peekModuleID = nil
+            self.activePeekSummary = nil
             self.fitWindow?(self.state)
             if self.state == .closed { self.earsAsleep = true }
         }
@@ -2046,6 +2057,7 @@ public final class NotchViewModel {
         briefModuleID = nil
         briefCompactOnClose = nil
         peekModuleID = nil
+        activePeekSummary = nil
         peekHistory.removeAll()
         peekHistoryWasShown = false
         peekHistoryRowGrewPanel = false
