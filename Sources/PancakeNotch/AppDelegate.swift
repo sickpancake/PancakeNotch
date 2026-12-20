@@ -144,7 +144,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var lastStatisticsCleanup: Date?
     /// The Shelf's item count, to count items put on it.
     private var shelfCount: Int?
-    private lazy var shortcuts = ShortcutController { [weak self] in self?.notchController.toggle() }
+    private lazy var shortcuts = ShortcutController(
+        activeModules: Set(notchController.modules.map(\.moduleID)),
+        action: { [weak self] in self?.notchController.toggle() },
+        moduleAction: { [weak self] moduleID in self?.notchController.toggle(moduleID: moduleID) }
+    )
     /// Finished lessons and whether the welcome has been seen.
     private let learnProgress = LearnProgress()
     /// Sparkle's daily update check (released builds only).
@@ -518,6 +522,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         notchController.modules = [nowPlayingModule as (any NotchModule)?, shelf, agentsModule, usageModule, timerModule, keepAwakeModule,
                                    notesModule, calendarModule]
             .compactMap { $0 }
+        shortcuts.setActiveModules(Set(notchController.modules.map(\.moduleID)))
         observeWork(startsTail: !(hadWorkModules.0 && agentsModule == nil) && !(hadWorkModules.1 && shelf == nil))
         menuBar.updateIcon()
     }

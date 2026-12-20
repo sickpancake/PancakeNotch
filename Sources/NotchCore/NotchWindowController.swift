@@ -142,6 +142,21 @@ public final class NotchWindowController {
         if !wasExpanded, model.state != .expanded { hideAfterReveal() }
     }
 
+    /// Opens the notch on `moduleID`, switches to it if open on another page, or closes the notch
+    /// if already showing `moduleID` (module keyboard shortcut).
+    public func toggle(moduleID: String) {
+        guard hasGeometry, !isSuppressed, isEnabled, let model,
+              model.modules.contains(where: { $0.moduleID == moduleID }) else { return }
+        let wasExpanded = model.state == .expanded
+        if isHiddenForFullScreen, !isRevealed {
+            isRevealed = true
+            updateVisibility()
+        }
+        model.toggle(moduleID: moduleID)
+        if model.state == .expanded, !model.modules.isEmpty { takeKeyFocus() }
+        if !wasExpanded, model.state != .expanded { hideAfterReveal() }
+    }
+
     /// Opens for a module's alert (ADR-0040) only where the user can see it: not while switched off,
     /// hidden for a listed app or without a display, and over a full-screen app only when the module asks
     /// (the Timer's setting). Opening the model behind a hidden window would leave it open, unseen, until

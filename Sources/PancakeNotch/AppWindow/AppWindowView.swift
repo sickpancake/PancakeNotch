@@ -111,7 +111,7 @@ struct AppWindowView: View {
                     StatsView(store: context.statsStore, usage: context.usage, agentsSettings: context.agentsSettings, helperPID: { [nowPlaying = context.nowPlaying] in nowPlaying.helperProcessID })
                 case .general: GeneralSettingsView(preferences: preferences, updates: context.updates)
                 case .notch: NotchSettingsView(context: context) { navigation.section = .modules }
-                case .keyboard: KeyboardSettingsView(shortcuts: context.shortcuts)
+                case .keyboard: KeyboardSettingsView(context: context)
                 case .help: HelpView(context: context)
                 case .about: AboutView(progress: progress)
                 }
