@@ -311,6 +311,8 @@ enum AppSearchCatalog {
                           String(localized: "charger, turn back on", comment: "Search words"), landsOn: "keepAwake.battery"),
             moduleSetting("keepAwake.warn", String(localized: "Warn me to plug in"),
                           String(localized: "low battery, warning", comment: "Search words")),
+            moduleSetting("keepAwake.warnFullScreen", String(localized: "Show battery warnings in full screen"),
+                          String(localized: "fullscreen, games, video, low battery, warning", comment: "Search words"), landsOn: "keepAwake.warn"),
             moduleSetting("keepAwake.reopen", String(localized: "If PancakeNotch quits"),
                           String(localized: "restart, relaunch, crash, remember", comment: "Search words")),
 
@@ -348,6 +350,8 @@ enum AppSearchCatalog {
         return [
             shortcut("keyboard.notch", String(localized: "Open and close the notch"), keys: nil,
                      String(localized: "global, toggle, record shortcut", comment: "Search words")),
+            shortcut("keyboard.modules", String(localized: "Jump to a module"), keys: nil,
+                     String(localized: "module shortcut, shelf, notes, timer, now playing, agents, keep awake, calendar, direct, hotkey", comment: "Search words")),
             shortcut("keyboard.search", String(localized: "Search PancakeNotch"), keys: "⌘K",
                      String(localized: "find, command K, palette", comment: "Search words")),
             shortcut("keyboard.shelfPreview", String(localized: "Preview or edit the selected item"), keys: "↩",

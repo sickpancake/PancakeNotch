@@ -1647,6 +1647,23 @@ public final class NotchViewModel {
         open()
     }
 
+    /// Opens the notch on `moduleID`, switches to it if already open on another page, or closes
+    /// the notch if already showing `moduleID` (module keyboard shortcut). Does nothing when
+    /// `moduleID` is not currently active.
+    public func toggle(moduleID: String) {
+        guard modules.contains(where: { $0.moduleID == moduleID }) else { return }
+        guard state == .expanded else {
+            open(focusing: moduleID)
+            return
+        }
+        if showsModule, selectedModule?.moduleID == moduleID {
+            staysCompact = false
+            close()
+        } else {
+            select(moduleID)
+        }
+    }
+
     /// Opens the panel on the most relevant module (or `moduleID`), unless Mission Control is up: the
     /// notch is hidden there but still gets the pointer, and opening it would cover the Spaces bar and
     /// steal its clicks.

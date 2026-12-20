@@ -6,6 +6,7 @@ so write them for people using the app: short, plain, no code talk.
 ## Unreleased
 
 - **Track GitHub in the notch.** See pull requests waiting for your review, your own pull requests with checks and review state, and assigned or mentioned issues. GitHub uses the GitHub CLI's sign-in, starts off, and has Home widgets, settings, practice rows and a Learn lesson.
+- **Battery warnings in full screen.** Keep Awake's 20% and 10% plug-in strips can now appear briefly over full-screen apps, with a toggle under Keep Awake settings.
 - **Calendar (practice preview).** Try a countdown, meeting reminders and a sample agenda under **Modules** or **Learn**. Join marks a sample meeting as joined without opening a call. Calendar starts off and doesn't read your calendars.
 - **Named timers show beside the notch.** When the timer ending soonest has a name, its name appears above the time beside the notch, including while paused and in End time mode.
 - **Copy Shelf file paths with ⌥⌘C.** Select files in the Shelf and press ⌥⌘C to copy their paths, one per line.
@@ -15,6 +16,7 @@ so write them for people using the app: short, plain, no code talk.
 - **Double-click a Home widget to resize it.** In the Home editor, double-click any widget tile to step through its sizes, with Undo support.
 - **Long song titles scroll in Now Playing.** Overflowing track titles gently glide across the open player, Home widgets, and song peek strip instead of cutting off; Reduce Motion keeps them static.
 - **Open Settings from the menu bar.** Click the PancakeNotch menu bar icon and choose Settings… to jump straight to General settings.
+- **Jump straight to a module.** Set a global shortcut for any active module under Keyboard settings. It opens the notch on that module, switches to it when another page is open, or closes the notch when you're already there.
 - **Keep Awake shows time left beside the notch.** Timed Keep Awake sessions now display the rounded remaining time (like `25m` or `2h`) next to the dial when the spot has room, and fall back to the dial alone when sharing space.
 - **See when Shelf items will auto-clear.** With auto-clear turned on, unpinned tiles show a small countdown badge in the corner (`2d`, `12h`, or `soon`); pinned items keep their pin mark instead.
 - **Pinned copies stay after you quit.** Copies you pin in the Shelf's Clipboard row are still there when PancakeNotch opens again. Unpinned ones are still forgotten, and turning off Remember what I copy forgets pinned ones too.

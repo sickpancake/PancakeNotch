@@ -509,26 +509,69 @@ private struct DelayRow: View {
 }
 
 struct KeyboardSettingsView: View {
-    let shortcuts: ShortcutController
-    @State private var hint: String?
+    let context: AppContext
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hints: [ShortcutTarget: String] = [:]
+
+    private var shortcuts: ShortcutController { context.shortcuts }
+
+    private var activeModuleIDs: [String] {
+        context.arrangement.order.filter {
+            ModuleArrangement.knownModules.contains($0) && context.isEnabled($0)
+        }
+    }
+
+    private func hintBinding(for target: ShortcutTarget) -> Binding<String?> {
+        Binding(
+            get: { hints[target] },
+            set: { hints[target] = $0 }
+        )
+    }
 
     var body: some View {
         AppPage(
             title: String(localized: "Keyboard"),
-            subtitle: String(localized: "Your shortcut for the notch, and the keys in the Shelf and this window.")
+            subtitle: String(localized: "Your shortcuts for the notch and its modules, plus the keys in the Shelf and this window.")
         ) {
             SettingsCard(
                 header: String(localized: "Shortcuts"),
-                footer: String(localized: "Click the button on the right, then press the keys you want. Esc cancels, Delete clears.")
+                footer: String(localized: "Click a button on the right, then press the keys you want. Esc cancels, Delete clears.")
             ) {
                 SettingsRow(
                     title: String(localized: "Open and close the notch"),
-                    subtitle: hint ?? shortcuts.errorMessage ?? String(localized: "Shows or hides the notch, wherever you are.")
+                    subtitle: hints[.toggleNotch]
+                        ?? shortcuts.errorMessage(for: .toggleNotch)
+                        ?? String(localized: "Shows or hides the notch, wherever you are.")
                 ) {
-                    ShortcutRecorder(controller: shortcuts, hint: $hint)
+                    ShortcutRecorder(
+                        controller: shortcuts,
+                        target: .toggleNotch,
+                        accessibilityLabel: String(localized: "Open and close the notch shortcut"),
+                        hint: hintBinding(for: .toggleNotch)
+                    )
                 }
                 .searchTarget("keyboard.notch")
             }
+
+            SettingsCard(
+                header: String(localized: "Jump to a module"),
+                footer: String(localized: "Opens the notch straight on that module, switches to it if another page is open, or closes it if you’re already there. Turned-off modules keep their shortcuts until you turn them back on.")
+            ) {
+                if activeModuleIDs.isEmpty {
+                    Text("Turn on a module on the Modules page to set a shortcut for it.")
+                        .font(.app(size: 13))
+                        .foregroundStyle(AppPalette.secondaryText)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .settingsRowPadding()
+                } else {
+                    ForEach(activeModuleIDs, id: \.self) { moduleID in
+                        moduleShortcutRow(for: moduleID)
+                            .transition(.opacity)
+                    }
+                }
+            }
+            .searchTarget("keyboard.modules")
+            .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: activeModuleIDs)
 
             SettingsCard(
                 header: String(localized: "In the Shelf"),
@@ -611,13 +654,54 @@ struct KeyboardSettingsView: View {
             }
         }
     }
+
+    private func moduleShortcutRow(for moduleID: String) -> some View {
+        let info = AppContext.moduleInfo(moduleID)
+        let target = ShortcutTarget.module(moduleID)
+        let feedback = hints[target] ?? shortcuts.errorMessage(for: target)
+
+        return HStack(alignment: .center, spacing: 24) {
+            HStack(alignment: .center, spacing: 12) {
+                Image(systemName: info.symbol)
+                    .font(.app(size: 14, weight: .medium))
+                    .foregroundStyle(AppPalette.secondaryText)
+                    .frame(width: 20, height: 20, alignment: .center)
+                    .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(info.title)
+                        .font(.app(size: 13.5, weight: .medium))
+                        .foregroundStyle(AppPalette.primaryText)
+                    if let feedback {
+                        Text(feedback)
+                            .font(.app(size: 12.5))
+                            .foregroundStyle(AppPalette.secondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .contentTransition(.opacity)
+                            .transition(.opacity)
+                    }
+                }
+                .animation(reduceMotion ? .easeInOut(duration: 0.15) : .easeInOut(duration: 0.2), value: feedback)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            ShortcutRecorder(
+                controller: shortcuts,
+                target: target,
+                accessibilityLabel: String(localized: "\(info.title) shortcut"),
+                hint: hintBinding(for: target)
+            )
+            .fixedSize()
+        }
+        .settingsRowPadding()
+    }
 }
 
 extension KeyboardSettingsView {
-    /// What ⌘K does, or why it doesn't: a notch shortcut of ⌘K is taken by macOS before this window sees it.
+    /// What ⌘K does, or why it doesn't: a global shortcut of ⌘K is taken by macOS before this window sees it.
     var searchSubtitle: String {
-        if let shortcut = shortcuts.shortcut, shortcut.keyLabel.uppercased() == "K", shortcut.modifierFlags == .command {
-            return String(localized: "Your notch shortcut is ⌘K too, so ⌘K opens the notch. Click Search at the top of the sidebar, or pick another notch shortcut above.")
+        if shortcuts.usesCommandK {
+            return String(localized: "One of your global shortcuts is ⌘K too, so ⌘K opens the notch. Click Search at the top of the sidebar, or pick another shortcut above.")
         }
         return String(localized: "Find any page, module, setting, lesson or Help topic, and go straight there. The search box at the top of the sidebar does the same.")
     }
