@@ -1524,8 +1524,13 @@ public final class NotchViewModel {
             showHomePage(homePage + (event.keyCode == 125 ? 1 : -1))
             return true
         }
-        if showsHome, event.keyCode == 123 || event.keyCode == 124 { // Left and Right: along the bar
-            showAdjacentPlace(forward: event.keyCode == 124, byKey: true)
+        if showsHome, event.keyCode == 123 || event.keyCode == 124 { // Left and Right: Home's pages, then along the bar
+            let target = homePage + (event.keyCode == 124 ? 1 : -1)
+            if homePages.indices.contains(target) {
+                showHomePage(target)
+            } else {
+                showAdjacentPlace(forward: event.keyCode == 124, byKey: true)
+            }
             return true
         }
         // Left and Right on a module that doesn't use them: on along the bar, not while typing in a field.
