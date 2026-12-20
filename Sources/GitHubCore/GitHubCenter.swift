@@ -301,10 +301,13 @@ public final class GitHubCenter {
     }
 
     private func performRefresh() async {
-        guard !isRefreshing else { return }
+        guard loginProcess == nil, !isRefreshing else { return }
         isRefreshing = true
         defer { isRefreshing = false }
-        guard let output = await run(.gh, ["api", "graphql", "-f", "query=\(GitHubGraphQL.query)"]) else {
+        let output = await run(.gh, ["api", "graphql", "-f", "query=\(GitHubGraphQL.query)"])
+        // A request already in flight must not knock a waiting device sign-in back to Connect.
+        guard loginProcess == nil else { return }
+        guard let output else {
             connection = .missingCLI
             pullRequests = []
             issues = []
@@ -319,10 +322,11 @@ public final class GitHubCenter {
                 pullRequests = []
                 issues = []
                 hasBaseline = false
+                problem = nil
             } else {
                 connection = .unavailable
+                problem = output.message.isEmpty ? String(localized: "GitHub couldn't be reached.", comment: "GitHub request failed without details") : output.message.trimmingCharacters(in: .whitespacesAndNewlines)
             }
-            problem = output.message.isEmpty ? String(localized: "GitHub couldn't be reached.", comment: "GitHub request failed without details") : output.message.trimmingCharacters(in: .whitespacesAndNewlines)
             return
         }
         do {

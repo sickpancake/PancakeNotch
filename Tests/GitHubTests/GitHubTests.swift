@@ -3,6 +3,7 @@ import Foundation
 @testable import GitHubCore
 @testable import ModuleGitHub
 import NotchCore
+import os
 import SwiftUI
 import Testing
 
@@ -161,7 +162,7 @@ struct GitHubCenterTests {
         #expect(center.connection == .signedOut)
         #expect(center.pullRequests.isEmpty)
         #expect(center.issues.isEmpty)
-        #expect(center.problem?.contains("not logged") == true)
+        #expect(center.problem == nil)
     }
 
     @Test func practiceOpenRecordsOnlyGitHubHTTPSLinks() throws {
@@ -196,6 +197,26 @@ struct GitHubCenterTests {
         center.cancelConnect()
         #expect(center.connection == .signedOut)
         #expect(center.problem == nil)
+    }
+
+    @Test func aRefreshAlreadyInFlightDoesNotCancelDeviceSignIn() async throws {
+        let fake = try fakeCLI("sleep 30")
+        defer { try? FileManager.default.removeItem(at: fake.folder) }
+        let gate = RefreshGate(output: CloudCommand.Output(status: 1, data: Data(), message: "You are not logged into any GitHub hosts."))
+        let settings = GitHubSettings(defaults: try #require(UserDefaults(suiteName: "GitHubCenterTests.\(UUID().uuidString)")))
+        let center = GitHubCenter(settings: settings, run: { _, _ in await gate.next() }, loginBinary: fake.binary)
+
+        center.refresh()
+        for _ in 0..<100 where !gate.hasStarted { try await Task.sleep(nanoseconds: 5_000_000) }
+        #expect(gate.hasStarted)
+        #expect(center.isRefreshing)
+
+        center.connect()
+        #expect(center.connection == .connecting)
+        gate.open()
+        for _ in 0..<100 where center.isRefreshing { try await Task.sleep(nanoseconds: 5_000_000) }
+        #expect(center.connection == .connecting)
+        center.cancelConnect()
     }
 
     @Test func rerunFindsTheFailedWorkflowAndRerunsOnlyFailedJobs() async throws {
@@ -285,6 +306,36 @@ struct GitHubCenterTests {
         try ("#!/bin/sh\n" + body + "\n").write(to: binary, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: binary.path)
         return (binary, folder)
+    }
+
+    final class RefreshGate: @unchecked Sendable {
+        private struct State {
+            var started = false
+            var opened = false
+        }
+
+        private let output: CloudCommand.Output
+        private let state = OSAllocatedUnfairLock(initialState: State())
+
+        init(output: CloudCommand.Output) {
+            self.output = output
+        }
+
+        var hasStarted: Bool {
+            state.withLock { $0.started }
+        }
+
+        func open() {
+            state.withLock { $0.opened = true }
+        }
+
+        func next() async -> CloudCommand.Output {
+            state.withLock { $0.started = true }
+            while !state.withLock({ $0.opened }) {
+                try? await Task.sleep(nanoseconds: 1_000_000)
+            }
+            return output
+        }
     }
 
     final class ResponseBox: @unchecked Sendable {
