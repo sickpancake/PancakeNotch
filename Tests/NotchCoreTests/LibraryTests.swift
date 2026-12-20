@@ -519,12 +519,12 @@ struct LibraryTests {
         model.open()
         model.select("shelf")
         model.arrangement.favorites = ["shelf"]
-        let titles = ModuleMenu.make(model: model, moduleID: "timer", open: {})?.items.map(\.title) ?? []
+        let titles = ModuleMenu.entries(model: model, moduleID: "timer", open: {})?.map(\.title) ?? []
         #expect(titles.contains(LibraryText.open))
         #expect(titles.contains(LibraryText.addFavorite))
         #expect(titles.contains(LibraryText.settings))
         // The module showing has no Open.
-        let current = ModuleMenu.make(model: model, moduleID: "shelf", open: {})?.items.map(\.title) ?? []
+        let current = ModuleMenu.entries(model: model, moduleID: "shelf", open: {})?.map(\.title) ?? []
         #expect(!current.contains(LibraryText.open))
         #expect(current.contains(LibraryText.removeFavorite))
     }
@@ -533,16 +533,34 @@ struct LibraryTests {
         let model = makeModel()
         model.open()
         model.arrangement.favorites = ["nowPlaying", "shelf", "timer", "notes", "agents"]
-        let items = ModuleMenu.make(model: model, moduleID: "keepAwake", open: {})?.items ?? []
-        let add = items.first { $0.title == LibraryText.addFavorite }
-        #expect(add?.isEnabled == false)
-        #expect(items.contains { $0.title == LibraryText.barFull })
+        let items = ModuleMenu.entries(model: model, moduleID: "keepAwake", open: {}) ?? []
+        let addIndex = items.firstIndex { $0.title == LibraryText.addFavorite }
+        #expect(addIndex != nil)
+        #expect(items[addIndex ?? 0].isEnabled == false)
+        #expect(items[addIndex.map { $0 + 1 } ?? 0].title == LibraryText.barFull)
+        #expect(items[addIndex.map { $0 + 1 } ?? 0].isDetail)
+    }
+
+    @Test func theMenuKeyboardSkipsDisabledRows() {
+        let entries = [
+            NotchMenuEntry(title: "Disabled", isEnabled: false),
+            NotchMenuEntry(title: "One"),
+            NotchMenuEntry(title: "Why", isEnabled: false, isDetail: true),
+            NotchMenuEntry(title: "Two")
+        ]
+        let model = NotchMenuPanel.Model(entries: entries, label: "Module menu")
+        model.moveHighlight(by: 1)
+        #expect(model.highlighted?.title == "One")
+        model.moveHighlight(by: 1)
+        #expect(model.highlighted?.title == "Two")
+        model.moveHighlight(by: -1)
+        #expect(model.highlighted?.title == "One")
     }
 
     @Test func aSwitchedOffModuleOnlyOffersToTurnItOn() {
         let model = makeModel(["nowPlaying"])
         model.openAppPage = { _ in }
-        let titles = ModuleMenu.make(model: model, moduleID: "notes", open: {})?.items.map(\.title) ?? []
+        let titles = ModuleMenu.entries(model: model, moduleID: "notes", open: {})?.map(\.title) ?? []
         #expect(titles == [LibraryText.turnOn])
     }
 }

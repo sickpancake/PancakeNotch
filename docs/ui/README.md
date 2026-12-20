@@ -49,7 +49,7 @@ Motion is on.
 | Home in the notch (grid, cards, ghosts, page dots) | `Sources/NotchCore/Home/NotchHomeView.swift`, widget sizes in `HomeWidgetContext.swift` |
 | Each module's widgets | `Sources/Module*/*Widget*.swift`; Battery and Statistics in `Sources/PancakeNotch/HomeExtras.swift` |
 | The Home editor (app window) | `Sources/PancakeNotch/AppWindow/HomeEditorView.swift` |
-| Shared notch controls | `Sources/NotchCore/NotchControls.swift` (`PressableStyle`, `NotchPill`, `NotchRoundButton`), `DrainingRing.swift` |
+| Shared notch controls | `Sources/NotchCore/NotchControls.swift` (`PressableStyle`, `NotchPill`, `NotchRoundButton`), `DrainingRing.swift`, `NotchMenuPanel.swift` |
 | What a module provides | `Sources/NotchCore/NotchModule.swift` (`NotchModule`, `CompactEars`) |
 | Each module's pages | `Sources/Module*/…View.swift`, `…Ears.swift`, `…Layout.swift` |
 | App window colours, type and controls | `Sources/PancakeNotch/AppWindow/AppComponents.swift`, `AppFont.swift` |
