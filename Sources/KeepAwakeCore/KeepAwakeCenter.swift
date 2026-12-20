@@ -286,7 +286,8 @@ public final class KeepAwakeCenter {
     /// The new power state. Going low while it keeps the Mac awake ends everything, with a strip (`update`).
     public func setPower(_ state: PowerState) {
         // A reading on battery without a percent keeps the last one, so a glitch can't lift the stop.
-        let state = state.onBattery && state.percent == nil ? PowerState(onBattery: true, percent: power.percent) : state
+        var state = state
+        if state.onBattery && state.percent == nil { state.percent = power.percent }
         change(\.power, state)
         let told = update()
         warnIfLow(quietly: told)

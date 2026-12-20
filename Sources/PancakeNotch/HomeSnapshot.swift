@@ -1,10 +1,12 @@
 import AgentsCore
 import ModuleCalendar
 import Foundation
+import KeepAwakeCore
 import ModuleAgents
 import ModuleKeepAwake
 import ModuleNotes
 import ModuleNowPlaying
+import ModulePower
 import ModuleShelf
 import ModuleTimer
 import NotchCore
@@ -113,7 +115,7 @@ enum HomeSnapshot {
             clock.advance(12)
         }
         return [NowPlayingSnapshot.module(), ShelfSnapshot.module(itemCount: 7), agents, usage, timer,
-                KeepAwakeSnapshot.module { center, _ in center.turnOn(.timed(3600)) }, NotesSnapshot.module(), CalendarSnapshot.module()]
+                KeepAwakeSnapshot.module { center, _ in center.turnOn(.timed(3600)) }, PowerSnapshot.module(), NotesSnapshot.module(), CalendarSnapshot.module()]
     }
 
     /// Every module with nothing to show yet.
@@ -125,6 +127,6 @@ enum HomeSnapshot {
         let usage = AIUsageModule(center: .practiceEmpty())
         usage.isSnapshot = true
         return [nowPlaying, ShelfSnapshot.module(itemCount: 0), agents, usage, TimerSnapshot.module(), KeepAwakeSnapshot.module(),
-                NotesSnapshot.module(notes: false), CalendarSnapshot.module(events: false)]
+                PowerSnapshot.module(state: PowerState(onBattery: false, percent: nil, hasBattery: false)), NotesSnapshot.module(notes: false), CalendarSnapshot.module(events: false)]
     }
 }

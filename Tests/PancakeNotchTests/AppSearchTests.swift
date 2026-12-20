@@ -18,7 +18,7 @@ struct AppSearchTests {
         ("hotkey", "page.keyboard"),
         ("shortcut", "page.keyboard"),
         ("how do i change the shortcut", "page.keyboard"),
-        ("batery", "keepAwake.battery"),
+        ("batery", "module.power"),
         ("low battery", "keepAwake.battery"),
         ("ai", "module.aiUsage"),
         ("tokens", "module.aiUsage"),

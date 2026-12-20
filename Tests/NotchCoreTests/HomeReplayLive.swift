@@ -99,10 +99,16 @@ import Testing
         m.openAppPage = { if case .statistics = $0 { statistics += 1 } }
         m.toggleHome(); m.openFromHome(.statistics)
         #expect(statistics == 1); #expect(m.showsHome)
-        for kind: HomeWidgetKind in [.clock, .battery, .allModules] {
+        for kind: HomeWidgetKind in [.clock, .allModules] {
             #expect(!kind.opensFromHome)
             m.openFromHome(kind); #expect(m.showsHome)
         }
+        let power = LiveReviewModule("power")
+        m.modules.append(power)
+        #expect(HomeWidgetKind.battery.opensFromHome)
+        m.openFromHome(.battery)
+        #expect(!m.showsHome); #expect(power.openedKind == .battery)
+        m.toggleHome()
         #expect(HomeWidgetResolver(modules: [], arrangement: m.arrangement).isTurnedOff(.stopwatch))
         m.select("timer"); #expect(!m.showsHome) // All Modules' buttons use select.
     }

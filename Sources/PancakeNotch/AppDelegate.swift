@@ -9,10 +9,12 @@ import ModuleAgents
 import ModuleKeepAwake
 import ModuleNotes
 import ModuleNowPlaying
+import ModulePower
 import ModuleShelf
 import NotchCore
 import NowPlayingCore
 import os
+import PowerCore
 import Stats
 import TimerCore
 import ModuleTimer
@@ -117,6 +119,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     /// Exists only while Keep Awake is switched on.
     private var keepAwakeModule: KeepAwakeModule?
+    private let powerSettings = PowerSettings()
+    /// The detailed battery reading for Power, on the same fake battery testing builds give Keep Awake.
+    private lazy var power = PowerCenter(read: Self.readPower)
+    /// Exists only while Power is switched on.
+    private var powerModule: PowerModule?
     private let notesSettings = NotesSettings()
     private let calendarSettings = CalendarSettings()
     /// The day's events. Nothing fills it yet: reading the Mac's calendars is still to come (issue #61).
@@ -176,6 +183,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             timers: timers,
             keepAwakeSettings: keepAwakeSettings,
             keepAwake: keepAwake,
+            powerSettings: powerSettings,
             notesSettings: notesSettings,
             notesStore: notesStore,
             calendarSettings: calendarSettings,
@@ -221,7 +229,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.terminate(nil)
             return
         }
-        if FakeBattery.path != nil { FakeBattery.watch { [weak self] in self?.keepAwake.powerChanged() } }
+        if FakeBattery.path != nil {
+            FakeBattery.watch { [weak self] in
+                self?.keepAwake.powerChanged()
+                self?.power.refresh()
+            }
+        }
         #endif
         NSApp.mainMenu = MainMenu.make(target: self, settingsAction: #selector(showSettings), searchAction: #selector(toggleSearch),
                                        updatesAction: updates.isAvailable ? #selector(checkForUpdates) : nil)
@@ -242,7 +255,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case .module(let moduleID): self?.appWindow.show(module: moduleID)
             }
         }
-        notchController.homeExtras = HomeExtras.live(statistics: statistics, home: home, readPower: Self.readPower)
+        notchController.homeExtras = HomeExtras.live(statistics: statistics, home: home)
         observePreferences()
         seedShelfIfRequested()
         observeModules()
@@ -320,6 +333,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if timerModule != nil { timers.stop() }
         // macOS drops the power hold with the process anyway; this makes it immediate.
         if keepAwakeModule != nil { keepAwake.stop() }
+        if powerModule != nil { power.stop() }
         loadedNotesStore?.waitForWrites()
         statistics.waitForWrites()
     }
@@ -405,6 +419,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if agentsSettings.usageEnabled { modules.append(AIUsageModule(center: usage, peeks: false)) }
         if timerSettings.isEnabled { modules.append(TimerModule(center: timers, settings: timerSettings, presents: false)) }
         if keepAwakeSettings.isEnabled { modules.append(KeepAwakeModule(center: keepAwake, presents: false)) }
+        if powerSettings.isEnabled { modules.append(PowerModule(center: power, settings: powerSettings)) }
         if notesSettings.isEnabled {
             let notes = NotesModule(store: notesStore, settings: notesSettings)
             if shelfSettings.isEnabled { notes.sendsToShelf = sendNoteToShelf }
@@ -418,10 +433,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Creates each module while it's switched on and drops it when it's off (Now Playing's helper
     /// stops; the Shelf takes no drops). Runs again whenever a switch changes (no polling).
     private func observeModules() {
-        let (nowPlayingOn, shelfOn, agentsOn, usageOn, accountFolders, timerOn, keepAwakeOn, notesOn, calendarOn) = withObservationTracking {
+        let (nowPlayingOn, shelfOn, agentsOn, usageOn, accountFolders, timerOn, keepAwakeOn, powerOn, notesOn, calendarOn) = withObservationTracking {
             (nowPlayingSettings.isEnabled, shelfSettings.isEnabled, agentsSettings.agentsEnabled,
              agentsSettings.usageEnabled, agentsSettings.addedFolders, timerSettings.isEnabled, keepAwakeSettings.isEnabled,
-             notesSettings.isEnabled, calendarSettings.isEnabled)
+             powerSettings.isEnabled, notesSettings.isEnabled, calendarSettings.isEnabled)
         } onChange: { [weak self] in
             Task { @MainActor in self?.observeModules() }
         }
@@ -499,6 +514,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             keepAwakeModule = nil
             keepAwake.stop()
         }
+        if powerOn {
+            if powerModule == nil {
+                powerModule = PowerModule(center: power, settings: powerSettings)
+                power.start()
+            }
+        } else if powerModule != nil {
+            powerModule = nil
+            power.stop()
+        }
         if notesOn {
             if notesModule == nil { notesModule = NotesModule(store: notesStore, settings: notesSettings) }
             // Send to Shelf shows only while the Shelf is on.
@@ -520,7 +544,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         devinCloud.follow(agents: agentsModule == nil ? nil : agents, usage: usageModule == nil ? nil : usage)
         cloudAgents.follow(agents: agentsModule == nil ? nil : agents)
         notchController.modules = [nowPlayingModule as (any NotchModule)?, shelf, agentsModule, usageModule, timerModule, keepAwakeModule,
-                                   notesModule, calendarModule]
+                                   powerModule, notesModule, calendarModule]
             .compactMap { $0 }
         shortcuts.setActiveModules(Set(notchController.modules.map(\.moduleID)))
         observeWork(startsTail: !(hadWorkModules.0 && agentsModule == nil) && !(hadWorkModules.1 && shelf == nil))
@@ -611,6 +635,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 rows += ShelfSnapshot.models(layout: layout)
                 rows += AgentsSnapshot.models(layout: layout)
                 rows += TimerSnapshot.models(layout: layout) { NowPlayingSnapshot.module() }
+                rows += PowerSnapshot.models(layout: layout)
                 rows += KeepAwakeSnapshot.models(layout: layout, others: { [NowPlayingSnapshot.module()] }, withTimer: {
                         [NowPlayingSnapshot.module(), TimerSnapshot.module { center, clock in
                             center.startTimer(seconds: 25 * 60)
@@ -669,14 +694,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             setUp(model)
             return model
         }
-        // All six module tabs beside a real-width camera cutout, with Keep Awake selected.
+        // The module tabs beside a real-width camera cutout, with Keep Awake selected.
         let allModules = NotchViewModel(layout: layout, state: .expanded, arrangement: ModuleArrangement())
         let agents = AgentsModule(center: .practice())
         agents.isSnapshot = true
         let usage = AIUsageModule(center: .practice())
         usage.isSnapshot = true
         allModules.modules = [NowPlayingSnapshot.module(), ShelfPreviewModule(), agents, usage,
-                              TimerSnapshot.module(), KeepAwakeSnapshot.module { center, _ in center.turnOn(.timed(3600)) }]
+                              TimerSnapshot.module(), KeepAwakeSnapshot.module { center, _ in center.turnOn(.timed(3600)) }, PowerSnapshot.module()]
         allModules.select("keepAwake")
         return [
             allModules,

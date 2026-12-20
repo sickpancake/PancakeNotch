@@ -9,6 +9,7 @@ import ModuleShelf
 import NotchCore
 import NowPlayingCore
 import Observation
+import PowerCore
 import Stats
 import TimerCore
 
@@ -113,6 +114,8 @@ final class AppContext {
     /// Keep Awake's options, and its state shared with the real notch and the menu bar.
     let keepAwakeSettings: KeepAwakeSettings
     let keepAwake: KeepAwakeCenter
+    /// Power's options; its reading is shared only inside the notch modules.
+    let powerSettings: PowerSettings
     let notesSettings: NotesSettings
     let notesStore: NotesStore
     let calendarSettings: CalendarSettings
@@ -149,6 +152,7 @@ final class AppContext {
         timers: TimerCenter,
         keepAwakeSettings: KeepAwakeSettings,
         keepAwake: KeepAwakeCenter,
+        powerSettings: PowerSettings,
         notesSettings: NotesSettings,
         notesStore: NotesStore,
         calendarSettings: CalendarSettings,
@@ -179,6 +183,7 @@ final class AppContext {
         self.timers = timers
         self.keepAwakeSettings = keepAwakeSettings
         self.keepAwake = keepAwake
+        self.powerSettings = powerSettings
         self.notesSettings = notesSettings
         self.notesStore = notesStore
         self.calendarSettings = calendarSettings
@@ -195,6 +200,7 @@ final class AppContext {
         case "aiUsage": agentsSettings.usageEnabled
         case "timer": timerSettings.isEnabled
         case "keepAwake": keepAwakeSettings.isEnabled
+        case "power": powerSettings.isEnabled
         case "notes": notesSettings.isEnabled
         case "calendar": calendarSettings.isEnabled
         default: false
@@ -209,6 +215,7 @@ final class AppContext {
         case "aiUsage": agentsSettings.usageEnabled = enabled
         case "timer": timerSettings.isEnabled = enabled
         case "keepAwake": keepAwakeSettings.isEnabled = enabled
+        case "power": powerSettings.isEnabled = enabled
         case "notes": notesSettings.isEnabled = enabled
         case "calendar": calendarSettings.isEnabled = enabled
         default: break

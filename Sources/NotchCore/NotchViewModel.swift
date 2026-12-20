@@ -891,7 +891,7 @@ public final class NotchViewModel {
     }
 
     /// A click on a widget, away from its buttons: opens what it belongs to. Stopwatch opens the Timer,
-    /// Statistics the app window's Statistics page; Clock and Battery do nothing.
+    /// Battery opens Power, Statistics the app window's Statistics page; Clock and All Modules do nothing.
     public func openFromHome(_ kind: HomeWidgetKind) {
         guard !isEditingHome else { return }
         if kind == .statistics {

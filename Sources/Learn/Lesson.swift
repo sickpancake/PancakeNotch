@@ -2,7 +2,7 @@ import Foundation
 
 /// The hands-on lessons on the app window's Learn page.
 public enum LessonID: String, CaseIterable, Identifiable, Sendable {
-    case basics, home, nowPlaying, shelf, agents, aiUsage, timer, keepAwake, notes, calendar
+    case basics, home, nowPlaying, shelf, agents, aiUsage, timer, keepAwake, power, notes, calendar
 
     public var id: Self { self }
 }
@@ -63,7 +63,7 @@ public struct Lesson: Identifiable, Sendable {
     }
 
     /// Every lesson, in the order the Learn page shows them.
-    public static var all: [Lesson] { [basics, home, nowPlaying, shelf, agents, aiUsage, timer, keepAwake, notes, calendar] }
+    public static var all: [Lesson] { [basics, home, nowPlaying, shelf, agents, aiUsage, timer, keepAwake, power, notes, calendar] }
 
     public static func lesson(_ id: LessonID) -> Lesson {
         switch id {
@@ -75,6 +75,7 @@ public struct Lesson: Identifiable, Sendable {
         case .aiUsage: aiUsage
         case .timer: timer
         case .keepAwake: keepAwake
+        case .power: power
         case .notes: notes
         case .calendar: calendar
         }
@@ -424,6 +425,37 @@ public struct Lesson: Identifiable, Sendable {
                 detail: String(localized: "Click Turn Off: your Mac sleeps as usual again. It also turns on by itself while an AI agent works or a file converts, if you leave that on in its settings.", comment: "Lesson step detail"),
                 symbol: "power",
                 signal: .keepAwakeTurnedOff
+            ),
+        ]
+    )
+
+    /// Open Power, then find it from Home and the Library.
+    public static let power = Lesson(
+        id: .power,
+        title: String(localized: "Power", comment: "Lesson title"),
+        summary: String(localized: "Keep your Mac's battery in sight.", comment: "Lesson summary"),
+        symbol: "battery.75percent",
+        steps: [
+            LessonStep(
+                id: "power.open",
+                title: String(localized: "Open Power", comment: "Lesson step title"),
+                detail: String(localized: "A practice battery is at 76%. Hover or click the notch to see its ring, time left, condition and Low Power Mode.", comment: "Lesson step detail"),
+                symbol: "battery.75percent",
+                signal: .notchOpened
+            ),
+            LessonStep(
+                id: "power.home",
+                title: String(localized: "Open it from Home", comment: "Lesson step title"),
+                detail: String(localized: "Click the house at the top left, then click the Battery widget away from its edge. It opens Power.", comment: "Lesson step detail"),
+                symbol: "house",
+                signal: .homeWidgetOpened
+            ),
+            LessonStep(
+                id: "power.library",
+                title: String(localized: "Find it in the Library", comment: "Lesson step title"),
+                detail: String(localized: "Click the grid beside the house, type Power and press Return. Power is there even when its percent isn't beside the notch.", comment: "Lesson step detail"),
+                symbol: "square.grid.2x2",
+                signal: .libraryModuleOpened
             ),
         ]
     )

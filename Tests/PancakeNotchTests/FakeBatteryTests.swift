@@ -21,6 +21,16 @@ struct FakeBatteryTests {
         #expect(FakeBattery.read(file) == PowerState(onBattery: false, percent: 100), "No file: plugged in and full")
     }
 
+    @Test func readsPowerDetails() throws {
+        try "plugged 76 charging full=48 condition=Normal lowpower".write(toFile: file, atomically: true, encoding: .utf8)
+        #expect(FakeBattery.read(file) == PowerState(onBattery: false, percent: 76, isCharging: true,
+                                                     minutesToFull: 48, condition: "Normal", lowPowerMode: true))
+        try "battery missing empty=-1".write(toFile: file, atomically: true, encoding: .utf8)
+        #expect(FakeBattery.read(file) == PowerState(onBattery: true, percent: nil, hasBattery: true))
+        try "none".write(toFile: file, atomically: true, encoding: .utf8)
+        #expect(FakeBattery.read(file) == PowerState(onBattery: false, percent: nil, hasBattery: false))
+    }
+
     @Test func hearsTheScript() async throws {
         let heard = HeardCount()
         FakeBattery.watch { heard.count += 1 }

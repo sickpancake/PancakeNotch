@@ -25,7 +25,7 @@ let package = Package(
             name: "PancakeNotch",
             dependencies: [
                 "NotchCore", "HotKey", "ModuleShelf", "ModuleNowPlaying", "NowPlayingCore", "Learn", "Stats",
-                "AgentsCore", "ModuleAgents", "ConvertKit", "TimerCore", "ModuleTimer", "KeepAwakeCore", "ModuleKeepAwake", "NotesCore", "ModuleNotes", "CalendarCore", "ModuleCalendar",
+                "AgentsCore", "ModuleAgents", "ConvertKit", "TimerCore", "ModuleTimer", "KeepAwakeCore", "ModuleKeepAwake", "PowerCore", "ModulePower", "NotesCore", "ModuleNotes", "CalendarCore", "ModuleCalendar",
                 .product(name: "Sparkle", package: "Sparkle"),
             ],
             swiftSettings: testing
@@ -88,6 +88,15 @@ let package = Package(
         .target(
             name: "ModuleKeepAwake",
             dependencies: ["NotchCore", "KeepAwakeCore"]
+        ),
+        // Power: the battery reading shared with Keep Awake, the ear setting and its words. No UI.
+        .target(
+            name: "PowerCore",
+            dependencies: ["KeepAwakeCore"]
+        ),
+        .target(
+            name: "ModulePower",
+            dependencies: ["NotchCore", "PowerCore", "KeepAwakeCore"]
         ),
         // Notes: plain text kept for later, typed in the notch or made from dropped text. No UI.
         .target(name: "NotesCore", swiftSettings: testing),
@@ -153,6 +162,10 @@ let package = Package(
         .testTarget(
             name: "KeepAwakeTests",
             dependencies: ["KeepAwakeCore", "ModuleKeepAwake", "NotchCore"]
+        ),
+        .testTarget(
+            name: "PowerTests",
+            dependencies: ["KeepAwakeCore", "PowerCore", "ModulePower", "NotchCore"]
         ),
         .testTarget(
             name: "NotesTests",

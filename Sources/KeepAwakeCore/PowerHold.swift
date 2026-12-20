@@ -64,16 +64,32 @@ public final class PretendPowerHold: PowerHolding {
     }
 }
 
-/// On battery or plugged in, and how full the battery is.
+/// On battery or plugged in, how full the battery is, and what else macOS knows about it.
 public struct PowerState: Equatable, Sendable {
     /// Running on the battery (not on the power adapter).
     public var onBattery: Bool
-    /// The built-in battery's charge in percent, or `nil` when there's no battery.
+    /// The built-in battery's charge in percent, or `nil` when there's no battery or macOS doesn't know it.
     public var percent: Int?
+    /// Whether the Mac has an internal battery, even when its charge can't be read.
+    public var hasBattery: Bool
+    public var isCharging: Bool
+    /// Minutes left on battery, or minutes until full while charging; `nil` while macOS is still calculating.
+    public var minutesToEmpty: Int?
+    public var minutesToFull: Int?
+    /// The battery condition macOS reports ("Normal", "Check Battery").
+    public var condition: String?
+    public var lowPowerMode: Bool
 
-    public init(onBattery: Bool, percent: Int?) {
+    public init(onBattery: Bool, percent: Int?, hasBattery: Bool? = nil, isCharging: Bool = false,
+                minutesToEmpty: Int? = nil, minutesToFull: Int? = nil, condition: String? = nil, lowPowerMode: Bool = false) {
         self.onBattery = onBattery
         self.percent = percent
+        self.hasBattery = hasBattery ?? (percent != nil)
+        self.isCharging = isCharging
+        self.minutesToEmpty = minutesToEmpty
+        self.minutesToFull = minutesToFull
+        self.condition = condition
+        self.lowPowerMode = lowPowerMode
     }
 
     /// A Mac on the power adapter (or one without a battery).
@@ -83,17 +99,43 @@ public struct PowerState: Equatable, Sendable {
     public static func current() -> PowerState {
         guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue() else { return .pluggedIn }
         let onBattery = (IOPSGetProvidingPowerSourceType(info)?.takeUnretainedValue() as String?) == kIOPSBatteryPowerValue
-        var percent: Int?
+        var battery: [String: Any]?
         let sources = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef] ?? []
         for source in sources {
             guard let description = IOPSGetPowerSourceDescription(info, source)?.takeUnretainedValue() as? [String: Any],
                   description[kIOPSTypeKey] as? String == kIOPSInternalBatteryType,
-                  description[kIOPSIsPresentKey] as? Bool != false,
-                  let current = description[kIOPSCurrentCapacityKey] as? Int,
-                  let max = description[kIOPSMaxCapacityKey] as? Int, max > 0 else { continue }
+                  description[kIOPSIsPresentKey] as? Bool != false else { continue }
+            battery = description
+            break
+        }
+        return make(onBattery: onBattery, battery: battery, lowPowerMode: ProcessInfo.processInfo.isLowPowerModeEnabled)
+    }
+
+    /// Turns one internal-battery description into the state, dropping estimates macOS is still calculating (-1).
+    static func make(onBattery: Bool, battery: [String: Any]?, lowPowerMode: Bool) -> PowerState {
+        guard let battery else {
+            return PowerState(onBattery: onBattery, percent: nil, hasBattery: false, lowPowerMode: lowPowerMode)
+        }
+        var percent: Int?
+        if let current = battery[kIOPSCurrentCapacityKey] as? Int,
+           let max = battery[kIOPSMaxCapacityKey] as? Int, max > 0 {
             percent = Int((Double(current) / Double(max) * 100).rounded())
         }
-        return PowerState(onBattery: onBattery, percent: percent)
+        func minutes(_ key: String) -> Int? {
+            guard let value = battery[key] as? Int, value >= 0 else { return nil }
+            return value
+        }
+        let condition = battery[kIOPSBatteryHealthConditionKey] as? String ?? battery[kIOPSBatteryHealthKey] as? String
+        return PowerState(
+            onBattery: onBattery,
+            percent: percent,
+            hasBattery: true,
+            isCharging: battery[kIOPSIsChargingKey] as? Bool == true,
+            minutesToEmpty: minutes(kIOPSTimeToEmptyKey),
+            minutesToFull: minutes(kIOPSTimeToFullChargeKey),
+            condition: condition,
+            lowPowerMode: lowPowerMode
+        )
     }
 }
 

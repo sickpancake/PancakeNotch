@@ -113,6 +113,7 @@ enum AppSearchCatalog {
         case "keepAwake": String(localized: "caffeine, caffeinate, coffee, stay awake, no sleep", comment: "Other names for the Keep Awake module in the search, separated by commas")
         case "notes": String(localized: "memo, to-do, todo, notepad", comment: "Other names for the Notes module in the search, separated by commas")
         case "calendar": String(localized: "meetings, events, schedule, agenda", comment: "Other names for the Calendar module in the search, separated by commas")
+        case "power": String(localized: "battery, charge, charging, low power mode", comment: "Other names for the Power module in the search, separated by commas")
         default: ""
         }
     }
@@ -314,6 +315,11 @@ enum AppSearchCatalog {
                           String(localized: "fullscreen, games, video, low battery, warning", comment: "Search words"), landsOn: "keepAwake.warn"),
             moduleSetting("keepAwake.reopen", String(localized: "If PancakeNotch quits"),
                           String(localized: "restart, relaunch, crash, remember", comment: "Search words")),
+
+            moduleSetting("power.ear", String(localized: "Beside the notch"),
+                          String(localized: "battery percent, charge, charging, show, hide, ear", comment: "Search words")),
+            moduleSetting("power.below", String(localized: "Show below"),
+                          String(localized: "battery percent, low battery, threshold", comment: "Search words"), landsOn: "power.ear"),
 
             moduleSetting("calendar.practice", String(localized: "Practice day"),
                           String(localized: "restart practice day, sample calendar, design sync", comment: "Search words")),

@@ -5,7 +5,7 @@ public enum HomeSymbol {
     public static let name = "house"
 }
 
-/// Battery and Statistics widgets come from the app, which has the battery reading and the statistics.
+/// The Statistics widget comes from the app, which has the statistics store.
 public typealias HomeExtraWidgets = @MainActor (HomeWidgetKind, HomeWidgetSize, HomeWidgetContext) -> AnyView?
 
 /// Finds the view for each placed widget: the module's own, a switched-off module's ghost, or one of the
@@ -42,7 +42,7 @@ public struct HomeWidgetResolver {
         let view: AnyView? = switch kind {
         case .clock: AnyView(HomeClockWidget(size: size, context: context))
         case .allModules: AnyView(HomeAllModulesWidget(resolver: self, context: context))
-        case .battery, .statistics: extras?(kind, size, context)
+        case .statistics: extras?(kind, size, context)
         default: kind.moduleID.flatMap { id in modules.first { $0.moduleID == id } }?.homeWidget(kind, size: size, context: context)
         }
         return view ?? AnyView(HomeWidgetTile(kind: kind, line: nil))
@@ -716,7 +716,7 @@ public extension HomeWidgetKind {
     /// (whose rows are the buttons) have nothing to open.
     var opensFromHome: Bool {
         switch self {
-        case .clock, .battery, .allModules: false
+        case .clock, .allModules: false
         default: true
         }
     }

@@ -59,6 +59,8 @@ struct ModulesView: View {
                     .searchTarget(Self.cardAnchor("timer"), scrolls: false, cornerRadius: 16, inset: 0)
                 KeepAwakeModuleCard(context: context, showsSettings: settingsBinding("keepAwake")) { openLesson(.keepAwake) }
                     .searchTarget(Self.cardAnchor("keepAwake"), scrolls: false, cornerRadius: 16, inset: 0)
+                PowerModuleCard(context: context, showsSettings: settingsBinding("power")) { openLesson(.power) }
+                    .searchTarget(Self.cardAnchor("power"), scrolls: false, cornerRadius: 16, inset: 0)
                 NotesModuleCard(context: context, showsSettings: settingsBinding("notes")) { openLesson(.notes) }
                     .searchTarget(Self.cardAnchor("notes"), scrolls: false, cornerRadius: 16, inset: 0)
                 CalendarModuleCard(context: context, showsSettings: settingsBinding("calendar")) { openLesson(.calendar) }

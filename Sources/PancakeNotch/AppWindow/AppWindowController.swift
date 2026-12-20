@@ -9,6 +9,7 @@ import ModuleNowPlaying
 import ModuleShelf
 import NotchCore
 import NowPlayingCore
+import PowerCore
 import Stats
 import SwiftUI
 import TimerCore
@@ -148,6 +149,7 @@ extension AppWindowController {
         let timers = TimerCenter()
         let keepAwakeSettings = KeepAwakeSettings(defaults: defaults)
         let keepAwake = KeepAwakeCenter(settings: keepAwakeSettings, isPractice: true)
+        let powerSettings = PowerSettings(defaults: defaults)
         let notesSettings = NotesSettings(defaults: defaults)
         let calendarSettings = CalendarSettings(defaults: defaults)
         calendarSettings.isEnabled = true
@@ -171,7 +173,7 @@ extension AppWindowController {
             usage: usage,
             connector: connector,
             timerSettings: timerSettings,
-            timers: timers, keepAwakeSettings: keepAwakeSettings, keepAwake: keepAwake,
+            timers: timers, keepAwakeSettings: keepAwakeSettings, keepAwake: keepAwake, powerSettings: powerSettings,
             notesSettings: notesSettings, notesStore: notesStore, calendarSettings: calendarSettings,
             makeLiveModules: {
                 var modules: [any NotchModule] = []
@@ -189,7 +191,7 @@ extension AppWindowController {
                 preferences: preferences, shortcuts: shortcuts, stats: stats, progress: progress, arrangement: arrangement, home: home,
                 shelfSettings: shelfSettings, shelfStore: shelfStore, nowPlayingSettings: nowPlayingSettings,
                 nowPlaying: nowPlaying, statsStore: statsStore, updates: updates, agentsSettings: agentsSettings, agents: agents,
-                usage: usage, connector: connector, timerSettings: timerSettings, timers: timers, keepAwakeSettings: keepAwakeSettings, keepAwake: keepAwake,
+                usage: usage, connector: connector, timerSettings: timerSettings, timers: timers, keepAwakeSettings: keepAwakeSettings, keepAwake: keepAwake, powerSettings: powerSettings,
             notesSettings: notesSettings, notesStore: notesStore, calendarSettings: calendarSettings,
                 makeLiveModules: context.makeLiveModules, detectTools: context.detectTools
             )
@@ -296,6 +298,7 @@ extension AppWindowController {
         try render("learn-aiusage", section: .learn, lesson: .aiUsage)
         try render("learn-timer", section: .learn, lesson: .timer)
         try render("learn-keepawake", section: .learn, lesson: .keepAwake)
+        try render("learn-power", section: .learn, lesson: .power)
         try render("learn-notes", section: .learn, lesson: .notes)
         try render("learn-calendar", section: .learn, lesson: .calendar)
         try render("learn-home", section: .learn, lesson: .home)
@@ -341,7 +344,7 @@ extension AppWindowController {
                 preferences: preferences, shortcuts: noShortcut, stats: stats, progress: progress, arrangement: arrangement, home: home,
                 shelfSettings: shelfSettings, shelfStore: shelfStore, nowPlayingSettings: nowPlayingSettings,
                 nowPlaying: nowPlaying, statsStore: statsStore, updates: updates, agentsSettings: agentsSettings, agents: agents,
-                usage: usage, connector: connector, timerSettings: timerSettings, timers: timers, keepAwakeSettings: keepAwakeSettings, keepAwake: keepAwake,
+                usage: usage, connector: connector, timerSettings: timerSettings, timers: timers, keepAwakeSettings: keepAwakeSettings, keepAwake: keepAwake, powerSettings: powerSettings,
             notesSettings: notesSettings, notesStore: notesStore, calendarSettings: calendarSettings,
                 makeLiveModules: context.makeLiveModules, detectTools: context.detectTools
             )
@@ -363,7 +366,7 @@ extension AppWindowController {
                 shelfSettings: shelfSettings, shelfStore: shelfStore, nowPlayingSettings: nowPlayingSettings,
                 nowPlaying: nowPlaying, statsStore: statsStore, updates: updates, agentsSettings: agentsSettings, agents: agents,
                 usage: usage, connector: connector, connectReminder: reminder, timerSettings: timerSettings, timers: timers,
-                keepAwakeSettings: keepAwakeSettings, keepAwake: keepAwake, notesSettings: notesSettings, notesStore: notesStore, calendarSettings: calendarSettings,
+                keepAwakeSettings: keepAwakeSettings, keepAwake: keepAwake, powerSettings: powerSettings, notesSettings: notesSettings, notesStore: notesStore, calendarSettings: calendarSettings,
                 makeLiveModules: context.makeLiveModules, detectTools: context.detectTools
             )
         }

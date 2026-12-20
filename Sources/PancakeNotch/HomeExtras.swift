@@ -1,4 +1,3 @@
-import KeepAwakeCore
 import NotchCore
 import Stats
 import SwiftUI
@@ -53,17 +52,14 @@ enum HomeStatisticsMetric: String, CaseIterable, Identifiable {
     }
 }
 
-/// The Home widgets that belong to no module: Battery and Statistics (ADR-0042).
+/// The Home widget that belongs to no module: Statistics (ADR-0042).
 @MainActor
 enum HomeExtras {
-    /// The real ones: the battery from IOKit, the statistics from the app's database.
-    static func live(statistics: StatsStore, home: HomeSettings, readPower: @escaping () -> PowerState) -> HomeExtraWidgets {
-        let battery = HomeBatteryReading(read: readPower)
+    /// The real one: the statistics from the app's database.
+    static func live(statistics: StatsStore, home: HomeSettings) -> HomeExtraWidgets {
         let reading = HomeStatisticsReading { await statistics.widgetSummary(days: 7) }
         return { kind, size, context in
             switch kind {
-            case .battery:
-                AnyView(HomeBatteryWidget(size: size, isLive: context.isLive, reading: battery))
             case .statistics:
                 AnyView(HomeStatisticsWidget(size: size, isLive: context.isLive,
                                              metric: HomeStatisticsMetric(saved: home.layout.statisticsMetric),
@@ -74,13 +70,10 @@ enum HomeExtras {
         }
     }
 
-    /// Fixed numbers for pictures and practice: 76% on battery, 23 opens today, 4 h 12 min, 9 files.
+    /// Fixed numbers for pictures and practice: 23 opens today, 4 h 12 min, 9 files.
     static func practice(home: HomeSettings? = nil) -> HomeExtraWidgets {
         { kind, size, _ in
             switch kind {
-            case .battery:
-                AnyView(HomeBatteryWidget(size: size, isLive: false,
-                                          fixed: PowerState(onBattery: true, percent: 76)))
             case .statistics:
                 AnyView(HomeStatisticsWidget(size: size, isLive: false,
                                              metric: HomeStatisticsMetric(saved: home?.layout.statisticsMetric),
@@ -97,123 +90,6 @@ enum HomeExtras {
         summary.listening.totalSeconds = 4 * 3600 + 12 * 60
         summary.shelved = 9
         return summary
-    }
-}
-
-// MARK: Battery
-
-/// The Battery tiles' power state for one Home: read once here and then whenever macOS says the power
-/// changed or a tile appears (no polling, no read inside `body`, AGENTS.md rule 2). Sharing it across
-/// tiles means a tile that appears for the first time — a page scrolled to, a notch reopened — already
-/// has the state, instead of showing the fallback or a stale value for a frame. Its own watcher keeps
-/// it current while no tile is on screen (another page, the notch closed).
-@MainActor
-@Observable
-final class HomeBatteryReading {
-    private(set) var state: PowerState
-    @ObservationIgnored private let read: () -> PowerState
-    @ObservationIgnored private let watcher = PowerSourceWatcher()
-
-    init(read: @escaping () -> PowerState) {
-        self.read = read
-        self.state = read()
-        watcher.start { [weak self] in
-            guard let self else { return }
-            state = read()
-        }
-    }
-
-    func refresh() {
-        state = read()
-    }
-}
-
-/// Small: the charge and whether it's on the battery. Medium: a ring with the same.
-private struct HomeBatteryWidget: View {
-    let size: HomeWidgetSize
-    let isLive: Bool
-    /// The live provider's shared power state; nil for a `fixed` (practice/snapshot) tile.
-    var reading: HomeBatteryReading?
-    /// The state a fixed (practice/snapshot) provider shows: `body` uses it directly because `.onAppear`
-    /// never runs for a view that is rendered but never appears (off-screen `ImageRenderer` sheets).
-    var fixed: PowerState?
-
-    var body: some View {
-        // Never read IOKit in `body`: non-live copies (the editor, the picker, off-screen pages)
-        // re-run it on every layout pass. `reading` is shared and already holds the state.
-        let power = reading?.state ?? fixed ?? .pluggedIn
-        Group {
-            switch size {
-            case .small, .large:
-                HomeSmallFace(caption: Self.shortSource(power)) {
-                    Image(systemName: Self.symbol(power))
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.85))
-                } value: {
-                    Text(Self.percent(power))
-                        .font(.system(size: 17, weight: .semibold).monospacedDigit())
-                        .motionContentTransition(.numericText(value: Double(power.percent ?? 0)))
-                }
-            case .medium:
-                HStack(spacing: 10) {
-                    ZStack {
-                        Circle().stroke(.white.opacity(0.2), lineWidth: 3)
-                        Circle()
-                            .trim(from: 0, to: max(0.02, Double(power.percent ?? 100) / 100))
-                            .stroke(.white, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                            .rotationEffect(.degrees(-90))
-                        Image(systemName: power.onBattery ? "battery.100percent" : "bolt.fill")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.85))
-                    }
-                    .frame(width: 30, height: 30)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(Self.percent(power))
-                            .font(.system(size: 19, weight: .semibold).monospacedDigit())
-                            .motionContentTransition(.numericText(value: Double(power.percent ?? 0)))
-                        Text(Self.source(power))
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.55))
-                            .lineLimit(1)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .frame(maxHeight: .infinity)
-            }
-        }
-        .animation(.easeInOut(duration: 0.25), value: power)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(String(localized: "Battery, \(Self.percent(power)), \(Self.source(power))",
-                                        comment: "Battery widget, spoken")))
-        // `reading`'s own watcher keeps the shared state current even while no tile is on screen;
-        // appearing tiles still re-read once, matching the on-screen-then-notifications contract.
-        .onAppear { reading?.refresh() }
-    }
-
-    private static func percent(_ power: PowerState) -> String {
-        power.percent.map { "\($0)%" } ?? String(localized: "No battery", comment: "Battery widget")
-    }
-
-    /// Small's caption, short enough for the cell beside the battery symbol.
-    private static func shortSource(_ power: PowerState) -> String {
-        power.onBattery ? String(localized: "Battery", comment: "Small Battery widget: running on battery")
-            : String(localized: "Plugged in", comment: "Battery widget")
-    }
-
-    private static func source(_ power: PowerState) -> String {
-        power.onBattery ? String(localized: "On battery", comment: "Battery widget")
-            : String(localized: "Plugged in", comment: "Battery widget")
-    }
-
-    private static func symbol(_ power: PowerState) -> String {
-        guard power.onBattery else { return "battery.100percent.bolt" }
-        switch power.percent ?? 100 {
-        case ..<13: return "battery.0percent"
-        case ..<38: return "battery.25percent"
-        case ..<63: return "battery.50percent"
-        case ..<88: return "battery.75percent"
-        default: return "battery.100percent"
-        }
     }
 }
 

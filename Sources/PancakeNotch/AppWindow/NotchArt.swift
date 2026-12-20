@@ -5,6 +5,7 @@ import ModuleAgents
 import ModuleKeepAwake
 import ModuleNotes
 import ModuleNowPlaying
+import ModulePower
 import ModuleShelf
 import ModuleTimer
 import NotchCore
@@ -12,7 +13,7 @@ import SwiftUI
 
 /// Practice modules a stage can make for itself: the real module code on throwaway data.
 enum PracticeKind: Hashable {
-    case nowPlaying, shelf, agents, aiUsage, timer, keepAwake, notes, calendar
+    case nowPlaying, shelf, agents, aiUsage, timer, keepAwake, power, notes, calendar
 }
 
 /// A stage's own practice modules: they exist only while it shows, and start fresh each time.
@@ -30,11 +31,13 @@ final class PracticeSet {
     private(set) var keepAwake: KeepAwakeModule?
     /// Made-up notes kept in memory, with the user's settings.
     private(set) var notes: NotesModule?
+    /// A practice battery at 76%: nothing real is read.
+    private(set) var power: PowerModule?
     /// Made-up events: no calendar is read, and Join opens nothing.
     private(set) var calendar: CalendarModule?
 
     var modules: [any NotchModule] {
-        [nowPlaying?.module as (any NotchModule)?, shelf?.module, agents, usage, timer, keepAwake, notes, calendar].compactMap { $0 }
+        [nowPlaying?.module as (any NotchModule)?, shelf?.module, agents, usage, timer, keepAwake, power, notes, calendar].compactMap { $0 }
     }
 
     func update(_ kinds: Set<PracticeKind>) {
@@ -69,6 +72,11 @@ final class PracticeSet {
             if keepAwake == nil { keepAwake = KeepAwakeModule.practice() }
         } else {
             keepAwake = nil
+        }
+        if kinds.contains(.power) {
+            if power == nil { power = PowerModule.practice() }
+        } else {
+            power = nil
         }
         if kinds.contains(.notes) {
             if notes == nil { notes = NotesModule.practice() }

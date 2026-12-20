@@ -18,6 +18,7 @@ public enum HomeWidgetKind: String, Codable, CaseIterable, Sendable, Identifiabl
         case .nowPlaying, .agents, .aiUsage, .shelf, .keepAwake, .notes: rawValue
         case .timer, .stopwatch: "timer"
         case .nextEvent, .agenda: "calendar"
+        case .battery: "power"
         default: nil
         }
     }

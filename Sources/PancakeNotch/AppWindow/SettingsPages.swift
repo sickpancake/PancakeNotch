@@ -177,6 +177,7 @@ struct NotchSettingsView: View {
         if context.agentsSettings.agentsEnabled { kinds.insert(.agents) }
         if context.agentsSettings.usageEnabled { kinds.insert(.aiUsage) }
         if context.timerSettings.isEnabled { kinds.insert(.timer) }
+        if context.powerSettings.isEnabled { kinds.insert(.power) }
         return kinds
     }
 
