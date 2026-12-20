@@ -30,7 +30,7 @@ enum HomeSnapshot {
     }
 
     static func models(layout: NotchLayout) -> [NotchViewModel] {
-        let smalls: [HomeWidgetKind] = [.nowPlaying, .timer, .stopwatch, .agents, .aiUsage, .shelf, .keepAwake, .notes, .nextEvent, .clock, .battery, .statistics]
+        let smalls: [HomeWidgetKind] = [.nowPlaying, .timer, .stopwatch, .agents, .aiUsage, .shelf, .clipboard, .keepAwake, .notes, .nextEvent, .clock, .battery, .statistics]
         let mediums: [HomeWidgetKind] = smalls
         let larges: [HomeWidgetKind] = HomeWidgetKind.allCases.filter { $0.supports(.large) }
         // Appended step by step: one long `+` chain is too much for the macOS 15 runner's type checker.
@@ -112,7 +112,7 @@ enum HomeSnapshot {
             center.lap()
             clock.advance(12)
         }
-        return [NowPlayingSnapshot.module(), ShelfSnapshot.module(itemCount: 7), agents, usage, timer,
+        return [NowPlayingSnapshot.module(), ShelfSnapshot.module(itemCount: 7, clipboard: clipboard()), agents, usage, timer,
                 KeepAwakeSnapshot.module { center, _ in center.turnOn(.timed(3600)) }, NotesSnapshot.module(), CalendarSnapshot.module()]
     }
 
@@ -124,7 +124,12 @@ enum HomeSnapshot {
         agents.isSnapshot = true
         let usage = AIUsageModule(center: .practiceEmpty())
         usage.isSnapshot = true
-        return [nowPlaying, ShelfSnapshot.module(itemCount: 0), agents, usage, TimerSnapshot.module(), KeepAwakeSnapshot.module(),
+        return [nowPlaying, ShelfSnapshot.module(itemCount: 0, clipboard: clipboard(seeded: false)), agents, usage, TimerSnapshot.module(), KeepAwakeSnapshot.module(),
                 NotesSnapshot.module(notes: false), CalendarSnapshot.module(events: false)]
+    }
+
+    private static func clipboard(seeded: Bool = true) -> ShelfClipboard {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "PancakeNotch-home-clipboard-\(UUID().uuidString)")
+        return PracticeClipboard.make(directory: folder, seeded: seeded, running: !seeded)
     }
 }

@@ -10,7 +10,7 @@ import UniformTypeIdentifiers
 public enum ShelfSnapshot {
     /// A Shelf with `count` empty example files in a temporary folder (removed when the store is),
     /// e.g. a nearly full one next to Now Playing.
-    public static func module(itemCount count: Int) -> ShelfModule {
+    public static func module(itemCount count: Int, clipboard: ShelfClipboard? = nil) -> ShelfModule {
         let folder = FileManager.default.temporaryDirectory.appending(path: "PancakeNotch-shelf-snapshot-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: folder.appending(path: "Docs"), withIntermediateDirectories: true)
         let store = ShelfStore(directory: folder.appending(path: "Shelf"))
@@ -21,7 +21,7 @@ public enum ShelfSnapshot {
         }
         store.add(inputs, duplicates: .addAgain)
         let settings = ShelfSettings(defaults: UserDefaults(suiteName: "io.github.sickpancake.PancakeNotch.snapshots.shelf") ?? .standard)
-        let module = ShelfModule(store: store, settings: settings)
+        let module = ShelfModule(store: store, settings: settings, clipboard: clipboard)
         module.isSnapshot = true
         return module
     }

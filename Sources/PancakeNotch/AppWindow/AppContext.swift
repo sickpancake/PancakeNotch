@@ -91,6 +91,8 @@ final class AppContext {
     let home: HomeSettings
     let shelfSettings: ShelfSettings
     let shelfStore: ShelfStore
+    /// Recent copies shared with the real Shelf, so the Home gallery can offer Clipboard only when history has it.
+    let shelfClipboard: ShelfClipboard?
     /// Where new screenshots are caught from, for Shelf settings. Nil in snapshots.
     let screenshots: ShelfScreenshots?
     let nowPlayingSettings: NowPlayingSettings
@@ -136,6 +138,7 @@ final class AppContext {
         home: HomeSettings,
         shelfSettings: ShelfSettings,
         shelfStore: ShelfStore,
+        shelfClipboard: ShelfClipboard? = nil,
         nowPlayingSettings: NowPlayingSettings,
         nowPlaying: NowPlayingCenter,
         statsStore: StatsStore,
@@ -166,6 +169,7 @@ final class AppContext {
         self.home = home
         self.shelfSettings = shelfSettings
         self.shelfStore = shelfStore
+        self.shelfClipboard = shelfClipboard
         self.nowPlayingSettings = nowPlayingSettings
         self.nowPlaying = nowPlaying
         self.statsStore = statsStore
@@ -184,6 +188,12 @@ final class AppContext {
         self.calendarSettings = calendarSettings
         self.makeLiveModules = makeLiveModules
         self.detectTools = detectTools
+    }
+
+    /// Whether the Clipboard widget can be offered: history is watching, or pinned copies still exist.
+    var offersClipboardWidget: Bool {
+        guard let shelfClipboard else { return shelfSettings.remembersCopies }
+        return shelfClipboard.hasHistoryOrPins
     }
 
     /// Whether a module is switched on (its card's switch on the Modules page).

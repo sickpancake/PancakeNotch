@@ -25,6 +25,7 @@ struct HomeWidgetSearchTests {
         #expect(found("music") == [.nowPlaying])
         #expect(found("song") == [.nowPlaying])
         #expect(found("files") == [.shelf])
+        #expect(found("paste") == [.clipboard])
         #expect(found("caffeine") == [.keepAwake])
         #expect(found("charging") == [.battery])
         #expect(Set(found("claude")) == [.agents, .aiUsage])

@@ -19,6 +19,15 @@ struct HomeWidgetPickerTests {
         #expect(remaining.contains(.stopwatch))
     }
 
+    @Test func featureOffWidgetsStayOutOfTheGallery() {
+        let shelf = RankedModule("shelf")
+        shelf.unavailableHomeWidgets = [.clipboard]
+        let resolver = HomeWidgetResolver(modules: [shelf], arrangement: ModuleArrangement())
+        let available = HomeWidgetPicker.addable(layout: HomeLayout(), resolver: resolver)
+        #expect(available.contains(.shelf))
+        #expect(!available.contains(.clipboard))
+    }
+
     @Test func placementOnAnotherPageIsExcludedAndAllPlacedIsEmpty() {
         let kinds: [HomeWidgetKind] = [.allModules, .clock, .battery, .statistics]
         let resolver = HomeWidgetResolver(modules: [], arrangement: ModuleArrangement())

@@ -16,6 +16,7 @@ final class RankedModule: NotchModule {
     var canPeek = true
     var acceptsDrags = false
     var keepsDragsBelowMenuBar = false
+    var unavailableHomeWidgets: Set<HomeWidgetKind> = []
     var opens = 0
     var closes = 0
     var switchedAway = 0
@@ -43,6 +44,7 @@ final class RankedModule: NotchModule {
     func userSwitchedAway() { switchedAway += 1 }
     func notchWasClosed() { notchClosed += 1 }
     func canAcceptDrag(_ pasteboard: NSPasteboard) -> Bool { acceptsDrags }
+    func offersHomeWidget(_ kind: HomeWidgetKind) -> Bool { !unavailableHomeWidgets.contains(kind) }
 }
 
 @MainActor

@@ -100,6 +100,9 @@ public protocol NotchModule: AnyObject {
     /// Widgets read the module's shared center, tick only while `context.isLive`, and never ask for a
     /// permission just by being on Home.
     func homeWidget(_ kind: HomeWidgetKind, size: HomeWidgetSize, context: HomeWidgetContext) -> AnyView?
+    /// Whether the module currently offers one of its widgets in Home's add galleries. Feature-gated
+    /// widgets (the Shelf's Clipboard history) can disappear here while keeping any saved place on Home.
+    func offersHomeWidget(_ kind: HomeWidgetKind) -> Bool
     /// A click on one of its widgets opened this module (the Timer shows its stopwatch for Stopwatch).
     func openedFromHome(_ kind: HomeWidgetKind)
 }
@@ -133,6 +136,7 @@ public extension NotchModule {
     func clickedOutsidePreview() {}
     func keyFocusLost() {}
     func homeWidget(_ kind: HomeWidgetKind, size: HomeWidgetSize, context: HomeWidgetContext) -> AnyView? { nil }
+    func offersHomeWidget(_ kind: HomeWidgetKind) -> Bool { true }
     func openedFromHome(_ kind: HomeWidgetKind) {}
 }
 
