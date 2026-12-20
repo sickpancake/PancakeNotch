@@ -29,59 +29,35 @@ extension NotchViewModel {
 @MainActor
 enum ModuleMenu {
     /// `open` shows the module (from a tile it grows out of the tile). `nil` when nothing would be in it.
-    static func make(model: NotchViewModel, moduleID: String, open: @escaping @MainActor () -> Void) -> NSMenu? {
-        let menu = NSMenu()
-        menu.autoenablesItems = false
-        menu.appearance = NSAppearance(named: .darkAqua)
+    static func entries(model: NotchViewModel, moduleID: String, open: @escaping @MainActor () -> Void) -> [NotchMenuEntry]? {
+        var entries: [NotchMenuEntry] = []
         let isOn = model.modules.contains { $0.moduleID == moduleID }
         let canOpenSettings = model.openAppPage != nil
         guard isOn else {
-            if canOpenSettings { menu.addItem(ActionItem(LibraryText.turnOn) { model.openModuleCard(moduleID) }) }
-            return menu.items.isEmpty ? nil : menu
+            if canOpenSettings {
+                entries.append(NotchMenuEntry(title: LibraryText.turnOn) { model.openModuleCard(moduleID) })
+            }
+            return entries.isEmpty ? nil : entries
         }
         if model.currentPlace != .module(moduleID) {
-            menu.addItem(ActionItem(LibraryText.open, action: open))
+            entries.append(NotchMenuEntry(title: LibraryText.open, action: open))
         }
         if model.editsFavorites {
-            if !menu.items.isEmpty { menu.addItem(.separator()) }
+            let startsGroup = !entries.isEmpty
             if model.arrangement.isFavorite(moduleID) {
-                menu.addItem(ActionItem(LibraryText.removeFavorite) { model.toggleFavorite(moduleID) })
+                entries.append(NotchMenuEntry(title: LibraryText.removeFavorite, startsGroup: startsGroup) { model.toggleFavorite(moduleID) })
             } else if model.canAddFavorite {
-                menu.addItem(ActionItem(LibraryText.addFavorite) { model.toggleFavorite(moduleID) })
+                entries.append(NotchMenuEntry(title: LibraryText.addFavorite, startsGroup: startsGroup) { model.toggleFavorite(moduleID) })
             } else {
-                // Refused in place: the item is dimmed and the line under it says why.
-                let add = NSMenuItem(title: LibraryText.addFavorite, action: nil, keyEquivalent: "")
-                add.isEnabled = false
-                menu.addItem(add)
-                let why = NSMenuItem(title: LibraryText.barFull, action: nil, keyEquivalent: "")
-                why.isEnabled = false
-                why.attributedTitle = NSAttributedString(string: LibraryText.barFull, attributes: [
-                    .font: NSFont.menuFont(ofSize: NSFont.smallSystemFontSize),
-                    .foregroundColor: NSColor.secondaryLabelColor
-                ])
-                menu.addItem(why)
+                // Refused in place: the choice is dimmed and the line under it says why.
+                entries.append(NotchMenuEntry(title: LibraryText.addFavorite, isEnabled: false, startsGroup: startsGroup))
+                entries.append(NotchMenuEntry(title: LibraryText.barFull, isEnabled: false, isDetail: true))
             }
         }
         if canOpenSettings {
-            if !menu.items.isEmpty { menu.addItem(.separator()) }
-            menu.addItem(ActionItem(LibraryText.settings) { model.openModuleCard(moduleID) })
+            entries.append(NotchMenuEntry(title: LibraryText.settings, startsGroup: !entries.isEmpty) { model.openModuleCard(moduleID) })
         }
-        return menu.items.isEmpty ? nil : menu
-    }
-
-    /// A menu item that runs a closure (it is its own target, so nothing else needs keeping alive).
-    private final class ActionItem: NSMenuItem {
-        private let run: @MainActor () -> Void
-
-        init(_ title: String, action: @escaping @MainActor () -> Void) {
-            run = action
-            super.init(title: title, action: #selector(choose), keyEquivalent: "")
-            target = self
-        }
-
-        required init(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-        @MainActor @objc private func choose() { run() }
+        return entries.isEmpty ? nil : entries
     }
 }
 
@@ -147,6 +123,10 @@ private struct ModuleMenuCatcher: NSViewRepresentable {
         view.open = open
         anchor?.view = view
     }
+
+    static func dismantleNSView(_ view: ModuleMenuCatcherView, coordinator: ()) {
+        view.closeMenu()
+    }
 }
 
 /// Shows a module's menu from code, under the view it belongs to (for a press that isn't a click).
@@ -157,11 +137,12 @@ final class ModuleMenuAnchor {
     func showMenu() { view?.showMenuBelow() }
 }
 
-final class ModuleMenuCatcherView: NSView, NSMenuDelegate {
+final class ModuleMenuCatcherView: NSView {
     weak var model: NotchViewModel?
     var moduleID = ""
     var onClick = false
     var open: (@MainActor () -> Void)?
+    private var menuPanel: NotchMenuPanel?
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         guard let event = NSApp.currentEvent,
@@ -173,36 +154,46 @@ final class ModuleMenuCatcherView: NSView, NSMenuDelegate {
         event.type == .rightMouseDown || (event.type == .leftMouseDown && event.modifierFlags.contains(.control))
     }
 
-    override func menu(for event: NSEvent) -> NSMenu? {
-        guard let model, let open else { return nil }
-        let menu = ModuleMenu.make(model: model, moduleID: moduleID, open: open)
-        menu?.delegate = self
-        return menu
+    override func rightMouseDown(with event: NSEvent) {
+        showMenu(at: NSEvent.mouseLocation)
     }
 
     override func mouseDown(with event: NSEvent) {
-        guard event.modifierFlags.contains(.control) || onClick, let menu = menu(for: event) else {
-            return super.mouseDown(with: event)
-        }
         if event.modifierFlags.contains(.control) {
-            NSMenu.popUpContextMenu(menu, with: event, for: self)
+            showMenu(at: NSEvent.mouseLocation)
+        } else if onClick {
+            showMenuBelow()
         } else {
-            popUpBelow(menu)
+            super.mouseDown(with: event)
         }
     }
 
     /// The menu under the view, as for a plain click.
     func showMenuBelow() {
-        guard let model, let open, let menu = ModuleMenu.make(model: model, moduleID: moduleID, open: open) else { return }
-        menu.delegate = self
-        popUpBelow(menu)
+        guard let window else { return }
+        let frame = window.convertToScreen(convert(bounds, to: nil))
+        // `NotchMenuPanel` opens 2 pt below-right of its point; pulling the point back lines it up
+        // with this view's left edge and leaves a 4 pt gap under it.
+        showMenu(at: CGPoint(x: frame.minX - 2, y: frame.minY - 2))
     }
 
-    /// A plain click: the menu hangs under the icon, like a pop-up button's.
-    private func popUpBelow(_ menu: NSMenu) {
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: isFlipped ? bounds.maxY + 4 : -4), in: self)
+    private func showMenu(at point: CGPoint) {
+        guard let model, let open,
+              let entries = ModuleMenu.entries(model: model, moduleID: moduleID, open: open) else { return }
+        menuPanel?.close()
+        model.requestKeyFocus?()
+        model.menuShowingChanged(true)
+        menuPanel = NotchMenuPanel(
+            entries: entries,
+            at: point,
+            label: String(localized: "Module menu", comment: "VoiceOver name of a module's right-click menu")
+        ) { [weak self] in
+            self?.menuPanel = nil
+            self?.model?.menuShowingChanged(false)
+        }
     }
 
-    func menuWillOpen(_ menu: NSMenu) { model?.menuShowingChanged(true) }
-    func menuDidClose(_ menu: NSMenu) { model?.menuShowingChanged(false) }
+    func closeMenu() {
+        menuPanel?.close()
+    }
 }

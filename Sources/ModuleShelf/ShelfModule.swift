@@ -479,10 +479,11 @@ public final class ShelfModule: NotchModule {
 
     public func handleKey(_ event: NSEvent) -> Bool {
         // An open menu takes every key, like a system menu.
-        if let menu, menu.isOpen {
-            // ⌘ shortcuts (⌘Q…) still go through.
-            return menu.handleKey(event) || !event.modifierFlags.contains(.command)
+        if let menu, menu.isOpen,
+           menu.handleKey(event) || !event.modifierFlags.contains(.command) {
+            return true
         }
+        // ⌘ shortcuts fall through to their usual handling while a menu is open.
         if visibleConversion != nil { return handleConvertKey(event) }
         let shortcutModifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
         let key = event.charactersIgnoringModifiers?.lowercased()

@@ -172,7 +172,9 @@ hears the key at the end of the button's hint.
 A module shown without a tab gets a `NotchBarButton` just right of the camera (`NotchVisitingTab`), lit like
 a selected tab; a click or right-click shows the module menu. Every tab, that icon and every Library tile share
 the same right-click menu (`ModuleMenu`): Open · Add to / Remove from Favorites · Settings… (Turn On… for a
-switched-off module), with the same choices as VoiceOver actions. Add new module entry points through
+switched-off module), with the same choices as VoiceOver actions. It uses the shared `NotchMenuPanel`: a black
+rounded pop-up at the pointer with 24 pt rows, white 0.18 highlight, 1 pt white 0.12 group lines, dimmed disabled
+rows and smaller detail rows; ↑ ↓ Return Space and Esc work while it is open. Add new module entry points through
 `.moduleMenu(model:moduleID:)` so they stay alike.
 
 The Library (`Sources/NotchCore/Library/`) shares a sliding pager with Home (`NotchHubPager`). Its left column
