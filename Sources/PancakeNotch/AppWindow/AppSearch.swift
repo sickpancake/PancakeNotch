@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Learn
 import NotchCore
@@ -113,8 +114,9 @@ final class AppSearch {
 
     init(defaults: UserDefaults = .standard, items: [AppSearchItem]? = nil) {
         self.defaults = defaults
-        self.items = items ?? AppSearchCatalog.items
-        ranking = items.map(AppSearchCatalog.makeRanking) ?? AppSearchCatalog.ranking
+        let catalogItems = items ?? AppSearchCatalog.items(hasPhysicalNotch: NSScreen.notchScreen?.notchGeometry != nil)
+        self.items = catalogItems
+        ranking = AppSearchCatalog.makeRanking(catalogItems)
         recentIDs = (defaults.stringArray(forKey: Self.recentsKey) ?? []).prefix(Self.recentsLimit).map { $0 }
     }
 

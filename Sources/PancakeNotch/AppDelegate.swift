@@ -202,6 +202,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     )
 
     private var screenObserver: NSObjectProtocol?
+    private var menuBarObserver: NSObjectProtocol?
+    private var menuBarAutoHideObserver: NSKeyValueObservation?
     private var spaceObserver: NSObjectProtocol?
     private var appObserver: NSObjectProtocol?
     private var activeObserver: NSObjectProtocol?
@@ -256,6 +258,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = shortcuts // registers the saved shortcut
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.updateGeometry() }
+        }
+        // `_HIHideMenuBar` is the setting itself, unlike the racy `visibleFrame` height. Watch it
+        // both ways macOS exposes the change: either one can refresh geometry with the new value.
+        menuBarAutoHideObserver = UserDefaults.standard.observe(\.menuBarAutoHides) { [weak self] _, _ in
+            Task { @MainActor in self?.updateGeometry() }
+        }
+        menuBarObserver = DistributedNotificationCenter.default.addObserver(
+            forName: Notification.Name("AppleInterfaceMenuBarHidingChangedNotification"),
             object: nil,
             queue: .main
         ) { [weak self] _ in
@@ -601,7 +615,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func updateGeometry() {
         let geometry = currentGeometry()
         if let geometry {
-            logger.info("Notch at \(String(describing: geometry.notchRect), privacy: .public) simulated=\(geometry.isSimulated)")
+            logger.info("Notch at \(String(describing: geometry.notchRect), privacy: .public) simulated=\(geometry.isSimulated) menuBarAutoHides=\(geometry.menuBarAutoHides)")
         } else {
             logger.info("No notch available; idling")
         }

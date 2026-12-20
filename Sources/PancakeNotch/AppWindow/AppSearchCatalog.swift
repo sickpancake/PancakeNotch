@@ -12,6 +12,12 @@ enum AppSearchCatalog {
 
     static let ranking = makeRanking(items)
 
+    /// The catalog for this screen: the virtual-notch row exists only where that setting does.
+    static func items(hasPhysicalNotch: Bool) -> [AppSearchItem] {
+        guard hasPhysicalNotch else { return items }
+        return items.filter { $0.id != "notch.virtualNotch" }
+    }
+
     static func makeRanking(_ items: [AppSearchItem]) -> SearchRanking {
         SearchRanking(
             documents: items.map { SearchDocument(id: $0.id, title: $0.title, aliases: $0.aliases, keywords: $0.keywords, context: [$0.place] + $0.details) },

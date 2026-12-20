@@ -1,5 +1,12 @@
 import AppKit
 
+public extension UserDefaults {
+    /// System Settings' menu-bar auto-hide choice on the desktop. KVO observes changes across processes.
+    @objc dynamic var menuBarAutoHides: Bool {
+        bool(forKey: "_HIHideMenuBar")
+    }
+}
+
 extension NSScreen {
     /// The Mac's built-in display, if it is currently active (e.g. `nil` with the lid closed).
     public static var builtIn: NSScreen? {
@@ -28,9 +35,15 @@ extension NSScreen {
         )
     }
 
-    /// Virtual notch geometry for a screen without a hardware notch, or `nil` while the menu bar hides.
+    /// Virtual notch geometry for a screen without a hardware notch. While the menu bar auto-hides,
+    /// the app's own menu still reports its height so the notch can open on demand.
     public var virtualNotchGeometry: NotchGeometry? {
         guard notchGeometry == nil else { return nil }
-        return .virtual(in: frame, menuBarHeight: frame.maxY - visibleFrame.maxY)
+        return .virtual(
+            in: frame,
+            menuBarHeight: frame.maxY - visibleFrame.maxY,
+            fallbackMenuBarHeight: NSApp.mainMenu?.menuBarHeight ?? 0,
+            menuBarAutoHides: UserDefaults.standard.menuBarAutoHides
+        )
     }
 }

@@ -195,10 +195,15 @@ public final class NotchWindowController {
         updateVisibility()
     }
 
+    /// The notch can be on screen apart from the user's hover/auto-hide choice for a virtual one.
+    var canShow: Bool {
+        hasGeometry && !isSuppressed && isEnabled && (!isHiddenForFullScreen || isRevealed)
+    }
+
     /// The window shows: there's a notch, the user wants it, no full-screen app hides it, and a
     /// hover-hidden virtual notch has been revealed.
     var isShowing: Bool {
-        hasGeometry && !isSuppressed && isEnabled && (!isHiddenForFullScreen || isRevealed) && !virtualNotchHidden
+        canShow && !virtualNotchHidden
     }
 
     /// Show, move, or hide the notch for new geometry. `nil` hides it (e.g. lid closed).
@@ -246,7 +251,7 @@ public final class NotchWindowController {
     private func syncVirtualVisibility(state: NotchState? = nil) {
         let effectiveState = state ?? model?.state
         if effectiveState != .closed { isHoverRevealed = false }
-        let hidden = virtualVisibility == .hover
+        let hidden = (virtualVisibility == .hover || geometry?.menuBarAutoHides == true)
             && geometry?.isSimulated == true
             && effectiveState == .closed
             && !isHoverRevealed
@@ -269,12 +274,12 @@ public final class NotchWindowController {
         )
     }
 
-    /// Mouse moves are events, not polling; the monitor exists only while a virtual notch uses the
-    /// hover choice and the notch itself can show.
+    /// Mouse moves are events, not polling; the monitor exists only while a virtual notch rests hidden
+    /// and the notch itself can show.
     private func updateVirtualRevealMonitor() {
         let needed = hasGeometry
             && geometry?.isSimulated == true
-            && virtualVisibility == .hover
+            && (virtualVisibility == .hover || geometry?.menuBarAutoHides == true)
             && isEnabled
             && !isSuppressed
             && !isHiddenForFullScreen
@@ -309,9 +314,10 @@ public final class NotchWindowController {
         }
     }
 
-    /// Watches for file drags heading to the notch while it's showing and a module takes drops.
+    /// Watches for file drags heading to the notch while it can show and a module takes drops. A virtual
+    /// notch hidden only at rest still needs this watch: the approaching drag itself reveals and opens it.
     private func updateDragWatcher() {
-        guard let model, !modules.isEmpty, !model.isPinned, isShowing else {
+        guard let model, !modules.isEmpty, !model.isPinned, canShow else {
             dragWatcher.stop()
             return
         }
@@ -343,6 +349,9 @@ public final class NotchWindowController {
         dragWatcher.onLeave = { [weak model] in model?.dragExited() }
         dragWatcher.start()
     }
+
+    /// Whether the early file-drag watch is installed (tests).
+    var isDragWatcherRunning: Bool { dragWatcher.isRunning }
 
     private func createPanel(layout: NotchLayout) {
         let model = NotchViewModel(layout: layout, state: initialState ?? .closed, behavior: behavior, arrangement: arrangement,

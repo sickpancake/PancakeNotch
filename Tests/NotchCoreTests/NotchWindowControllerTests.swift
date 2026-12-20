@@ -70,9 +70,9 @@ struct FullScreenRevealTests {
 struct VirtualNotchVisibilityTests {
     let screen = CGRect(x: -30_000, y: -30_000, width: 1440, height: 900)
 
-    func makeController(state: NotchState? = nil) -> NotchWindowController {
+    func makeController(state: NotchState? = nil, geometry: NotchGeometry? = nil) -> NotchWindowController {
         let controller = NotchWindowController(initialState: state)
-        controller.update(geometry: .simulated(in: screen))
+        controller.update(geometry: geometry ?? .simulated(in: screen))
         return controller
     }
 
@@ -120,6 +120,35 @@ struct VirtualNotchVisibilityTests {
         controller.toggle()
         try await settle(.milliseconds(600)) { !controller.isShowing }
         #expect(!controller.isShowing)
+    }
+
+    @Test func autoHiddenMenuBarHidesOnlyTheIdlePill() throws {
+        let geometry = try #require(NotchGeometry.virtual(in: screen, menuBarHeight: 0, fallbackMenuBarHeight: 24, menuBarAutoHides: true))
+        let controller = makeController(geometry: geometry)
+        #expect(!controller.isShowing)
+
+        controller.virtualRevealPointerMoved(at: CGPoint(x: screen.midX, y: screen.maxY - 1))
+        #expect(controller.isShowing)
+        controller.virtualRevealPointerMoved(at: CGPoint(x: screen.midX, y: screen.maxY - 40))
+        #expect(!controller.isShowing)
+
+        controller.toggle()
+        #expect(controller.isShowing)
+        #expect(controller.model?.state == .expanded)
+
+        let compact = makeController(state: .compact, geometry: geometry)
+        #expect(compact.isShowing)
+    }
+
+    @Test func hoverHidingKeepsTheDragWatcherRunning() {
+        let controller = makeController()
+        controller.virtualVisibility = .hover
+        controller.modules = [FakeModule()]
+        #expect(!controller.isShowing)
+        #expect(controller.isDragWatcherRunning)
+
+        controller.isEnabled = false
+        #expect(!controller.isDragWatcherRunning)
     }
 
     @Test func aPhysicalNotchNeverUsesTheHoverHiding() throws {

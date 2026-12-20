@@ -9,6 +9,8 @@ public struct NotchGeometry: Equatable, Sendable {
     public let screenFrame: CGRect
     public let notchRect: CGRect
     public let isSimulated: Bool
+    /// Whether this virtual geometry stands in while the menu bar auto-hides.
+    public let menuBarAutoHides: Bool
     /// Height of the compact ears: the menu bar's, which macOS sizes to reach the bottom of the notch.
     /// `safeAreaInsets.top` is rounded and can end a fraction short of it on scaled resolutions.
     public let compactHeight: CGFloat
@@ -44,6 +46,7 @@ public struct NotchGeometry: Equatable, Sendable {
             height: safeAreaTop
         )
         self.isSimulated = false
+        self.menuBarAutoHides = false
         // Only a value just above the safe area is the notch's real bottom; anything else (hidden
         // menu bar, odd layouts) falls back to the safe area.
         self.compactHeight = (safeAreaTop...safeAreaTop + 3).contains(menuBarHeight) ? menuBarHeight : safeAreaTop
@@ -51,6 +54,10 @@ public struct NotchGeometry: Equatable, Sendable {
 
     /// A notch-sized rectangle centered at the top of `screenFrame`, for screens without a notch.
     public static func simulated(in screenFrame: CGRect, size: CGSize = simulatedSize) -> NotchGeometry {
+        simulated(in: screenFrame, size: size, menuBarAutoHides: false)
+    }
+
+    private static func simulated(in screenFrame: CGRect, size: CGSize, menuBarAutoHides: Bool) -> NotchGeometry {
         NotchGeometry(
             screenFrame: screenFrame,
             notchRect: CGRect(
@@ -59,24 +66,29 @@ public struct NotchGeometry: Equatable, Sendable {
                 width: size.width,
                 height: size.height
             ),
-            isSimulated: true
+            isSimulated: true,
+            menuBarAutoHides: menuBarAutoHides
         )
     }
 
-    /// A virtual notch for a screen without one, sized from its menu bar. `nil` while the menu bar
-    /// auto-hides (`visibleFrame` then reaches the top of the screen).
-    public static func virtual(in screenFrame: CGRect, menuBarHeight: CGFloat) -> NotchGeometry? {
-        guard menuBarHeight > 0 else { return nil }
+    /// A virtual notch for a screen without one, sized from its menu bar. When the menu bar auto-hides,
+    /// `fallbackMenuBarHeight` keeps the geometry alive so shortcuts and active states still work;
+    /// the idle pill hides separately.
+    public static func virtual(in screenFrame: CGRect, menuBarHeight: CGFloat, fallbackMenuBarHeight: CGFloat = 0, menuBarAutoHides: Bool = false) -> NotchGeometry? {
+        let height = menuBarHeight > 0 ? menuBarHeight : fallbackMenuBarHeight
+        guard height > 0 else { return nil }
         return simulated(
             in: screenFrame,
-            size: CGSize(width: menuBarHeight * simulatedSize.width / simulatedSize.height, height: menuBarHeight)
+            size: CGSize(width: height * simulatedSize.width / simulatedSize.height, height: height),
+            menuBarAutoHides: menuBarAutoHides
         )
     }
 
-    private init(screenFrame: CGRect, notchRect: CGRect, isSimulated: Bool) {
+    private init(screenFrame: CGRect, notchRect: CGRect, isSimulated: Bool, menuBarAutoHides: Bool) {
         self.screenFrame = screenFrame
         self.notchRect = notchRect
         self.isSimulated = isSimulated
+        self.menuBarAutoHides = menuBarAutoHides
         self.compactHeight = notchRect.height
     }
 }

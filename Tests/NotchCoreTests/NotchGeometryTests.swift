@@ -72,7 +72,25 @@ struct NotchGeometryTests {
         #expect(geometry.notchRect.maxY == screen.maxY)
     }
 
-    @Test func noVirtualNotchWhileTheMenuBarHides() {
+    /// Auto-hide removes the menu bar from `visibleFrame`, but not from the user's Mac: the fallback
+    /// height keeps the virtual notch available to shortcuts and active states (PR #297 review).
+    @Test func autoHiddenMenuBarUsesFallbackVirtualGeometry() throws {
+        let geometry = try #require(NotchGeometry.virtual(in: screen, menuBarHeight: 0, fallbackMenuBarHeight: 24, menuBarAutoHides: true))
+        #expect(geometry.notchRect.height == 24)
+        #expect(geometry.menuBarAutoHides)
+
+        let shown = try #require(NotchGeometry.virtual(in: screen, menuBarHeight: 24, fallbackMenuBarHeight: 30))
+        #expect(shown.notchRect.height == 24)
+        #expect(!shown.menuBarAutoHides)
+
+        // During restore `visibleFrame` can still read as hidden; the setting, not that transient
+        // height, decides whether the idle pill hides.
+        let restoring = try #require(NotchGeometry.virtual(in: screen, menuBarHeight: 0, fallbackMenuBarHeight: 24))
+        #expect(restoring.notchRect.height == 24)
+        #expect(!restoring.menuBarAutoHides)
+    }
+
+    @Test func noVirtualNotchWithoutAnyMenuBarHeight() {
         #expect(NotchGeometry.virtual(in: screen, menuBarHeight: 0) == nil)
     }
 }
