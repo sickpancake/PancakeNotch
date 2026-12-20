@@ -86,7 +86,7 @@ struct GitHubWidget: View {
             if rows.isEmpty {
                 HomeWidgetEmptyLine(emptyTitle)
             } else {
-                let action = module.center.pullRequests.first
+                let action = module.center.visiblePullRequests.first
                 VStack(alignment: .leading, spacing: 5) {
                     ForEach(rows.prefix(action == nil ? 4 : 3), id: \.id) { row in
                         HStack(spacing: 6) {
@@ -127,10 +127,10 @@ struct GitHubWidget: View {
     }
 
     private var rows: [Row] {
-        let pulls = module.center.pullRequests.prefix(3).map { request in
-            Row(id: request.id, title: request.title, detail: detail(request), strong: request.needsReview || request.checks == .failed)
+        let pulls = module.center.visiblePullRequests.prefix(3).map { request in
+            Row(id: request.id, title: request.title, detail: detail(request), strong: request.needsAction)
         }
-        let issues = module.center.issues.prefix(max(0, 4 - pulls.count)).map { issue in
+        let issues = module.center.visibleIssues.prefix(max(0, 4 - pulls.count)).map { issue in
             Row(id: issue.id, title: issue.title,
                 detail: issue.reasons.contains(.mentioned)
                     ? String(localized: "Mentioned", comment: "GitHub widget row detail")
@@ -141,11 +141,14 @@ struct GitHubWidget: View {
     }
 
     private func detail(_ request: GitHubPullRequest) -> String {
-        if request.needsReview { return String(localized: "Review", comment: "GitHub widget row detail") }
-        if request.state == .merged { return String(localized: "Merged", comment: "GitHub widget row detail") }
-        if request.isDraft { return String(localized: "Draft", comment: "GitHub widget row detail") }
-        if request.checks == .failed { return String(localized: "Failing", comment: "GitHub widget row detail") }
-        return "#\(request.number)"
+        return switch request.progress {
+        case .review: String(localized: "Review", comment: "GitHub widget row detail")
+        case .fix: String(localized: "Fix", comment: "GitHub widget row detail")
+        case .ready: String(localized: "Ready", comment: "GitHub widget row detail")
+        case .waiting: String(localized: "Waiting", comment: "GitHub widget row detail")
+        case .draft: String(localized: "Draft", comment: "GitHub widget row detail")
+        case .merged: String(localized: "Merged", comment: "GitHub widget row detail")
+        }
     }
 
     private var mediumTitle: String { rows.first?.title ?? value }

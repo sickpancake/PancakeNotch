@@ -28,6 +28,15 @@ public enum GitHubReviewState: Equatable, Sendable {
     case changesRequested
 }
 
+public enum GitHubPullRequestProgress: Equatable, Sendable {
+    case review
+    case fix
+    case ready
+    case waiting
+    case draft
+    case merged
+}
+
 public struct GitHubPullRequest: Equatable, Identifiable, Sendable {
     public let id: String
     public let number: Int
@@ -61,11 +70,54 @@ public struct GitHubPullRequest: Equatable, Identifiable, Sendable {
 
     /// Merged and draft rows stay quiet in the list.
     public var isQuiet: Bool { state == .merged || isDraft }
+
+    /// What the row means at a glance, independent of which search found it.
+    public var progress: GitHubPullRequestProgress {
+        if state == .merged { return .merged }
+        if needsReview { return .review }
+        if isDraft { return .draft }
+        if review == .changesRequested || checks == .failed { return .fix }
+        if review == .required || checks == .running || checks == .unknown { return .waiting }
+        return .ready
+    }
+
+    /// Review it, fix it, or merge it: the work the default filter keeps.
+    public var needsAction: Bool {
+        progress == .review || progress == .fix || progress == .ready
+    }
+}
+
+public enum GitHubPullRequestFilter: String, CaseIterable, Equatable, Hashable, Sendable {
+    case needsAction
+    case open
+    case everything
+
+    func includes(_ request: GitHubPullRequest) -> Bool {
+        switch self {
+        case .needsAction: return request.needsAction
+        case .open: return request.state == .open
+        case .everything: return true
+        }
+    }
 }
 
 public enum GitHubIssueReason: String, Equatable, Hashable, Sendable {
     case assigned
     case mentioned
+}
+
+public enum GitHubIssueFilter: String, CaseIterable, Equatable, Hashable, Sendable {
+    case assignedAndMentioned
+    case assigned
+    case mentioned
+
+    func includes(_ issue: GitHubIssue) -> Bool {
+        switch self {
+        case .assignedAndMentioned: return true
+        case .assigned: return issue.reasons.contains(.assigned)
+        case .mentioned: return issue.reasons.contains(.mentioned)
+        }
+    }
 }
 
 public struct GitHubIssue: Equatable, Identifiable, Sendable {

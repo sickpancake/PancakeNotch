@@ -10,6 +10,8 @@ public final class GitHubSettings {
     public var peekChecksFailed: Bool { didSet { defaults.set(peekChecksFailed, forKey: "github.peekChecksFailed") } }
     public var peekMerged: Bool { didSet { defaults.set(peekMerged, forKey: "github.peekMerged") } }
     public var peekMentioned: Bool { didSet { defaults.set(peekMentioned, forKey: "github.peekMentioned") } }
+    public var pullRequestFilter: GitHubPullRequestFilter { didSet { defaults.set(pullRequestFilter.rawValue, forKey: "github.pullRequestFilter") } }
+    public var issueFilter: GitHubIssueFilter { didSet { defaults.set(issueFilter.rawValue, forKey: "github.issueFilter") } }
 
     @ObservationIgnored private let defaults: UserDefaults
 
@@ -21,5 +23,7 @@ public final class GitHubSettings {
         peekChecksFailed = defaults.object(forKey: "github.peekChecksFailed") as? Bool ?? true
         peekMerged = defaults.object(forKey: "github.peekMerged") as? Bool ?? true
         peekMentioned = defaults.object(forKey: "github.peekMentioned") as? Bool ?? true
+        pullRequestFilter = GitHubPullRequestFilter(rawValue: defaults.string(forKey: "github.pullRequestFilter") ?? "") ?? .needsAction
+        issueFilter = GitHubIssueFilter(rawValue: defaults.string(forKey: "github.issueFilter") ?? "") ?? .assignedAndMentioned
     }
 }

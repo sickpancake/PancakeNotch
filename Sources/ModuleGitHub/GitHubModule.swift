@@ -88,7 +88,7 @@ public final class GitHubModule: NotchModule {
     }
 
     public func openedFromHome(_ kind: HomeWidgetKind) {
-        page = center.pullRequests.isEmpty && !center.issues.isEmpty ? .issues : .pullRequests
+        page = center.visiblePullRequests.isEmpty && !center.visibleIssues.isEmpty ? .issues : .pullRequests
     }
 
     // MARK: Following the center
@@ -99,8 +99,8 @@ public final class GitHubModule: NotchModule {
             _ = center.attention
             _ = center.settings.showEarCount
             _ = center.connection
-            _ = center.pullRequests.count
-            _ = center.issues.count
+            _ = center.visiblePullRequests.count
+            _ = center.visibleIssues.count
             _ = notch?.state
             _ = notch?.selectedModule?.moduleID
             _ = notch?.peekModuleID

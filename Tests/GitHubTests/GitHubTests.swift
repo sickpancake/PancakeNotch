@@ -91,6 +91,70 @@ struct GitHubAttentionTests {
     }
 }
 
+struct GitHubFilterTests {
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    @Test func progressSeparatesActionWaitingAndDone() {
+        #expect(pull("review", needsReview: true).progress == .review)
+        #expect(pull("changes", review: .changesRequested).progress == .fix)
+        #expect(pull("failing", checks: .failed).progress == .fix)
+        #expect(pull("ready", review: .approved, checks: .passed).progress == .ready)
+        #expect(pull("no-checks", review: .none, checks: .unknown).progress == .waiting)
+        #expect(pull("review-required", review: .required, checks: .passed).progress == .waiting)
+        #expect(pull("running", review: .approved, checks: .running).progress == .waiting)
+        #expect(pull("draft", checks: .failed, isDraft: true).progress == .draft)
+        #expect(pull("draft-review", isDraft: true, needsReview: true).progress == .review)
+        #expect(pull("merged", state: .merged, needsReview: true).progress == .merged)
+    }
+
+    @Test func needsActionKeepsReviewsFixesAndReadyWork() {
+        #expect(pull("review", needsReview: true).needsAction)
+        #expect(pull("failing", checks: .failed).needsAction)
+        #expect(pull("ready", review: .approved, checks: .passed).needsAction)
+        #expect(!pull("waiting", review: .required, checks: .passed).needsAction)
+        #expect(!pull("draft", isDraft: true).needsAction)
+        #expect(!pull("merged", state: .merged).needsAction)
+    }
+
+    @MainActor
+    @Test func filtersChooseVisiblePracticeWork() {
+        let center = GitHubCenter.practice()
+        #expect(center.visiblePullRequests.count == 5)
+        #expect(center.visibleIssues.count == 2)
+
+        center.settings.pullRequestFilter = .needsAction
+        #expect(Set(center.visiblePullRequests.map(\.id)) == ["practice-review", "practice-failing", "practice-ready"])
+
+        center.settings.pullRequestFilter = .open
+        #expect(center.visiblePullRequests.contains { $0.id == "practice-draft" })
+        #expect(!center.visiblePullRequests.contains { $0.id == "practice-merged" })
+
+        center.settings.pullRequestFilter = .everything
+        #expect(center.visiblePullRequests.count == 5)
+
+        center.settings.issueFilter = .assigned
+        #expect(center.visibleIssues.map(\.id) == ["practice-issue"])
+        center.settings.issueFilter = .mentioned
+        #expect(Set(center.visibleIssues.map(\.id)) == ["practice-issue", "practice-mentioned"])
+        center.settings.issueFilter = .assignedAndMentioned
+        #expect(center.visibleIssues.count == 2)
+
+        let filteredOut = GitHubCenter.practiceFilteredOut()
+        #expect(filteredOut.visiblePullRequests.isEmpty)
+        #expect(filteredOut.visibleIssues.isEmpty)
+        #expect(!filteredOut.pullRequests.isEmpty)
+        #expect(!filteredOut.issues.isEmpty)
+        #expect(GitHubText.summary(filteredOut) == "Nothing to show")
+    }
+
+    private func pull(_ id: String, review: GitHubReviewState = .none, checks: GitHubCheckState = .unknown,
+                      isDraft: Bool = false, state: GitHubPullState = .open, needsReview: Bool = false) -> GitHubPullRequest {
+        GitHubPullRequest(id: id, number: 1, title: id, repo: "acme/app", author: "octocat",
+                          url: URL(string: "https://github.com/acme/app/pull/1")!, isDraft: isDraft,
+                          state: state, review: review, checks: checks, updatedAt: now, needsReview: needsReview)
+    }
+}
+
 @MainActor
 struct GitHubSettingsTests {
     @Test func persistence() throws {
@@ -100,14 +164,20 @@ struct GitHubSettingsTests {
         let settings = GitHubSettings(defaults: defaults)
         #expect(!settings.isEnabled)
         #expect(settings.showEarCount)
+        #expect(settings.pullRequestFilter == .needsAction)
+        #expect(settings.issueFilter == .assignedAndMentioned)
         settings.isEnabled = true
         settings.showEarCount = false
         settings.peekMerged = false
+        settings.pullRequestFilter = .open
+        settings.issueFilter = .assigned
         let reloaded = GitHubSettings(defaults: defaults)
         #expect(reloaded.isEnabled)
         #expect(!reloaded.showEarCount)
         #expect(!reloaded.peekMerged)
         #expect(reloaded.peekReviewRequested)
+        #expect(reloaded.pullRequestFilter == .open)
+        #expect(reloaded.issueFilter == .assigned)
     }
 }
 

@@ -47,6 +47,8 @@ public final class GitHubCenter {
     public static func practice() -> GitHubCenter {
         let defaults = UserDefaults(suiteName: "PancakeNotch.preview.github") ?? .standard
         let center = GitHubCenter(settings: GitHubSettings(defaults: defaults), run: { _, _ in nil }, isPractice: true)
+        center.settings.pullRequestFilter = .everything
+        center.settings.issueFilter = .assignedAndMentioned
         let now = Date.now
         center.pullRequests = [
             GitHubPullRequest(id: "practice-review", number: 214, title: "Move cloud agents onto one search query", repo: "sickpancake/PancakeNotch",
@@ -57,6 +59,10 @@ public final class GitHubCenter {
                               author: "you", url: URL(string: "https://github.com/sickpancake/PancakeNotch/pull/209")!,
                               isDraft: false, state: .open, review: .required, checks: .failed,
                               updatedAt: now.addingTimeInterval(-52 * 60), needsReview: false),
+            GitHubPullRequest(id: "practice-ready", number: 207, title: "Open module menus with the keyboard", repo: "sickpancake/PancakeNotch",
+                              author: "you", url: URL(string: "https://github.com/sickpancake/PancakeNotch/pull/207")!,
+                              isDraft: false, state: .open, review: .approved, checks: .passed,
+                              updatedAt: now.addingTimeInterval(-90 * 60), needsReview: false),
             GitHubPullRequest(id: "practice-draft", number: 206, title: "Sketch compact statistics rings", repo: "sickpancake/PancakeNotch",
                               author: "you", url: URL(string: "https://github.com/sickpancake/PancakeNotch/pull/206")!,
                               isDraft: true, state: .open, review: .none, checks: .running,
@@ -70,6 +76,9 @@ public final class GitHubCenter {
             GitHubIssue(id: "practice-issue", number: 98, title: "Track GitHub pull requests and issues in the notch", repo: "sickpancake/PancakeNotch",
                         author: "octocat", url: URL(string: "https://github.com/sickpancake/PancakeNotch/issues/98")!,
                         labels: ["enhancement", "module"], reasons: [.assigned, .mentioned], updatedAt: now.addingTimeInterval(-80 * 60)),
+            GitHubIssue(id: "practice-mentioned", number: 102, title: "Polish the module settings search", repo: "sickpancake/PancakeNotch",
+                        author: "octocat", url: URL(string: "https://github.com/sickpancake/PancakeNotch/issues/102")!,
+                        labels: ["design"], reasons: [.mentioned], updatedAt: now.addingTimeInterval(-2 * 3600)),
         ]
         center.connection = .signedIn("you")
         center.lastRefresh = now
@@ -77,13 +86,31 @@ public final class GitHubCenter {
         return center
     }
 
-    public var attention: GitHubAttention? { pullRequests.attention() }
+    public var visiblePullRequests: [GitHubPullRequest] {
+        pullRequests.filter(settings.pullRequestFilter.includes)
+    }
+
+    public var visibleIssues: [GitHubIssue] {
+        issues.filter(settings.issueFilter.includes)
+    }
+
+    public var attention: GitHubAttention? { visiblePullRequests.attention() }
 
     /// An empty signed-in practice copy, for snapshots and the app-window example.
     public static func practiceEmpty() -> GitHubCenter {
         let center = practice()
         center.pullRequests = []
         center.issues = []
+        return center
+    }
+
+    /// Quiet rows hidden by the action filters, for the filtered-empty state in snapshots.
+    public static func practiceFilteredOut() -> GitHubCenter {
+        let center = practice()
+        center.settings.pullRequestFilter = .needsAction
+        center.settings.issueFilter = .assigned
+        center.pullRequests = center.pullRequests.filter { !$0.needsAction }
+        center.issues = center.issues.filter { !$0.reasons.contains(.assigned) }
         return center
     }
 

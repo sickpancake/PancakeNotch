@@ -20,8 +20,8 @@ struct GitHubView: View {
         .foregroundStyle(.white)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: module.page)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: center.connection)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: center.pullRequests.isEmpty)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: center.issues.isEmpty)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: center.visiblePullRequests.isEmpty)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: center.visibleIssues.isEmpty)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: center.problem)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("GitHub"))
@@ -50,8 +50,10 @@ struct GitHubView: View {
                 .padding(.bottom, GitHubLayout.bottomPadding)
                 .transition(.opacity)
         } else if module.page == .pullRequests {
-            if center.pullRequests.isEmpty {
-                EmptyState(symbol: "checkmark", title: "All caught up", detail: "No pull requests are waiting on you.")
+            if center.visiblePullRequests.isEmpty {
+                EmptyState(symbol: center.pullRequests.isEmpty ? "checkmark" : "line.3.horizontal.decrease.circle",
+                           title: center.pullRequests.isEmpty ? "All caught up" : "Nothing to show",
+                           detail: center.pullRequests.isEmpty ? "No pull requests are waiting on you." : "Nothing here matches your GitHub filters.")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.bottom, GitHubLayout.bottomPadding)
                     .transition(.opacity)
@@ -60,8 +62,10 @@ struct GitHubView: View {
                     .transition(.opacity)
             }
         } else {
-            if center.issues.isEmpty {
-                EmptyState(symbol: "checkmark", title: "All caught up", detail: "No assigned or mentioned issues are waiting on you.")
+            if center.visibleIssues.isEmpty {
+                EmptyState(symbol: center.issues.isEmpty ? "checkmark" : "line.3.horizontal.decrease.circle",
+                           title: center.issues.isEmpty ? "All caught up" : "Nothing to show",
+                           detail: center.issues.isEmpty ? "No assigned or mentioned issues are waiting on you." : "Nothing here matches your GitHub filters.")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.bottom, GitHubLayout.bottomPadding)
                     .transition(.opacity)
@@ -88,8 +92,8 @@ private struct PageSwitch: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            segment(.pullRequests, title: String(localized: "Pull requests", comment: "GitHub page switch"), count: module.center.pullRequests.count, symbol: compact ? "arrow.triangle.pull" : nil)
-            segment(.issues, title: String(localized: "Issues", comment: "GitHub page switch"), count: module.center.issues.count, symbol: compact ? "number.circle" : nil)
+            segment(.pullRequests, title: String(localized: "Pull requests", comment: "GitHub page switch"), count: module.center.visiblePullRequests.count, symbol: compact ? "arrow.triangle.pull" : nil)
+            segment(.issues, title: String(localized: "Issues", comment: "GitHub page switch"), count: module.center.visibleIssues.count, symbol: compact ? "number.circle" : nil)
         }
         .padding(2)
         .background(.white.opacity(0.08), in: Capsule())
@@ -223,13 +227,13 @@ private struct PullRequestList: View {
         PanelScroll(isSnapshot: module.isSnapshot, bottomMargin: GitHubLayout.bottomPadding) {
             VStack(spacing: 0) {
                 if let problem = module.center.problem { ListProblem(problem: problem) }
-                ForEach(module.center.pullRequests) { request in
+                ForEach(module.center.visiblePullRequests) { request in
                     PullRequestRow(module: module, request: request)
                         .transition(.opacity)
                 }
             }
             .padding(.horizontal, GitHubLayout.sidePadding - GitHubRow.inset)
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: module.center.pullRequests.map(\.id))
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: module.center.visiblePullRequests.map(\.id))
         }
     }
 }
@@ -242,13 +246,13 @@ private struct IssueList: View {
         PanelScroll(isSnapshot: module.isSnapshot, bottomMargin: GitHubLayout.bottomPadding) {
             VStack(spacing: 0) {
                 if let problem = module.center.problem { ListProblem(problem: problem) }
-                ForEach(module.center.issues) { issue in
+                ForEach(module.center.visibleIssues) { issue in
                     IssueRow(module: module, issue: issue)
                         .transition(.opacity)
                 }
             }
             .padding(.horizontal, GitHubLayout.sidePadding - GitHubRow.inset)
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: module.center.issues.map(\.id))
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: module.center.visibleIssues.map(\.id))
         }
     }
 }
@@ -305,21 +309,25 @@ private struct RowMark: View {
 
     var body: some View {
         Group {
-            if request.needsReview {
+            switch request.progress {
+            case .review:
                 Image(systemName: "exclamationmark.circle.fill")
                     .symbolRenderingMode(.palette)
                     .foregroundStyle(.black, StatusColors.orange)
-            } else if request.state == .merged {
-                Image(systemName: "checkmark.circle").foregroundStyle(StatusColors.green)
-            } else if request.isDraft {
+            case .fix:
+                Image(systemName: "xmark.circle.fill")
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(.black, StatusColors.red)
+            case .ready:
+                Image(systemName: "arrow.triangle.merge").foregroundStyle(StatusColors.orange)
+            case .waiting:
+                Image(systemName: "clock.circle").foregroundStyle(StatusColors.blue)
+            case .draft:
                 Image(systemName: "circle").foregroundStyle(.white.opacity(0.4))
-            } else {
-                switch request.checks {
-                case .failed: Image(systemName: "xmark.circle").foregroundStyle(StatusColors.red)
-                case .running: Image(systemName: "ellipsis.circle").foregroundStyle(StatusColors.blue)
-                case .passed: Image(systemName: "checkmark.circle").foregroundStyle(.white.opacity(0.55))
-                case .unknown: Image(systemName: "circle").foregroundStyle(.white.opacity(0.35))
-                }
+            case .merged:
+                Image(systemName: "checkmark.circle.fill")
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(.black, StatusColors.green)
             }
         }
         .font(.system(size: 17, weight: .regular))
@@ -337,7 +345,7 @@ private struct IssueRow: View {
         HStack(spacing: 8) {
             Image(systemName: "number.circle")
                 .font(.system(size: 16, weight: .regular))
-                .foregroundStyle(.white.opacity(0.55))
+                .foregroundStyle(issue.reasons.contains(.assigned) ? StatusColors.orange : issue.reasons.contains(.mentioned) ? StatusColors.blue : .white.opacity(0.55))
                 .frame(width: 22, height: 22)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {

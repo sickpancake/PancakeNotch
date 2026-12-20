@@ -47,6 +47,28 @@ struct GitHubSettingsRows: View {
             }
             .searchTarget("github.account")
             SettingsRow(
+                title: String(localized: "Show pull requests"),
+                subtitle: String(localized: "Needs action means a review is waiting, checks or changes need fixing, or checks pass with no review still required.")
+            ) {
+                MonochromeDropdown(
+                    title: String(localized: "Show pull requests"),
+                    sections: [GitHubPullRequestFilter.allCases.map { DropdownOption(value: $0, label: $0.label) }],
+                    selection: $settings.pullRequestFilter
+                )
+            }
+            .searchTarget("github.pullRequests")
+            SettingsRow(
+                title: String(localized: "Show issues"),
+                subtitle: String(localized: "Assigned issues are yours to finish; mentions are threads you were pulled into.")
+            ) {
+                MonochromeDropdown(
+                    title: String(localized: "Show issues"),
+                    sections: [GitHubIssueFilter.allCases.map { DropdownOption(value: $0, label: $0.label) }],
+                    selection: $settings.issueFilter
+                )
+            }
+            .searchTarget("github.issues")
+            SettingsRow(
                 title: String(localized: "Show a count beside the notch"),
                 subtitle: String(localized: "An orange ! for reviews, a red × for failing checks, or a green ✓ for a recent merge.")
             ) {
@@ -143,6 +165,26 @@ private extension GitHubAlertKind {
         case .checksFailed: String(localized: "Checks fail", comment: "GitHub alert setting")
         case .merged: String(localized: "Merged", comment: "GitHub alert setting")
         case .mentioned: String(localized: "Mentioned", comment: "GitHub alert setting")
+        }
+    }
+}
+
+private extension GitHubPullRequestFilter {
+    var label: String {
+        switch self {
+        case .needsAction: String(localized: "Needs action", comment: "GitHub pull request filter")
+        case .open: String(localized: "All open", comment: "GitHub pull request filter")
+        case .everything: String(localized: "Everything", comment: "GitHub pull request filter")
+        }
+    }
+}
+
+private extension GitHubIssueFilter {
+    var label: String {
+        switch self {
+        case .assignedAndMentioned: String(localized: "All issues", comment: "GitHub issue filter")
+        case .assigned: String(localized: "Assigned", comment: "GitHub issue filter")
+        case .mentioned: String(localized: "Mentions", comment: "GitHub issue filter")
         }
     }
 }

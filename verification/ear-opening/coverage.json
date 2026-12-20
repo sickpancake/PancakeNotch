@@ -10,7 +10,7 @@
     "Sources/ModuleKeepAwake/KeepAwakeModule.swift": "5a1305bf295e6725609456404e0f9dca30e04da17aff4bd45c50af98ea602b76",
     "Sources/ModuleAgents/AgentsModule.swift": "374d11c77586716eec19c4807ded36ec08acfa27471bb69dacd0c1f4f944c506",
     "Sources/ModuleAgents/AIUsageModule.swift": "fa403000aeca977a3e772cd1f07c2727333188b058cbf0a463b2bc91ed4e7f64",
-    "Sources/ModuleGitHub/GitHubModule.swift": "8335bcaf41ac5f8f4634d77483f0d319023ecf43146b36ec6f3d0e8d86976f21",
+    "Sources/ModuleGitHub/GitHubModule.swift": "68c5d08c1bebef0459de6a4000284e1dfaf845edae58d84bfb2ee8bbc575af01",
     "Sources/ModuleShelf/ShelfModule.swift": "3366cab1a070a0ad650fc46c2a9f22c8710630d68b58bae700e11f7dd95e0c12",
     "Sources/ModuleShelf/ShelfPreviewModule.swift": "abc4b7fdfabc307b0fb966107b13bcea0ce565624b52faaacfb065a679048285"
   }

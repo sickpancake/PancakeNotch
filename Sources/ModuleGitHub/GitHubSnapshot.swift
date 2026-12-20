@@ -5,8 +5,8 @@ import NotchCore
 /// issue pages, All caught up, and Connect GitHub.
 @MainActor
 public enum GitHubSnapshot {
-    public static func module(page: GitHubPage = .pullRequests, empty: Bool = false, signedOut: Bool = false) -> GitHubModule {
-        let center = signedOut ? GitHubCenter.practiceSignedOut() : empty ? GitHubCenter.practiceEmpty() : GitHubCenter.practice()
+    public static func module(page: GitHubPage = .pullRequests, empty: Bool = false, signedOut: Bool = false, filteredOut: Bool = false) -> GitHubModule {
+        let center = filteredOut ? GitHubCenter.practiceFilteredOut() : signedOut ? GitHubCenter.practiceSignedOut() : empty ? GitHubCenter.practiceEmpty() : GitHubCenter.practice()
         let module = GitHubModule(center: center, peeks: false)
         module.page = page
         module.isSnapshot = true
@@ -32,6 +32,7 @@ public enum GitHubSnapshot {
             model(.expanded, [module()]),
             model(.expanded, [module(page: .issues)]),
             model(.expanded, [module(empty: true)]),
+            model(.expanded, [module(filteredOut: true)]),
             model(.expanded, [module(signedOut: true)]),
         ]
     }

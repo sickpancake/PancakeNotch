@@ -16,7 +16,7 @@ enum GitHubText {
     }
 
     static func summary(_ center: GitHubCenter) -> String? {
-        if let problem = center.problem, !center.pullRequests.isEmpty || !center.issues.isEmpty {
+        if let problem = center.problem, !center.visiblePullRequests.isEmpty || !center.visibleIssues.isEmpty {
             let first = problem.components(separatedBy: .newlines).first ?? problem
             return first.count <= 34 ? first : String(first.prefix(33)) + "…"
         }
@@ -42,9 +42,10 @@ enum GitHubText {
         if center.connection == .notChecked {
             return String(localized: "Checking GitHub…", comment: "GitHub module menu status while checking sign-in")
         }
+        guard center.visiblePullRequests.isEmpty && center.visibleIssues.isEmpty else { return nil }
         return center.pullRequests.isEmpty && center.issues.isEmpty
             ? String(localized: "All caught up", comment: "GitHub module menu status with nothing waiting")
-            : nil
+            : String(localized: "Nothing to show", comment: "GitHub module menu status when filters hide every row")
     }
 
     static func spoken(_ attention: GitHubAttention) -> String {

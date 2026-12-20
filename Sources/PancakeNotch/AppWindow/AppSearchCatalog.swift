@@ -321,6 +321,10 @@ enum AppSearchCatalog {
 
             moduleSetting("github.account", String(localized: "GitHub account"),
                           String(localized: "connect, sign in, GitHub CLI, gh, token", comment: "Search words")),
+            moduleSetting("github.pullRequests", String(localized: "Show pull requests"),
+                          String(localized: "filter, needs action, all open, everything, reviews, ready to merge", comment: "Search words")),
+            moduleSetting("github.issues", String(localized: "Show issues"),
+                          String(localized: "filter, assigned, mentioned, mentions", comment: "Search words")),
             moduleSetting("github.count", String(localized: "Show a count beside the notch"),
                           String(localized: "ear, badge, review count, checks, merged", comment: "Search words")),
             moduleSetting("github.alerts", String(localized: "Tell me when"),
