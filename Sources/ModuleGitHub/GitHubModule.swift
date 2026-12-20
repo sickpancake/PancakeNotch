@@ -26,6 +26,8 @@ public final class GitHubModule: NotchModule {
     @ObservationIgnored private var observationGeneration = 0
     /// A change while the notch was open elsewhere: the strip shows once it closes.
     @ObservationIgnored private var pendingAlert: GitHubAlert?
+    /// Opening the notch asks GitHub again, whichever module it opens on.
+    @ObservationIgnored private var notchWasExpanded = false
 
     public init(center: GitHubCenter, peeks: Bool = true) {
         self.center = center
@@ -51,6 +53,7 @@ public final class GitHubModule: NotchModule {
     public func attach(to notch: NotchViewModel?) {
         observationGeneration += 1
         self.notch = notch
+        notchWasExpanded = notch?.state == .expanded
         guard notch != nil else {
             if peeks { center.onAlert = nil }
             return
@@ -100,6 +103,9 @@ public final class GitHubModule: NotchModule {
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self, self.notch != nil, self.observationGeneration == generation else { return }
+                let isExpanded = self.notch?.state == .expanded
+                if isExpanded, !self.notchWasExpanded { self.center.refresh() }
+                self.notchWasExpanded = isExpanded
                 self.notch?.activityChanged()
                 self.showPendingAlert()
                 self.observeCenter()

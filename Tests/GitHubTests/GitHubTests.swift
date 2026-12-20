@@ -3,6 +3,7 @@ import Foundation
 @testable import GitHubCore
 @testable import ModuleGitHub
 import NotchCore
+import SwiftUI
 import Testing
 
 struct GitHubGraphQLTests {
@@ -294,6 +295,34 @@ struct GitHubModuleTests {
         #expect(module.homeWidget(.notes, size: .small, context: context) == nil)
         #expect(HomeWidgetKind.kinds(forModule: "github") == [.github])
     }
+
+    @Test func openingTheNotchOnAnotherModuleRefreshesGitHub() async throws {
+        let payload = GitHubGraphQLTests().dataForCenter(review: false)
+        let box = GitHubCenterTests.ResponseBox(output: CloudCommand.Output(status: 0, data: payload))
+        let settings = GitHubSettings(defaults: try #require(UserDefaults(suiteName: "GitHubModuleTests.\(UUID().uuidString)")))
+        settings.isEnabled = true
+        let center = GitHubCenter(settings: settings, run: { _, arguments in box.next(arguments) })
+        let module = GitHubModule(center: center)
+        let other = OtherModule()
+        let notch = NotchViewModel(layout: NotchLayout(geometry: .simulated(in: CGRect(x: -30_000, y: -30_000, width: 1512, height: 982))),
+                                   state: .compact, isMissionControlActive: { false })
+        notch.modules = [other, module]
+        #expect(box.callCount == 0)
+
+        notch.open(focusing: "other")
+        for _ in 0..<100 where box.callCount == 0 { try await Task.sleep(nanoseconds: 5_000_000) }
+        #expect(box.callCount == 1)
+        #expect(notch.selectedModule?.moduleID == "other")
+        notch.modules = []
+    }
+}
+
+@MainActor
+private final class OtherModule: NotchModule {
+    let moduleID = "other"
+    let title = "Other"
+    func attach(to notch: NotchViewModel?) {}
+    func expandedView(layout: NotchLayout) -> AnyView { AnyView(EmptyView()) }
 }
 
 private extension GitHubGraphQLTests {

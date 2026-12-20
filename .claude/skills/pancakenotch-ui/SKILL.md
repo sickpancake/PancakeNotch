@@ -75,7 +75,7 @@ Quick reference for the values you'll reach for most (the guide has the rest):
 Rules that are easy to break:
 
 - **Monochrome.** Black, white and grey only. Colour is allowed only for the user's content (album art, file
-  previews), the small status marks in Agents and AI Usage (`StatusColors`), and the Timer ear's amber last
+  previews), the small status marks in Agents, AI Usage and GitHub (`StatusColors`), and the Timer ear's amber last
   minute (`TimerEar.lastMinute`). No accent colour, no system
   blue, no stock `Picker`, `Slider` or tinted `Toggle` in the app window.
 - **Nothing under the camera cutout.** In the open notch, reserve the notch's width in the top band with
