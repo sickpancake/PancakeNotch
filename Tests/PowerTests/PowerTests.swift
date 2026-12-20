@@ -1,7 +1,10 @@
+import AppKit
 import Foundation
 import IOKit.ps
-import ModulePower
+@testable import ModulePower
+import NotchCore
 import PowerCore
+import SwiftUI
 import Testing
 @testable import KeepAwakeCore
 
@@ -45,6 +48,7 @@ struct PowerTests {
         #expect(!state.hasBattery)
         #expect(state.percent == nil)
         #expect(PowerText.status(state) == "No battery")
+        #expect(PowerText.percent(state) == "–")
         #expect(PowerText.spoken(state) == "No battery")
     }
 
@@ -57,6 +61,17 @@ struct PowerTests {
         #expect(PowerText.detail(state)?.contains("Condition Normal") == true)
         #expect(PowerText.percent(state) == "–")
         #expect(PowerText.spoken(state).contains("charge unavailable"))
+    }
+
+    @Test func missingChargeIsSpokenOnce() {
+        let state = PowerState(onBattery: true, percent: nil, hasBattery: true)
+        #expect(PowerText.detail(state) == "Charge unavailable")
+        #expect(PowerText.spoken(state) == "On battery, charge unavailable")
+    }
+
+    @Test func missingChargeKeepsItsConditionInVoiceOver() {
+        let state = PowerState(onBattery: true, percent: nil, hasBattery: true, condition: "Normal")
+        #expect(PowerText.spoken(state) == "On battery, charge unavailable, Condition Normal")
     }
 
     @Test func calculatingTimeIsMissingNotInvented() {
@@ -112,6 +127,27 @@ struct PowerTests {
         #expect(PowerSettings(defaults: defaults).earBelowPercent == 50)
         defaults.set(37, forKey: "power.earBelowPercent")
         #expect(PowerSettings(defaults: defaults).earBelowPercent == 30)
+    }
+
+    @Test(arguments: [false, true])
+    func infoTileKeepsADarkBackingOverBrightWindows(frosted: Bool) throws {
+        let sample = PowerInfoTile(title: "Power source", value: "Battery", detail: "Draining")
+            .environment(\.hasTranslucentBackdrop, true)
+            .environment(\.hasFrostedSurfaces, frosted)
+            .frame(width: 160, height: 42)
+            .background(.white)
+        let renderer = ImageRenderer(content: sample)
+        renderer.scale = 1
+        let image = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+        var brightest: CGFloat = 0
+        for x in [image.pixelsWide - 24, image.pixelsWide - 8] {
+            for y in [4, image.pixelsHigh - 5] {
+                let color = try #require(image.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
+                brightest = max(brightest, color.redComponent)
+            }
+        }
+        // The old translucent white card is nearly invisible over a bright window (red ~= 1).
+        #expect(brightest < 0.65)
     }
 
     @Test func durationFormat() {

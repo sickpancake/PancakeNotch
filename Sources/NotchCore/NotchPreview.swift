@@ -7,6 +7,7 @@ import SwiftUI
 public struct NotchPreview: View {
     private let behavior: NotchBehavior
     private let modules: [any NotchModule]
+    private let homeLayout: HomeLayout?
     private let onStateChange: ((NotchState, _ byClick: Bool) -> Void)?
     private let onHomeEvent: ((NotchHomeEvent) -> Void)?
     private let startState: NotchState?
@@ -17,6 +18,7 @@ public struct NotchPreview: View {
     ///   - screenWidth: width of the pretend screen; the expanded panel is clamped to it.
     ///   - modules: what the preview shows inside (e.g. a practice Shelf); empty shows the placeholder.
     ///   - arrangement: module ranking and navigation, normally the user's, so the settings can be tried.
+    ///   - homeLayout: Home's widgets for this preview; the default when nil.
     ///   - acceptsDragSource: which drags may drop in, by their source (`nil` for other apps). By
     ///     default every drag, so files dragged from inside the app window land too.
     ///   - onStateChange: called when the preview opens, shrinks or closes (lessons), and whether a
@@ -28,6 +30,7 @@ public struct NotchPreview: View {
         screenWidth: CGFloat = 640,
         modules: [any NotchModule] = [],
         arrangement: ModuleArrangement? = nil,
+        homeLayout: HomeLayout? = nil,
         acceptsDragSource: @escaping @MainActor (Any?) -> Bool = { _ in true },
         onStateChange: ((NotchState, _ byClick: Bool) -> Void)? = nil,
         onHomeEvent: ((NotchHomeEvent) -> Void)? = nil,
@@ -36,12 +39,14 @@ public struct NotchPreview: View {
         self.onHomeEvent = onHomeEvent
         self.behavior = behavior
         self.modules = modules
+        self.homeLayout = homeLayout
         self.onStateChange = onStateChange
         self.startState = startState
         _host = State(initialValue: NotchPreviewHost(
             behavior: behavior,
             screenWidth: screenWidth,
             arrangement: arrangement,
+            homeLayout: homeLayout,
             acceptsDragSource: acceptsDragSource
         ))
     }
@@ -93,7 +98,8 @@ final class NotchPreviewHost {
         NotchLayout(geometry: NotchGeometry.simulated(in: CGRect(x: 0, y: 0, width: screenWidth, height: 400)))
     }
 
-    init(behavior: NotchBehavior, screenWidth: CGFloat, arrangement: ModuleArrangement?, acceptsDragSource: @escaping @MainActor (Any?) -> Bool) {
+    init(behavior: NotchBehavior, screenWidth: CGFloat, arrangement: ModuleArrangement?, homeLayout: HomeLayout? = nil,
+         acceptsDragSource: @escaping @MainActor (Any?) -> Bool) {
         let layout = Self.layout(screenWidth: screenWidth)
         router = NotchDropRouter(acceptsSource: acceptsDragSource)
         restingHeight = layout.windowFrame(for: .expanded).height
@@ -101,10 +107,13 @@ final class NotchPreviewHost {
         width = layout.largestWindowSize.width
         // The model needs the pointer before `self` exists: it asks through a reference filled in below.
         let reference = HostReference()
+        let home = HomeSettings()
+        if let homeLayout { home.layout = homeLayout }
         model = NotchViewModel(
             layout: layout,
             behavior: behavior,
             arrangement: arrangement,
+            home: home,
             pointerLocation: { reference.host?.pointerOnPretendScreen() ?? .zero },
             isMissionControlActive: { false }
         )

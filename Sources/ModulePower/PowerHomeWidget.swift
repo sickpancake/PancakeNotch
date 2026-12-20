@@ -22,6 +22,8 @@ struct PowerHomeWidget: View {
                 } value: {
                     Text(PowerText.percent(power))
                         .font(.system(size: 17, weight: .semibold).monospacedDigit())
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
                         .motionContentTransition(.numericText(value: Double(power.percent ?? 0)))
                 }
             case .medium:
@@ -30,6 +32,8 @@ struct PowerHomeWidget: View {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(PowerText.percent(power))
                             .font(.system(size: 19, weight: .semibold).monospacedDigit())
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
                             .motionContentTransition(.numericText(value: Double(power.percent ?? 0)))
                         Text(Self.source(power))
                             .font(.system(size: 10, weight: .medium))

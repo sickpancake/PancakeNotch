@@ -172,10 +172,12 @@ struct PowerChargeRing: View {
 }
 
 /// One of the small cards under the status.
-private struct PowerInfoTile: View {
+struct PowerInfoTile: View {
     let title: String
     let value: String
     var detail: String?
+    @Environment(\.hasTranslucentBackdrop) private var translucent
+    @Environment(\.hasFrostedSurfaces) private var frosted
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -199,7 +201,15 @@ private struct PowerInfoTile: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
         .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
-        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background {
+            let tile = RoundedRectangle(cornerRadius: 10, style: .continuous)
+            if frosted {
+                tile.fill(FrostedFill(isCard: true))
+            } else {
+                // A dark backing keeps the grey detail readable where the themed panel is translucent.
+                tile.fill(translucent ? Color(white: 0.06).opacity(0.85) : .white.opacity(0.06))
+            }
+        }
     }
 }
 

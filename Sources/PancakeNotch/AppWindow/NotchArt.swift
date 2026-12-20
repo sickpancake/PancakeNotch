@@ -115,6 +115,8 @@ struct NotchStage: View {
     var practice: Set<PracticeKind> = []
     /// Modules from outside instead (a lesson's practice ones, or Home's live ones on the real data).
     var modules: [any NotchModule]?
+    /// Home's widgets for this practice notch; the default when nil.
+    var homeLayout: HomeLayout?
     /// What the hint says while inactive; by default, that the notch is off.
     var inactiveHint: String?
     /// What the hint says while active; by default, how to open and shrink it.
@@ -143,6 +145,7 @@ struct NotchStage: View {
             screenWidth: screenWidth,
             modules: modules ?? own.modules,
             arrangement: arrangement,
+            homeLayout: homeLayout,
             acceptsDragSource: { !ShelfModule.isOwnDragSource($0) },
             onStateChange: { state, byClick in
                 previewState = state

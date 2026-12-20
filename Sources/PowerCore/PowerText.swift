@@ -8,7 +8,7 @@ public enum PowerText {
 
     public static func percent(_ state: PowerState) -> String {
         if let percent = state.percent { return "\(percent)%" }
-        return state.hasBattery ? "–" : String(localized: "No battery", comment: "Power: no internal battery")
+        return "–"
     }
 
     public static func status(_ state: PowerState) -> String {
@@ -20,6 +20,10 @@ public enum PowerText {
 
     /// Time left or time to full when macOS has one, then the condition. Never an invented estimate.
     public static func detail(_ state: PowerState) -> String? {
+        detail(state, missingChargeFallback: true)
+    }
+
+    private static func detail(_ state: PowerState, missingChargeFallback: Bool) -> String? {
         guard state.hasBattery else {
             return String(localized: "This Mac has no internal battery", comment: "Power detail")
         }
@@ -32,7 +36,7 @@ public enum PowerText {
         if let condition = state.condition, !condition.isEmpty {
             pieces.append(String(localized: "Condition \(condition)", comment: "Power: battery condition"))
         }
-        if pieces.isEmpty, state.percent == nil {
+        if pieces.isEmpty, state.percent == nil, missingChargeFallback {
             return String(localized: "Charge unavailable", comment: "Power detail: macOS doesn't know the battery level")
         }
         return pieces.isEmpty ? nil : pieces.joined(separator: " · ")
@@ -42,7 +46,7 @@ public enum PowerText {
         if !state.hasBattery { return status(state) }
         let charge = state.percent.map { "\($0)%" } ?? String(localized: "charge unavailable", comment: "Power: spoken missing charge")
         let base = "\(status(state)), \(charge)"
-        return detail(state).map { base + ", " + $0 } ?? base
+        return detail(state, missingChargeFallback: false).map { base + ", " + $0 } ?? base
     }
 
     /// "3 h 40 min", "2 h", or "45 min".

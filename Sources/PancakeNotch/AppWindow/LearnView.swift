@@ -201,6 +201,7 @@ struct LessonPlayer: View {
                 behavior: behavior,
                 arrangement: stageArrangement,
                 modules: practiceModules,
+                homeLayout: Self.practiceHomeLayout(for: lesson.id),
                 activeHint: hint,
                 onStateChange: notchChanged,
                 onHomeEvent: homeChanged,
@@ -350,11 +351,24 @@ struct LessonPlayer: View {
         start()
     }
 
-    /// The Home lesson needs Home, even when the notch settings show tabs only: then it practises with
-    /// the standard navigation instead.
+    /// Lessons whose steps name the house and grid buttons practise with the standard navigation,
+    /// even when the person's own notch hides the house behind tabs or the module-name button.
     private var stageArrangement: ModuleArrangement? {
-        if usesHome, arrangement?.navigation == .tabs { return ModuleArrangement() }
-        return arrangement
+        Self.practiceArrangement(arrangement, for: lesson.id)
+    }
+
+    static func practiceArrangement(_ arrangement: ModuleArrangement?, for lesson: LessonID) -> ModuleArrangement? {
+        guard lesson == .home || lesson == .power,
+              let arrangement, arrangement.navigation != .tabsAndMenu else { return arrangement }
+        return ModuleArrangement()
+    }
+
+    /// Power's Home step needs its own widget there; the ordinary default layout doesn't use Battery.
+    static func practiceHomeLayout(for lesson: LessonID) -> HomeLayout? {
+        guard lesson == .power else { return nil }
+        return HomeLayout(placements: [
+            HomePlacement(kind: .battery, size: .small, slot: HomeSlot(page: 0, column: 0, row: 0)),
+        ])
     }
 
     private func homeChanged(_ event: NotchHomeEvent) {

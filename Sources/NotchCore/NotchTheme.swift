@@ -48,19 +48,24 @@ public final class ThemeSettings {
     }
 }
 
-extension EnvironmentValues {
+public extension EnvironmentValues {
     @Entry var hasTranslucentBackdrop = false
     /// The Frosted theme is drawn: cards and buttons take its top-to-bottom fade.
     @Entry var hasFrostedSurfaces = false
 }
 
 /// A frosted pane's fill: the theme's own fade in small, darker at the top and paler at the bottom.
-struct FrostedFill: ShapeStyle {
+public struct FrostedFill: ShapeStyle {
     /// A card holds grey labels, so it stays darker than a button, which holds white ones.
-    var isCard = false
-    var isHovered = false
+    public var isCard = false
+    public var isHovered = false
 
-    func resolve(in environment: EnvironmentValues) -> some ShapeStyle {
+    public init(isCard: Bool = false, isHovered: Bool = false) {
+        self.isCard = isCard
+        self.isHovered = isHovered
+    }
+
+    public func resolve(in environment: EnvironmentValues) -> some ShapeStyle {
         let lift = isHovered ? 0.07 : 0
         return LinearGradient(
             colors: isCard
