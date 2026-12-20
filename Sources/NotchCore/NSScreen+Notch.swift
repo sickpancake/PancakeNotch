@@ -37,6 +37,7 @@ extension NSScreen {
 
     /// Virtual notch geometry for a screen without a hardware notch. While the menu bar auto-hides,
     /// the app's own menu still reports its height so the notch can open on demand.
+    @MainActor
     public var virtualNotchGeometry: NotchGeometry? {
         guard notchGeometry == nil else { return nil }
         return .virtual(
