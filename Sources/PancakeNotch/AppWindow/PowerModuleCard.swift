@@ -42,7 +42,7 @@ struct PowerSettingsRows: View {
         HairlineRows {
             SettingsRow(
                 title: String(localized: "Beside the notch"),
-                subtitle: String(localized: "When the charge shows in a compact ear. Never keeps Power openable from the Library and Home without taking a spot beside the notch.")
+                subtitle: String(localized: "When the charge appears on its own in a compact ear. Never still leaves Power openable from the Library and Home.")
             ) {
                 MonochromeSegmented(
                     title: String(localized: "Beside the notch"),
