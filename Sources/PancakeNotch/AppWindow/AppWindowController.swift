@@ -127,6 +127,7 @@ extension AppWindowController {
         let shelfFolder = FileManager.default.temporaryDirectory.appending(path: "PancakeNotch-snapshot-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: shelfFolder) }
         let shelfStore = ShelfStore(directory: shelfFolder)
+        let shelfClipboard = PracticeClipboard.make(directory: shelfFolder.appending(path: "Clipboard", directoryHint: .isDirectory))
         let progress = LearnProgress(defaults: defaults)
         progress.onboardingDone = true
         shelfStore.add(
@@ -166,6 +167,7 @@ extension AppWindowController {
             home: home,
             shelfSettings: shelfSettings,
             shelfStore: shelfStore,
+            shelfClipboard: shelfClipboard,
             nowPlayingSettings: nowPlayingSettings,
             nowPlaying: nowPlaying,
             statsStore: statsStore,
@@ -180,7 +182,7 @@ extension AppWindowController {
             makeLiveModules: {
                 var modules: [any NotchModule] = []
                 if nowPlayingSettings.isEnabled { modules.append(NowPlayingSnapshot.module()) }
-                if shelfSettings.isEnabled { modules.append(ShelfModule(store: shelfStore, settings: shelfSettings)) }
+                if shelfSettings.isEnabled { modules.append(ShelfModule(store: shelfStore, settings: shelfSettings, clipboard: shelfClipboard)) }
                 if githubSettings.isEnabled { modules.append(GitHubModule(center: github, peeks: false)) }
                 return modules
             },
@@ -192,7 +194,7 @@ extension AppWindowController {
                     size: CGSize = AppWindowView.defaultSize, settle: TimeInterval = 0.3) throws {
             let pageContext = shortcuts === noShortcut ? context : AppContext(
                 preferences: preferences, shortcuts: shortcuts, stats: stats, progress: progress, arrangement: arrangement, home: home,
-                shelfSettings: shelfSettings, shelfStore: shelfStore, nowPlayingSettings: nowPlayingSettings,
+                shelfSettings: shelfSettings, shelfStore: shelfStore, shelfClipboard: shelfClipboard, nowPlayingSettings: nowPlayingSettings,
                 nowPlaying: nowPlaying, statsStore: statsStore, updates: updates, agentsSettings: agentsSettings, agents: agents,
                 usage: usage, connector: connector, timerSettings: timerSettings, timers: timers, keepAwakeSettings: keepAwakeSettings, keepAwake: keepAwake,
             notesSettings: notesSettings, notesStore: notesStore, calendarSettings: calendarSettings, githubSettings: githubSettings, github: github,
@@ -348,7 +350,7 @@ extension AppWindowController {
         func variant(nowPlaying: NowPlayingCenter = nowPlaying, updates: Updates = updates) -> AppContext {
             AppContext(
                 preferences: preferences, shortcuts: noShortcut, stats: stats, progress: progress, arrangement: arrangement, home: home,
-                shelfSettings: shelfSettings, shelfStore: shelfStore, nowPlayingSettings: nowPlayingSettings,
+                shelfSettings: shelfSettings, shelfStore: shelfStore, shelfClipboard: shelfClipboard, nowPlayingSettings: nowPlayingSettings,
                 nowPlaying: nowPlaying, statsStore: statsStore, updates: updates, agentsSettings: agentsSettings, agents: agents,
                 usage: usage, connector: connector, timerSettings: timerSettings, timers: timers, keepAwakeSettings: keepAwakeSettings, keepAwake: keepAwake,
             notesSettings: notesSettings, notesStore: notesStore, calendarSettings: calendarSettings, githubSettings: githubSettings, github: github,
@@ -369,7 +371,7 @@ extension AppWindowController {
         func reminding(_ reminder: ConnectReminder) -> AppContext {
             AppContext(
                 preferences: preferences, shortcuts: noShortcut, stats: stats, progress: progress, arrangement: arrangement, home: home,
-                shelfSettings: shelfSettings, shelfStore: shelfStore, nowPlayingSettings: nowPlayingSettings,
+                shelfSettings: shelfSettings, shelfStore: shelfStore, shelfClipboard: shelfClipboard, nowPlayingSettings: nowPlayingSettings,
                 nowPlaying: nowPlaying, statsStore: statsStore, updates: updates, agentsSettings: agentsSettings, agents: agents,
                 usage: usage, connector: connector, connectReminder: reminder, timerSettings: timerSettings, timers: timers,
                 keepAwakeSettings: keepAwakeSettings, keepAwake: keepAwake, notesSettings: notesSettings, notesStore: notesStore, calendarSettings: calendarSettings, githubSettings: githubSettings, github: github,

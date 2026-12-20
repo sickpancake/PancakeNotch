@@ -329,6 +329,9 @@ public final class ShelfClipboard {
         savePinned()
     }
 
+    /// Whether Clipboard can be offered on Home: history is watching, or pinned copies still exist.
+    public var hasHistoryOrPins: Bool { isRunning || entries.contains(where: \.isPinned) }
+
     public func remove(_ id: UUID) {
         guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
         let entry = entries.remove(at: index)

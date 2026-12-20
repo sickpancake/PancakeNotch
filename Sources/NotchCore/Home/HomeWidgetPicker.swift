@@ -11,7 +11,7 @@ struct HomeWidgetPicker: View {
     @Environment(\.homeWidgetPickerSnapshot) private var isSnapshot
 
     static func addable(layout: HomeLayout, resolver: HomeWidgetResolver) -> [HomeWidgetKind] {
-        HomeWidgetKind.allCases.filter { !layout.contains($0) && !resolver.isTurnedOff($0) }
+        HomeWidgetKind.allCases.filter { !layout.contains($0) && !resolver.isTurnedOff($0) && resolver.offers($0) }
     }
 
     var body: some View {

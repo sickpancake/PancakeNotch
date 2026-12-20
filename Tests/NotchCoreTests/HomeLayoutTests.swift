@@ -24,9 +24,9 @@ struct HomeLayoutTests {
     /// Sizes have the promised footprints and order.
     @Test func sizes() { #expect(HomeWidgetSize.allCases.map(\.cellCount) == [1, 2, 4]); #expect(HomeWidgetSize.small < .medium); #expect(HomeWidgetSize.medium < .large) }
     /// Gallery order is stable.
-    @Test func catalogOrder() { #expect(HomeWidgetKind.allCases.map(\.rawValue) == ["nowPlaying", "timer", "stopwatch", "agents", "aiUsage", "shelf", "keepAwake", "notes", "github", "nextEvent", "agenda", "allModules", "clock", "battery", "statistics"]) }
+    @Test func catalogOrder() { #expect(HomeWidgetKind.allCases.map(\.rawValue) == ["nowPlaying", "timer", "stopwatch", "agents", "aiUsage", "shelf", "clipboard", "keepAwake", "notes", "github", "nextEvent", "agenda", "allModules", "clock", "battery", "statistics"]) }
     /// Timer and stopwatch share the same module switch.
-    @Test func moduleKinds() { #expect(HomeWidgetKind.kinds(forModule: "timer") == [.timer, .stopwatch]); #expect(HomeWidgetKind.kinds(forModule: "unknown").isEmpty) }
+    @Test func moduleKinds() { #expect(HomeWidgetKind.kinds(forModule: "timer") == [.timer, .stopwatch]); #expect(HomeWidgetKind.kinds(forModule: "shelf") == [.shelf, .clipboard]); #expect(HomeWidgetKind.kinds(forModule: "unknown").isEmpty) }
     /// Every default size is supported and every title has text.
     @Test func catalogDefaults() { for kind in HomeWidgetKind.allCases { #expect(kind.supports(kind.defaultSize)); #expect(!kind.title.isEmpty); #expect(!kind.symbol.isEmpty); #expect(kind.sizes == kind.sizes.sorted()) } }
     /// Default Home has exactly the requested seven placements.

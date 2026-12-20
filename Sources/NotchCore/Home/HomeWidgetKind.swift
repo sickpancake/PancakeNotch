@@ -11,11 +11,12 @@ public enum HomeWidgetSize: String, Codable, CaseIterable, Sendable, Comparable 
 
 /// The gallery order and the options each widget offers.
 public enum HomeWidgetKind: String, Codable, CaseIterable, Sendable, Identifiable {
-    case nowPlaying, timer, stopwatch, agents, aiUsage, shelf, keepAwake, notes, github, nextEvent, agenda, allModules, clock, battery, statistics
+    case nowPlaying, timer, stopwatch, agents, aiUsage, shelf, clipboard, keepAwake, notes, github, nextEvent, agenda, allModules, clock, battery, statistics
     public var id: String { rawValue }
     public var moduleID: String? {
         switch self {
         case .nowPlaying, .agents, .aiUsage, .shelf, .keepAwake, .notes, .github: rawValue
+        case .clipboard: "shelf"
         case .timer, .stopwatch: "timer"
         case .nextEvent, .agenda: "calendar"
         default: nil
@@ -31,7 +32,7 @@ public enum HomeWidgetKind: String, Codable, CaseIterable, Sendable, Identifiabl
     public var defaultSize: HomeWidgetSize {
         switch self {
         case .nowPlaying, .allModules, .agenda: .large
-        case .timer, .stopwatch, .agents: .medium
+        case .timer, .stopwatch, .agents, .clipboard: .medium
         default: .small
         }
     }
@@ -43,6 +44,7 @@ public enum HomeWidgetKind: String, Codable, CaseIterable, Sendable, Identifiabl
         case .agents: String(localized: "Agents", comment: "Home widget name")
         case .aiUsage: String(localized: "AI Usage", comment: "Home widget name")
         case .shelf: String(localized: "Shelf", comment: "Home widget name")
+        case .clipboard: String(localized: "Clipboard", comment: "Home widget name")
         case .keepAwake: String(localized: "Keep Awake", comment: "Home widget name")
         case .notes: String(localized: "Notes", comment: "Home widget name")
         case .github: String(localized: "GitHub", comment: "Home widget name")
@@ -62,6 +64,7 @@ public enum HomeWidgetKind: String, Codable, CaseIterable, Sendable, Identifiabl
         case .agents: "sparkles"
         case .aiUsage: "gauge.with.dots.needle.50percent"
         case .shelf: "tray"
+        case .clipboard: "doc.on.clipboard"
         case .keepAwake: "cup.and.saucer"
         case .notes: "note.text"
         case .github: "arrow.triangle.pull"
@@ -93,8 +96,10 @@ extension HomeWidgetKind {
                              comment: "Words that find the Agents widget in the Home widget search, separated by commas")
         case .aiUsage: String(localized: "limits, tokens, plan, Claude, Codex, cost, quota",
                               comment: "Words that find the AI Usage widget in the Home widget search, separated by commas")
-        case .shelf: String(localized: "files, drop, drag, links, AirDrop, share, clipboard",
+        case .shelf: String(localized: "files, drop, drag, links, AirDrop, share",
                             comment: "Words that find the Shelf widget in the Home widget search, separated by commas")
+        case .clipboard: String(localized: "clipboard, copy, paste, clips, copied, text, links, images, pin",
+                                comment: "Words that find the Clipboard widget in the Home widget search, separated by commas")
         case .keepAwake: String(localized: "sleep, coffee, caffeine, awake, screen, lock, stay on",
                                 comment: "Words that find the Keep Awake widget in the Home widget search, separated by commas")
         case .notes: String(localized: "notes, text, write, memo, reminder, later, list, to-do, todo, ideas, txt",

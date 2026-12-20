@@ -170,6 +170,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             home: home,
             shelfSettings: shelfSettings,
             shelfStore: shelfStore,
+            shelfClipboard: shelfClipboard,
             nowPlayingSettings: nowPlayingSettings,
             nowPlaying: nowPlaying,
             statsStore: statistics,

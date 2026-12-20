@@ -7,8 +7,11 @@ extension ShelfModule {
     /// The Shelf on Home (ADR-0042). Files dropped on the notch still go to the Shelf as before: drops are
     /// handled by the notch window, never by this widget.
     public func homeWidget(_ kind: HomeWidgetKind, size: HomeWidgetSize, context: HomeWidgetContext) -> AnyView? {
-        guard kind == .shelf else { return nil }
-        return AnyView(ShelfWidget(module: self, size: size))
+        switch kind {
+        case .shelf: return AnyView(ShelfWidget(module: self, size: size))
+        case .clipboard: return AnyView(ClipboardHomeWidget(module: self, size: size, context: context))
+        default: return nil
+        }
     }
 }
 
