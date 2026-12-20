@@ -74,13 +74,13 @@ struct GitHubSettingsRows: View {
         case .signedIn(let login):
             String(localized: "Signed in through the GitHub CLI as \(login).", comment: "GitHub settings account row")
         case .connecting:
-            String(localized: "Finish GitHub's device sign-in in your browser. Paste the copied code if it asks.", comment: "GitHub settings account row")
+            center.problem ?? String(localized: "Finish GitHub's device sign-in in your browser. Paste the copied code if it asks.", comment: "GitHub settings account row")
         case .missingCLI:
             String(localized: "Install the GitHub CLI (gh), then connect. PancakeNotch never sees a token.", comment: "GitHub settings account row")
         case .notChecked:
             String(localized: "Checking the GitHub CLI's sign-in…", comment: "GitHub settings account row")
         case .signedOut:
-            String(localized: "Uses the GitHub CLI's sign-in and copies the one-time code. Nothing is written to GitHub unless you click Re-run.", comment: "GitHub settings account row")
+            center.problem ?? String(localized: "Uses the GitHub CLI's sign-in and copies the one-time code. Nothing is written to GitHub unless you click Re-run.", comment: "GitHub settings account row")
         case .unavailable:
             center.problem ?? String(localized: "GitHub couldn't be reached.", comment: "GitHub settings account row")
         }
@@ -95,9 +95,15 @@ struct GitHubSettingsRows: View {
                 .foregroundStyle(AppPalette.secondaryText)
                 .accessibilityLabel(Text("Signed in"))
         case .connecting:
-            Text(String(localized: "Signing in…", comment: "GitHub settings while device sign-in runs"))
-                .font(.app(size: 12.5, weight: .medium))
-                .foregroundStyle(AppPalette.secondaryText)
+            HStack(spacing: 8) {
+                Text(String(localized: "Signing in…", comment: "GitHub settings while device sign-in runs"))
+                    .font(.app(size: 12.5, weight: .medium))
+                    .foregroundStyle(AppPalette.secondaryText)
+                Button(String(localized: "Cancel", comment: "Cancel GitHub device sign-in")) {
+                    center.cancelConnect()
+                }
+                .accessibilityHint(Text("Stops the waiting GitHub sign-in."))
+            }
         case .notChecked:
             Text(String(localized: "Checking…", comment: "GitHub settings while its sign-in is checked"))
                 .font(.app(size: 12.5, weight: .medium))

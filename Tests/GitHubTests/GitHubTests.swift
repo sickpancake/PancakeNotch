@@ -134,6 +134,18 @@ struct GitHubCenterTests {
         #expect(alerts.map(\.kind) == [.reviewRequested])
     }
 
+    @Test func manualRefreshChecksSignInWhileTheModuleIsOff() async throws {
+        let payload = GitHubGraphQLTests().dataForCenter(review: false)
+        let box = ResponseBox(output: CloudCommand.Output(status: 0, data: payload))
+        let settings = GitHubSettings(defaults: try #require(UserDefaults(suiteName: "GitHubCenterTests.\(UUID().uuidString)")))
+        let center = GitHubCenter(settings: settings, run: { _, arguments in box.next(arguments) })
+        #expect(!settings.isEnabled)
+
+        await waitForRefresh(center)
+        #expect(center.connection == .signedIn("you"))
+        #expect(box.callCount == 1)
+    }
+
     @Test func authenticationFailureBecomesSignedOut() async throws {
         let payload = try payloadWithReview()
         let box = ResponseBox(output: CloudCommand.Output(status: 0, data: payload.review))
@@ -160,6 +172,32 @@ struct GitHubCenterTests {
         #expect(center.openedURLs == [URL(string: "https://github.com/acme/app/pull/1")!])
     }
 
+    @Test func signInFailureSurfacesTheCLIError() async throws {
+        let fake = try fakeCLI("echo 'gh: authentication failed' >&2\nexit 1")
+        defer { try? FileManager.default.removeItem(at: fake.folder) }
+        let settings = GitHubSettings(defaults: try #require(UserDefaults(suiteName: "GitHubCenterTests.\(UUID().uuidString)")))
+        let center = GitHubCenter(settings: settings, run: { _, _ in nil }, loginBinary: fake.binary)
+
+        center.connect()
+        #expect(center.connection == .connecting)
+        for _ in 0..<200 where center.connection != .signedOut { try await Task.sleep(nanoseconds: 5_000_000) }
+        #expect(center.connection == .signedOut)
+        #expect(center.problem == "gh: authentication failed")
+    }
+
+    @Test func cancellingSignInReturnsToConnect() async throws {
+        let fake = try fakeCLI("sleep 30")
+        defer { try? FileManager.default.removeItem(at: fake.folder) }
+        let settings = GitHubSettings(defaults: try #require(UserDefaults(suiteName: "GitHubCenterTests.\(UUID().uuidString)")))
+        let center = GitHubCenter(settings: settings, run: { _, _ in nil }, loginBinary: fake.binary)
+
+        center.connect()
+        #expect(center.connection == .connecting)
+        center.cancelConnect()
+        #expect(center.connection == .signedOut)
+        #expect(center.problem == nil)
+    }
+
     @Test func rerunFindsTheFailedWorkflowAndRerunsOnlyFailedJobs() async throws {
         let checks = Data(#"[{"bucket":"pass","link":"https://github.com/acme/app/actions/runs/111/job/1"},{"bucket":"fail","link":"https://github.com/acme/app/actions/runs/222/job/2"}]"#.utf8)
         let emptyPayload = GitHubGraphQLTests().dataForCenter(review: false)
@@ -182,6 +220,25 @@ struct GitHubCenterTests {
         #expect(box.call(at: 1) == ["run", "rerun", "222", "--repo", "acme/app", "--failed"])
     }
 
+    @Test func rerunFailureSurfacesTheCLIError() async throws {
+        let checks = Data(#"[{"bucket":"fail","link":"https://github.com/acme/app/actions/runs/222/job/2"}]"#.utf8)
+        let box = ResponseBox(outputs: [
+            CloudCommand.Output(status: 1, data: checks),
+            CloudCommand.Output(status: 1, data: Data(), message: "gh: the workflow cannot be rerun"),
+        ])
+        let settings = GitHubSettings(defaults: try #require(UserDefaults(suiteName: "GitHubCenterTests.\(UUID().uuidString)")))
+        settings.isEnabled = true
+        let center = GitHubCenter(settings: settings, run: { _, arguments in box.next(arguments) })
+        let request = GitHubPullRequest(id: "failing", number: 21, title: "Checks failed", repo: "acme/app", author: "you",
+                                        url: try #require(URL(string: "https://github.com/acme/app/pull/21")), isDraft: false,
+                                        state: .open, review: .required, checks: .failed, updatedAt: .now, needsReview: false)
+
+        center.rerun(request)
+        for _ in 0..<200 where center.rerunning.contains(request.id) { try await Task.sleep(nanoseconds: 5_000_000) }
+        #expect(box.callCount == 2)
+        #expect(center.problem == "gh: the workflow cannot be rerun")
+    }
+
     @Test func failedRunIDReadsOnlyFailingActionsLinks() throws {
         let data = Data(#"[{"bucket":"pass","link":"https://github.com/acme/app/actions/runs/111/job/1"},{"bucket":"fail","link":"https://github.com/acme/app/actions/runs/222/job/2"}]"#.utf8)
         #expect(GitHubCenter.failedRunID(in: data) == "222")
@@ -197,6 +254,15 @@ struct GitHubCenterTests {
         #expect(center.openedURLs.isEmpty)
     }
 
+    @Test func reviewRequestsCannotBeRerun() throws {
+        let center = GitHubCenter.practice()
+        let request = GitHubPullRequest(id: "review", number: 20, title: "Review me", repo: "acme/app", author: "octocat",
+                                        url: try #require(URL(string: "https://github.com/acme/app/pull/20")), isDraft: false,
+                                        state: .open, review: .required, checks: .failed, updatedAt: .now, needsReview: true)
+        center.rerun(request)
+        #expect(center.rerunRequests.isEmpty)
+    }
+
     private func waitForRefresh(_ center: GitHubCenter) async {
         let before = center.lastRefresh
         center.refresh()
@@ -210,6 +276,15 @@ struct GitHubCenterTests {
         let empty = tests.dataForCenter(review: false)
         let review = tests.dataForCenter(review: true)
         return (empty, review)
+    }
+
+    private func fakeCLI(_ body: String) throws -> (binary: URL, folder: URL) {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "GitHubFakeCLI-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let binary = folder.appending(path: "gh")
+        try ("#!/bin/sh\n" + body + "\n").write(to: binary, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: binary.path)
+        return (binary, folder)
     }
 
     final class ResponseBox: @unchecked Sendable {
@@ -313,6 +388,34 @@ struct GitHubModuleTests {
         for _ in 0..<100 where box.callCount == 0 { try await Task.sleep(nanoseconds: 5_000_000) }
         #expect(box.callCount == 1)
         #expect(notch.selectedModule?.moduleID == "other")
+
+        notch.close()
+        notch.open(focusing: "other")
+        try await Task.sleep(nanoseconds: 100_000_000)
+        #expect(box.callCount == 1)
+        notch.modules = []
+    }
+
+    @Test func simultaneousAlertsAreShownOneAtATime() async throws {
+        let center = GitHubCenter.practiceEmpty()
+        let module = GitHubModule(center: center)
+        let notch = NotchViewModel(layout: NotchLayout(geometry: .simulated(in: CGRect(x: -30_000, y: -30_000, width: 1512, height: 982))),
+                                   state: .compact, isMissionControlActive: { false })
+        notch.modules = [module]
+        func alert(_ number: Int) -> GitHubAlert {
+            GitHubAlert(kind: .checksFailed, title: "Checks failed", repo: "acme/app", number: number,
+                        url: URL(string: "https://github.com/acme/app/pull/\(number)")!)
+        }
+
+        center.onAlert?(alert(21))
+        center.onAlert?(alert(22))
+        #expect(module.peekAlert?.number == 21)
+        #expect(notch.peekModuleID == "github")
+
+        notch.endPeek(of: module)
+        for _ in 0..<200 where module.peekAlert?.number != 22 { try await Task.sleep(nanoseconds: 10_000_000) }
+        #expect(module.peekAlert?.number == 22)
+        notch.endPeek(of: module)
         notch.modules = []
     }
 }

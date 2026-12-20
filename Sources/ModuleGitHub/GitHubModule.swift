@@ -24,8 +24,9 @@ public final class GitHubModule: NotchModule {
     /// Rendering off-screen: a plain list instead of a scroll view.
     @ObservationIgnored public var isSnapshot = false
     @ObservationIgnored private var observationGeneration = 0
-    /// A change while the notch was open elsewhere: the strip shows once it closes.
-    @ObservationIgnored private var pendingAlert: GitHubAlert?
+    /// Changes while the notch is open elsewhere, or while one strip is already up, show one at a time.
+    @ObservationIgnored private var queuedAlerts: [GitHubAlert] = []
+    @ObservationIgnored private var presentingAlert = false
     /// Opening the notch asks GitHub again, whichever module it opens on.
     @ObservationIgnored private var notchWasExpanded = false
 
@@ -56,6 +57,8 @@ public final class GitHubModule: NotchModule {
         notchWasExpanded = notch?.state == .expanded
         guard notch != nil else {
             if peeks { center.onAlert = nil }
+            queuedAlerts = []
+            presentingAlert = false
             return
         }
         if peeks {
@@ -80,8 +83,8 @@ public final class GitHubModule: NotchModule {
     }
 
     public func notchDidOpen() {
-        if notch?.selectedModule === self { pendingAlert = nil }
-        center.refresh()
+        if notch?.selectedModule === self { queuedAlerts = [] }
+        center.refreshIfStale()
     }
 
     public func openedFromHome(_ kind: HomeWidgetKind) {
@@ -100,45 +103,49 @@ public final class GitHubModule: NotchModule {
             _ = center.issues.count
             _ = notch?.state
             _ = notch?.selectedModule?.moduleID
+            _ = notch?.peekModuleID
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self, self.notch != nil, self.observationGeneration == generation else { return }
+                if self.notch?.peekModuleID != self.moduleID { self.presentingAlert = false }
                 let isExpanded = self.notch?.state == .expanded
-                if isExpanded, !self.notchWasExpanded { self.center.refresh() }
+                if isExpanded, !self.notchWasExpanded { self.center.refreshIfStale() }
                 self.notchWasExpanded = isExpanded
                 self.notch?.activityChanged()
-                self.showPendingAlert()
+                self.showNextAlert()
                 self.observeCenter()
             }
         }
     }
 
     private func alerted(_ alert: GitHubAlert) {
-        guard let notch else { return }
-        guard notch.state != .expanded else {
-            if notch.selectedModule !== self { pendingAlert = alert }
-            return
-        }
-        present(alert)
+        queuedAlerts.append(alert)
+        showNextAlert()
     }
 
-    private func showPendingAlert() {
-        guard let alert = pendingAlert, let notch else { return }
+    private func showNextAlert() {
+        guard !presentingAlert, let alert = queuedAlerts.first, let notch else { return }
         guard notch.state != .expanded else {
-            if notch.selectedModule === self { pendingAlert = nil }
+            if notch.selectedModule === self { queuedAlerts = [] }
             return
         }
-        pendingAlert = nil
-        present(alert)
+        guard notch.peekModuleID == nil else { return }
+        queuedAlerts.removeFirst()
+        guard present(alert) else {
+            queuedAlerts.insert(alert, at: 0)
+            return
+        }
+        presentingAlert = true
     }
 
-    private func present(_ alert: GitHubAlert) {
-        guard let notch else { return }
+    private func present(_ alert: GitHubAlert) -> Bool {
+        guard let notch else { return false }
         peekAlert = alert
+        guard notch.peek(self, for: .seconds(4), waitingForOtherPeeks: true) else { return false }
         let spoken = "\(alert.title) \(GitHubText.peek(alert).verb) \(alert.repo) #\(alert.number)"
         NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
                              userInfo: [.announcement: spoken, .priority: NSAccessibilityPriorityLevel.medium.rawValue])
-        notch.peek(self, for: .seconds(4))
+        return true
     }
 
     // MARK: Actions

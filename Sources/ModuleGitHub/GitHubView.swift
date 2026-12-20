@@ -22,6 +22,7 @@ struct GitHubView: View {
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: center.connection)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: center.pullRequests.isEmpty)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: center.issues.isEmpty)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: center.problem)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("GitHub"))
     }
@@ -150,6 +151,10 @@ private struct ConnectState: View {
             case .connecting:
                 PanelNote(symbol: "person.crop.circle.badge.clock", title: "Finish signing in",
                           detail: "GitHub's device sign-in is open in your browser. Paste the copied code if it asks.")
+                NotchPill(title: String(localized: "Cancel", comment: "Cancel GitHub device sign-in")) {
+                    center.cancelConnect()
+                }
+                .accessibilityHint(Text("Stops the waiting GitHub sign-in."))
             case .unavailable:
                 PanelNote(symbol: "wifi.exclamationmark", title: "GitHub couldn't be reached",
                           detail: "Check your connection, then try again.")
@@ -173,6 +178,13 @@ private struct ConnectState: View {
                     .accessibilityHint(Text("Starts GitHub's device sign-in in your browser."))
                 }
             }
+            if let problem = center.problem, center.connection != .missingCLI {
+                Text(problem)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.white.opacity(0.55))
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 24)
+            }
         }
     }
 }
@@ -187,6 +199,22 @@ private struct EmptyState: View {
     }
 }
 
+/// A failed refresh or Re-run, inline like AI Usage's hub errors.
+private struct ListProblem: View {
+    let problem: String
+
+    var body: some View {
+        Text(problem)
+            .font(.system(size: 11))
+            .foregroundStyle(.white.opacity(0.65))
+            .lineLimit(2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, GitHubRow.inset)
+            .padding(.vertical, 6)
+            .transition(.opacity)
+    }
+}
+
 private struct PullRequestList: View {
     let module: GitHubModule
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -194,6 +222,7 @@ private struct PullRequestList: View {
     var body: some View {
         PanelScroll(isSnapshot: module.isSnapshot, bottomMargin: GitHubLayout.bottomPadding) {
             VStack(spacing: 0) {
+                if let problem = module.center.problem { ListProblem(problem: problem) }
                 ForEach(module.center.pullRequests) { request in
                     PullRequestRow(module: module, request: request)
                         .transition(.opacity)
@@ -212,6 +241,7 @@ private struct IssueList: View {
     var body: some View {
         PanelScroll(isSnapshot: module.isSnapshot, bottomMargin: GitHubLayout.bottomPadding) {
             VStack(spacing: 0) {
+                if let problem = module.center.problem { ListProblem(problem: problem) }
                 ForEach(module.center.issues) { issue in
                     IssueRow(module: module, issue: issue)
                         .transition(.opacity)
@@ -246,7 +276,7 @@ private struct PullRequestRow: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 8)
-            if request.state == .open, !request.isDraft, request.checks == .failed {
+            if request.state == .open, !request.isDraft, !request.needsReview, request.checks == .failed {
                 let isRerunning = module.center.rerunning.contains(request.id)
                 NotchPill(title: isRerunning ? String(localized: "Re-running…", comment: "GitHub checks are being rerun") : String(localized: "Re-run", comment: "Rerun failed GitHub checks")) {
                     module.rerun(request)

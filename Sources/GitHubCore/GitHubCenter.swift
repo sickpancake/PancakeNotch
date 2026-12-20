@@ -2,6 +2,7 @@ import AgentsCore
 import AppKit
 import Foundation
 import Observation
+import os
 
 /// GitHub work that concerns you, read through the GitHub CLI so PancakeNotch never sees its token.
 @MainActor
@@ -23,21 +24,24 @@ public final class GitHubCenter {
     public var onAlert: ((GitHubAlert) -> Void)?
 
     @ObservationIgnored private let run: CloudCommand.Run
+    @ObservationIgnored private let loginBinary: URL?
     @ObservationIgnored private let refreshInterval: TimeInterval
     @ObservationIgnored private var loop: Task<Void, Never>?
     @ObservationIgnored private var observers: [(NotificationCenter, any NSObjectProtocol)] = []
     @ObservationIgnored private var loginProcess: Process?
     @ObservationIgnored private var hasBaseline = false
+    @ObservationIgnored private var lastAutomaticRefresh = Date.distantPast
 
     public convenience init(settings: GitHubSettings) {
         self.init(settings: settings, run: CloudCommand.live)
     }
 
-    init(settings: GitHubSettings, run: @escaping CloudCommand.Run, refreshInterval: TimeInterval = 300, isPractice: Bool = false) {
+    init(settings: GitHubSettings, run: @escaping CloudCommand.Run, refreshInterval: TimeInterval = 300, isPractice: Bool = false, loginBinary: URL? = nil) {
         self.settings = settings
         self.run = run
         self.refreshInterval = refreshInterval
         self.isPractice = isPractice
+        self.loginBinary = loginBinary
     }
 
     public static func practice() -> GitHubCenter {
@@ -113,17 +117,26 @@ public final class GitHubCenter {
         observers = []
     }
 
-    /// The open page and compact notch ask when they appear; the regular loop decides the rest.
+    /// Explicit checks ask right away; automatic appearances use `refreshIfStale` so a busy user
+    /// cannot turn the notch into a GitHub poller.
     public func refresh() {
         guard !isPractice else { return }
         Task { [weak self] in await self?.performRefresh() }
+    }
+
+    /// Automatic appearances refresh at most once a minute; failures count too, so a signed-out
+    /// or offline Mac does not retry every time the notch opens.
+    public func refreshIfStale(olderThan interval: TimeInterval = 60) {
+        guard !isPractice, Date.now.timeIntervalSince(lastAutomaticRefresh) >= interval else { return }
+        lastAutomaticRefresh = .now
+        refresh()
     }
 
     /// Starts GitHub CLI's device-flow sign-in in the browser. The CLI owns the flow and the token.
     public func connect() {
         guard loginProcess == nil else { return }
         let home = FileManager.default.homeDirectoryForCurrentUser
-        guard let binary = CloudCommand.binary(.gh, home: home) else {
+        guard let binary = loginBinary ?? CloudCommand.binary(.gh, home: home) else {
             connection = .missingCLI
             problem = String(localized: "Install the GitHub CLI (gh), then try again.", comment: "GitHub CLI is not installed")
             return
@@ -135,19 +148,61 @@ public final class GitHubCenter {
         process.environment = ["HOME": home.path, "PATH": path, "GH_PROMPT_DISABLED": "1", "NO_COLOR": "1", "GH_NO_UPDATE_NOTIFIER": "1"]
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
+        let errors = Pipe()
+        process.standardError = errors
+        let said = OSAllocatedUnfairLock(initialState: Data())
+        let openedBrowser = OSAllocatedUnfairLock(initialState: false)
         let id = ObjectIdentifier(process)
+        // With prompts disabled, gh prints rather than opens the device page. Open it once the code is
+        // ready (and normally copied), never before and never twice.
+        errors.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let chunk = handle.availableData
+            if chunk.isEmpty {
+                handle.readabilityHandler = nil
+                return
+            }
+            said.withLock { data in
+                let remaining = 4096 - data.count
+                if remaining > 0 { data.append(chunk.prefix(remaining)) }
+            }
+            let text = String(decoding: said.withLock { $0 }, as: UTF8.self)
+            guard text.contains("https://github.com/login/device") else { return }
+            let shouldOpen = openedBrowser.withLock { opened in
+                if opened { return false }
+                opened = true
+                return true
+            }
+            guard shouldOpen, let deviceURL = URL(string: "https://github.com/login/device") else { return }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self, self.loginProcess.map({ ObjectIdentifier($0) }) == id else { return }
+                    if !NSWorkspace.shared.open(deviceURL) {
+                        self.problem = String(localized: "Open https://github.com/login/device in your browser.", comment: "GitHub device page could not open")
+                    }
+                }
+            }
+        }
         process.terminationHandler = { [weak self] ended in
             let status = ended.terminationStatus
+            errors.fileHandleForReading.readabilityHandler = nil
+            let rest = errors.fileHandleForReading.readDataToEndOfFile()
+            said.withLock { data in
+                let remaining = 4096 - data.count
+                if remaining > 0 { data.append(rest.prefix(remaining)) }
+            }
+            let message = String(decoding: said.withLock { $0 }, as: UTF8.self)
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let self, self.loginProcess.map({ ObjectIdentifier($0) }) == id else { return }
                     self.loginProcess = nil
+                    errors.fileHandleForReading.readabilityHandler = nil
                     if status == 0 {
                         self.connection = .notChecked
+                        self.problem = nil
                         self.refresh()
                     } else {
                         self.connection = .signedOut
+                        self.problem = Self.loginProblem(message)
                     }
                 }
             }
@@ -157,13 +212,28 @@ public final class GitHubCenter {
             loginProcess = process
             connection = .connecting
             problem = nil
-            if let deviceURL = URL(string: "https://github.com/login/device") {
-                NSWorkspace.shared.open(deviceURL)
-            }
         } catch {
+            errors.fileHandleForReading.readabilityHandler = nil
             connection = .unavailable
             problem = String(localized: "GitHub sign-in couldn't start.", comment: "GitHub CLI sign-in could not start")
         }
+    }
+
+    /// Leaves the sign-in process and returns to the Connect state; the CLI has not stored anything yet.
+    public func cancelConnect() {
+        guard loginProcess != nil else { return }
+        loginProcess?.terminate()
+        loginProcess = nil
+        connection = .signedOut
+        problem = nil
+    }
+
+    /// The useful line from the CLI's sign-in failure, without the device instructions that precede it.
+    static func loginProblem(_ message: String) -> String {
+        let lines = message.components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        return lines.last ?? String(localized: "GitHub sign-in didn't finish.", comment: "GitHub device sign-in failed without details")
     }
 
     public func open(_ url: URL) {
@@ -177,7 +247,7 @@ public final class GitHubCenter {
 
     /// The one write issue #98 allows, and only after its explicit click: rerun failed GitHub Actions jobs.
     public func rerun(_ request: GitHubPullRequest) {
-        guard request.state == .open, !request.isDraft, request.checks == .failed, !rerunning.contains(request.id) else { return }
+        guard request.state == .open, !request.isDraft, !request.needsReview, request.checks == .failed, !rerunning.contains(request.id) else { return }
         if isPractice {
             rerunRequests.append(request.id)
             return
@@ -226,12 +296,12 @@ public final class GitHubCenter {
 
     private func observe(_ name: Notification.Name, center: NotificationCenter) {
         observers.append((center, center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refresh() }
+            MainActor.assumeIsolated { self?.refreshIfStale() }
         }))
     }
 
     private func performRefresh() async {
-        guard !isRefreshing, settings.isEnabled else { return }
+        guard !isRefreshing else { return }
         isRefreshing = true
         defer { isRefreshing = false }
         guard let output = await run(.gh, ["api", "graphql", "-f", "query=\(GitHubGraphQL.query)"]) else {
