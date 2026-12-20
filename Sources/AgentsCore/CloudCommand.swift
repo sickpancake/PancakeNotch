@@ -91,7 +91,7 @@ public enum CloudCommand {
 
     static func ghFolders(home: URL) -> [String] {
         ["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin", "/run/current-system/sw/bin", "/nix/var/nix/profiles/default/bin", "/usr/bin"]
-            + [".local/bin", "bin", ".nix-profile/bin", ".local/share/mise/shims", ".asdf/shims", ".local/share/aquaproj-aqua/bin", "go/bin"]
+            + [".homebrew/bin", ".local/bin", "bin", ".nix-profile/bin", ".local/share/mise/shims", ".asdf/shims", ".local/share/aquaproj-aqua/bin", "go/bin"]
                 .map { home.appending(path: $0).path }
     }
 
