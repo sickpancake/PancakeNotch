@@ -48,10 +48,20 @@ public final class ThemeSettings {
     }
 }
 
+// Plain keys rather than `@Entry`: that macro's plugin ships only with Xcode (AGENTS.md).
+private struct TranslucentBackdropKey: EnvironmentKey { static let defaultValue = false }
+private struct FrostedSurfacesKey: EnvironmentKey { static let defaultValue = false }
+
 extension EnvironmentValues {
-    @Entry var hasTranslucentBackdrop = false
+    var hasTranslucentBackdrop: Bool {
+        get { self[TranslucentBackdropKey.self] }
+        set { self[TranslucentBackdropKey.self] = newValue }
+    }
     /// The Frosted theme is drawn: cards and buttons take its top-to-bottom fade.
-    @Entry var hasFrostedSurfaces = false
+    var hasFrostedSurfaces: Bool {
+        get { self[FrostedSurfacesKey.self] }
+        set { self[FrostedSurfacesKey.self] = newValue }
+    }
 }
 
 /// A frosted pane's fill: the theme's own fade in small, darker at the top and paler at the bottom.
