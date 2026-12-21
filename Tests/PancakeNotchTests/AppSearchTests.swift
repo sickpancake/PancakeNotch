@@ -101,6 +101,19 @@ struct AppSearchTests {
         }
     }
 
+    @Test func virtualNotchSearchOnlyExistsWithoutAPhysicalNotch() throws {
+        let notchless = AppSearchCatalog.items(hasPhysicalNotch: false)
+        #expect(notchless.contains { $0.id == "notch.virtualNotch" })
+
+        let physical = AppSearchCatalog.items(hasPhysicalNotch: true)
+        #expect(!physical.contains { $0.id == "notch.virtualNotch" })
+        try withDefaults { defaults in
+            let search = AppSearch(defaults: defaults, items: physical)
+            search.query = "virtual notch"
+            #expect(!search.results.contains { $0.id == "notch.virtualNotch" })
+        }
+    }
+
     @Test func catalogIDsAndDestinationsAreValid() {
         let items = AppSearchCatalog.items
         let duplicateIDs = Dictionary(grouping: items, by: \.id).filter { $0.value.count > 1 }.keys.sorted()

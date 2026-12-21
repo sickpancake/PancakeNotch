@@ -36,9 +36,14 @@ final class Preferences {
         didSet { defaults.set(hapticOnOpen, forKey: Keys.hapticOnOpen) }
     }
 
-    /// Whether the notch hides while a full-screen app fills the built-in display.
+    /// Whether the notch hides while a full-screen app fills the display it is on.
     var fullScreenHiding: FullScreenHiding {
         didSet { defaults.set(fullScreenHiding.rawValue, forKey: Keys.fullScreenHiding) }
+    }
+
+    /// Whether the virtual notch stays visible on notchless screens or appears from the top edge.
+    var virtualNotchVisibility: VirtualNotchVisibility {
+        didSet { defaults.set(virtualNotchVisibility.rawValue, forKey: Keys.virtualNotchVisibility) }
     }
 
     var notchBehavior: NotchBehavior {
@@ -60,6 +65,7 @@ final class Preferences {
             Keys.closeDelay: Self.defaultCloseDelay,
             Keys.hapticOnOpen: false,
             Keys.fullScreenHiding: FullScreenHiding.whileWatching.rawValue,
+            Keys.virtualNotchVisibility: VirtualNotchVisibility.visible.rawValue,
         ])
         notchEnabled = defaults.bool(forKey: Keys.notchEnabled)
         showMenuBarIcon = defaults.bool(forKey: Keys.showMenuBarIcon)
@@ -70,6 +76,8 @@ final class Preferences {
         // "whilePlaying" was While watching's first name.
         let hiding = defaults.string(forKey: Keys.fullScreenHiding)
         fullScreenHiding = hiding.flatMap(FullScreenHiding.init(rawValue:)) ?? (hiding == "always" ? .always : .whileWatching)
+        virtualNotchVisibility = defaults.string(forKey: Keys.virtualNotchVisibility)
+            .flatMap(VirtualNotchVisibility.init(rawValue:)) ?? .visible
     }
 
     /// The recommended hover delays, in milliseconds (the Notch page can go back to them).
@@ -84,5 +92,6 @@ final class Preferences {
         static let closeDelay = "closeDelayMilliseconds"
         static let hapticOnOpen = "hapticOnOpen"
         static let fullScreenHiding = "fullScreenHiding"
+        static let virtualNotchVisibility = "virtualNotchVisibility"
     }
 }

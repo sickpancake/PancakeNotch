@@ -23,6 +23,7 @@ final class FullScreenWatch {
     private let preferences: Preferences
     private let nowPlaying: NowPlayingCenter
     private let notch: NotchWindowController
+    private let screen: @MainActor () -> NSScreen?
     private let logger = Logger(subsystem: "io.github.sickpancake.PancakeNotch", category: "app")
 
     private var isFullScreen = false
@@ -40,10 +41,12 @@ final class FullScreenWatch {
     private var lastActivity = ContinuousClock.now
     private var idleTask: Task<Void, Never>?
 
-    init(preferences: Preferences, nowPlaying: NowPlayingCenter, notch: NotchWindowController) {
+    init(preferences: Preferences, nowPlaying: NowPlayingCenter, notch: NotchWindowController,
+         screen: @escaping @MainActor () -> NSScreen? = { NSScreen.builtIn }) {
         self.preferences = preferences
         self.nowPlaying = nowPlaying
         self.notch = notch
+        self.screen = screen
         sound.onChange = { [weak self] in self?.playingMayHaveChanged() }
         activity.onActivity = { [weak self] in self?.userActed() }
         observeNowPlaying()
@@ -53,7 +56,7 @@ final class FullScreenWatch {
     func update() {
         let hiding = preferences.fullScreenHiding
         var fullScreenApps: [pid_t]?
-        if hiding != .never || !NotchSettings.appsHiddenInFullScreen.isEmpty, let screen = NSScreen.builtIn {
+        if hiding != .never || !NotchSettings.appsHiddenInFullScreen.isEmpty, let screen = screen() {
             fullScreenApps = FullScreenDetector.fullScreenApps(displayID: screen.displayID)
         }
         isFullScreen = fullScreenApps != nil
@@ -154,7 +157,7 @@ final class FullScreenWatch {
         var hide = hiding.hides(isFullScreen: isFullScreen, isPlaying: isPlaying, isUserActive: isUserActive)
         // A browser tab under its toolbar isn't a full-screen video, even while a video plays in another
         // tab. Checked only when it would hide; split view keeps the plain rule (its tiles are narrower).
-        if hide, hiding == .whileWatching, fullScreenApps.count == 1, let screen = NSScreen.builtIn,
+        if hide, hiding == .whileWatching, fullScreenApps.count == 1, let screen = screen(),
            !FullScreenContentDetector.fillsScreen(apps: fullScreenApps, screen: screen) {
             hide = false
         }

@@ -7,6 +7,7 @@ so write them for people using the app: short, plain, no code talk.
 
 - **PancakeNotch's data folder is private.** Shelf items, notes and usage history are readable only by your user account, including folders made by older versions.
 - **Safer updates.** The update system includes Sparkle's latest security fixes.
+- **Macs without a notch are in.** On an older MacBook or desktop Mac, PancakeNotch draws a slim virtual notch at the top center of the screen. Keep it there always, or choose On hover in Notch settings so it appears only when you touch the top edge.
 - **Module right-click menus match the notch.** Right-click a module tab or Library tile for the same black PancakeNotch menu style as the Shelf, with arrow-key and VoiceOver support.
 - **Track GitHub in the notch.** See pull requests waiting for your review, your own pull requests with checks and review state, and assigned or mentioned issues. GitHub uses the GitHub CLI's sign-in, starts off, and has Home widgets, settings, practice rows and a Learn lesson.
 - **Find Homebrew's gh in a custom home folder.** The GitHub CLI is now found when Homebrew lives in `~/.homebrew`.

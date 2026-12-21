@@ -135,7 +135,7 @@ export function Splash({ progress, flight, onSkip }: Props) {
             Give your notch a job.
             {/* What it is, in plain words, for anyone who's never heard of it. */}
             <span className="mt-[.7em] block text-[clamp(.9375rem,.85rem+.3vw,1.125rem)] font-normal tracking-normal text-balance">
-              A free, open-source app for your MacBook’s notch.
+              A free, open-source app for the top of your Mac’s screen.
             </span>
           </p>
         </div>

@@ -161,7 +161,7 @@ struct OnboardingView: View {
                 .padding(.top, 32)
             heading(
                 String(localized: "Welcome to PancakeNotch"),
-                String(localized: "Your MacBook's notch, put to work. Let's spend a minute on the basics: you'll try each thing yourself.")
+                String(localized: "The top of your Mac's screen, put to work. Let's spend a minute on the basics: you'll try each thing yourself.")
             )
         }
     }
@@ -210,7 +210,7 @@ struct OnboardingView: View {
                         .foregroundStyle(AppPalette.secondaryText)
                     Button(String(localized: "Turn It On")) { preferences.notchEnabled = true }
                 } else if !realNotchOpened {
-                    Text(String(localized: "Nothing happening? The notch is on your MacBook's own screen. If the pointer is on another display, move it across first."))
+                    Text(String(localized: "Nothing happening? On a MacBook the notch is on its own screen; otherwise it's on the main display. If the pointer is on another display, move it across first."))
                         .font(.app(size: 12.5))
                         .foregroundStyle(AppPalette.secondaryText)
                         .multilineTextAlignment(.center)

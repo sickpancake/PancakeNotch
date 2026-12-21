@@ -31,7 +31,7 @@ const QUESTIONS: { question: string; answer: ReactNode }[] = [
   {
     question: 'Which Macs does it run on?',
     answer:
-      'MacBooks with a notch, on macOS 15 or later: the 14″ and 16″ MacBook Pro from M1 Pro on, and the MacBook Air from M2 on. It lives on the built-in screen.',
+      'Any Mac on macOS 15 or later. On a MacBook with a notch it uses the camera cutout; on other Macs it draws a slim virtual notch at the top center of the screen.',
   },
   {
     question: 'Is it like the iPhone’s Dynamic Island?',

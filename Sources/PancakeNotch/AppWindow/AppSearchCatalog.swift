@@ -12,6 +12,12 @@ enum AppSearchCatalog {
 
     static let ranking = makeRanking(items)
 
+    /// The catalog for this screen: the virtual-notch row exists only where that setting does.
+    static func items(hasPhysicalNotch: Bool) -> [AppSearchItem] {
+        guard hasPhysicalNotch else { return items }
+        return items.filter { $0.id != "notch.virtualNotch" }
+    }
+
     static func makeRanking(_ items: [AppSearchItem]) -> SearchRanking {
         SearchRanking(
             documents: items.map { SearchDocument(id: $0.id, title: $0.title, aliases: $0.aliases, keywords: $0.keywords, context: [$0.place] + $0.details) },
@@ -136,6 +142,8 @@ enum AppSearchCatalog {
 
             setting("notch.theme", String(localized: "Theme"), on: .notch,
                     String(localized: "appearance, look, frosted, blur, liquid glass, transparent, see-through, monochrome, black, color, colour", comment: "Search words")),
+            setting("notch.virtualNotch", String(localized: "Show the virtual notch"), on: .notch,
+                    String(localized: "notchless, no notch, virtual notch, older macbook, menu bar, hover", comment: "Search words")),
             setting("notch.clickOnly", String(localized: "Open on click only"), on: .notch,
                     String(localized: "hover, click, accidental, opens by itself", comment: "Search words")),
             setting("notch.openDelay", String(localized: "Open after hovering for"), on: .notch,
