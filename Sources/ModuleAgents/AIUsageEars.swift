@@ -1,4 +1,5 @@
 import AgentsCore
+import NotchCore
 import SwiftUI
 
 /// A still ring that shows how much of a limit is left, colored by it (nothing moves).

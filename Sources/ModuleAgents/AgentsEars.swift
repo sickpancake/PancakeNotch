@@ -1,4 +1,5 @@
 import AgentsCore
+import NotchCore
 import SwiftUI
 
 /// A still mark for a thread's status (nothing moves, in the list or the ear), in its color: a blue dotted

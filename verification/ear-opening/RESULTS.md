@@ -2,9 +2,9 @@
 
 Result: **PASS within the stated bounds; no product finding.**
 
-Reviewed product source: `9045a31bfc7fa8ec0d869d7d57a17e30590bb0a8`.
-Verified on 2026-11-28 using Apple Swift 6.4 (`swiftlang-6.4.0.34.1 clang-2100.3.34.1`),
-the project's SDK wrapper, Swift Testing, and Python 3.14.9. Exact product hashes and the
+Reviewed product source: `0a4566386b55524ec83de4c2f23cb34b2c9043e9`.
+Verified on 2026-12-19 using Apple Swift 6.3.3 (`swiftlang-6.3.3.1.3 clang-2100.1.1.101`),
+the project's SDK wrapper, Swift Testing, and Python 3.9.6. Exact product hashes and the
 toolchain record are in `coverage.json`.
 
 The selector is deterministic, so bounded enumeration runs against production Swift rather
@@ -21,13 +21,13 @@ of the application or a substitute for live usability testing.
   before each valid ear/center/strip probe; events include alert changes, Shelf badges, ranking,
   swapped sides, removal, and strips. These are synchronous API histories, not exhaustive
   asynchronous schedules.
-- All seven migrated adapter classes declare content matching the real views they provide.
+- All eight migrated adapter classes declare content matching the real views they provide.
 - The existing interaction regressions pass, including click-only, hover, music yielding,
   Home lifecycle, Timer settings, and Keep Awake ear behavior.
 
 The generated skill was followed with real-source mutations. **All 13 were detected by their
 intended properties**, including a removed adapter declaration. Compilation errors and missing
-tests were not accepted as detections. All ten covered product files were restored byte for byte,
+tests were not accepted as detections. The mutated product files were restored byte for byte,
 then allocation, opening/adapter, and interaction checks passed again. No product source change
 was needed or retained.
 

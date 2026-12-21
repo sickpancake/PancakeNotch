@@ -25,7 +25,7 @@ let package = Package(
             name: "PancakeNotch",
             dependencies: [
                 "NotchCore", "HotKey", "ModuleShelf", "ModuleNowPlaying", "NowPlayingCore", "Learn", "Stats",
-                "AgentsCore", "ModuleAgents", "ConvertKit", "TimerCore", "ModuleTimer", "KeepAwakeCore", "ModuleKeepAwake", "NotesCore", "ModuleNotes", "CalendarCore", "ModuleCalendar",
+                "AgentsCore", "ModuleAgents", "ConvertKit", "TimerCore", "ModuleTimer", "KeepAwakeCore", "ModuleKeepAwake", "NotesCore", "ModuleNotes", "CalendarCore", "ModuleCalendar", "GitHubCore", "ModuleGitHub",
                 .product(name: "Sparkle", package: "Sparkle"),
             ],
             swiftSettings: testing
@@ -100,6 +100,19 @@ let package = Package(
         .target(
             name: "ModuleCalendar",
             dependencies: ["NotchCore", "CalendarCore"]
+        ),
+        // GitHub: the pull requests and issues that concern you, through `gh` so no token enters the app.
+        .target(
+            name: "GitHubCore",
+            dependencies: ["AgentsCore"]
+        ),
+        .target(
+            name: "ModuleGitHub",
+            dependencies: ["NotchCore", "GitHubCore"]
+        ),
+        .testTarget(
+            name: "GitHubTests",
+            dependencies: ["GitHubCore", "ModuleGitHub", "AgentsCore", "NotchCore"]
         ),
         .testTarget(
             name: "CalendarTests",

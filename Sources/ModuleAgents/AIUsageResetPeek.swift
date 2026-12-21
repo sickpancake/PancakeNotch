@@ -1,4 +1,5 @@
 import AgentsCore
+import NotchCore
 import SwiftUI
 
 /// The same quiet one-line strip as the near-limit warning, with a once-only refill.

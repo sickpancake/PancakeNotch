@@ -39,7 +39,7 @@ struct CloudAgentsTests {
         let folder = temporary.appending(path: "CloudAgentsTests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let bin = folder.appending(path: ".nix-profile/bin")
+        let bin = folder.appending(path: ".homebrew/bin")
         let gh = bin.appending(path: "gh")
         try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: folder.appending(path: "gh"), withIntermediateDirectories: false)
@@ -51,6 +51,7 @@ struct CloudAgentsTests {
         #expect(CloudCommand.ghBinary(in: [folder.path, bin.path])?.path == gh.path)
         let folders = CloudCommand.ghFolders(home: folder)
         #expect(folders.contains("/opt/local/bin"))
+        #expect(folders.contains(folder.appending(path: ".nix-profile/bin").path))
         #expect(folders.contains(bin.path))
     }
 

@@ -1,6 +1,7 @@
 import AgentsCore
 import CalendarCore
 import Foundation
+import GitHubCore
 import KeepAwakeCore
 import NotesCore
 import Learn
@@ -118,6 +119,9 @@ final class AppContext {
     let notesSettings: NotesSettings
     let notesStore: NotesStore
     let calendarSettings: CalendarSettings
+    /// GitHub's options, and its pull requests and issues shared with the real notch.
+    let githubSettings: GitHubSettings
+    let github: GitHubCenter
     let navigation: AppNavigation
     /// Whether the real notch's bar has room for another favorite (ADR-0045). `nil` (snapshots, a notch not
     /// made yet) never refuses.
@@ -155,6 +159,8 @@ final class AppContext {
         notesSettings: NotesSettings,
         notesStore: NotesStore,
         calendarSettings: CalendarSettings,
+        githubSettings: GitHubSettings,
+        github: GitHubCenter,
         makeLiveModules: @escaping () -> [any NotchModule],
         detectTools: @escaping () -> [AgentTool] = { AgentsDetection.foundTools() },
         screenshots: ShelfScreenshots? = nil
@@ -186,6 +192,8 @@ final class AppContext {
         self.notesSettings = notesSettings
         self.notesStore = notesStore
         self.calendarSettings = calendarSettings
+        self.githubSettings = githubSettings
+        self.github = github
         self.makeLiveModules = makeLiveModules
         self.detectTools = detectTools
     }
@@ -207,6 +215,7 @@ final class AppContext {
         case "keepAwake": keepAwakeSettings.isEnabled
         case "notes": notesSettings.isEnabled
         case "calendar": calendarSettings.isEnabled
+        case "github": githubSettings.isEnabled
         default: false
         }
     }
@@ -221,6 +230,7 @@ final class AppContext {
         case "keepAwake": keepAwakeSettings.isEnabled = enabled
         case "notes": notesSettings.isEnabled = enabled
         case "calendar": calendarSettings.isEnabled = enabled
+        case "github": githubSettings.isEnabled = enabled
         default: break
         }
     }

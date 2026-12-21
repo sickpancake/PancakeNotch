@@ -252,7 +252,7 @@ and `ViewThatFits` to drop a less important part first (a shorter label, then no
 
 Every state gets a real design, and the page keeps the same shape across them so switching doesn't jump.
 
-- **Nothing to show yet:** `PanelNote` (in ModuleAgents; reuse or move it to NotchCore): a quiet symbol
+- **Nothing to show yet:** `PanelNote` (in NotchCore): a quiet symbol
   (20 regular, white 0.4), a title (13 semibold) and one line (11.5, white 0.55), centred.
 - **Same frame, empty content:** Now Playing with nothing playing keeps the art square (a grey gradient
   placeholder with a music note) and puts "Nothing playing", a line and a way to start music in the column.

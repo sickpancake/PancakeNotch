@@ -1,7 +1,8 @@
 import AgentsCore
 import CalendarCore
-import ModuleCalendar
 import ModuleAgents
+import ModuleCalendar
+import ModuleGitHub
 import ModuleKeepAwake
 import ModuleNotes
 import ModuleNowPlaying
@@ -12,7 +13,7 @@ import SwiftUI
 
 /// Practice modules a stage can make for itself: the real module code on throwaway data.
 enum PracticeKind: Hashable {
-    case nowPlaying, shelf, agents, aiUsage, timer, keepAwake, notes, calendar
+    case nowPlaying, shelf, agents, aiUsage, timer, keepAwake, notes, calendar, github
 }
 
 /// A stage's own practice modules: they exist only while it shows, and start fresh each time.
@@ -32,9 +33,11 @@ final class PracticeSet {
     private(set) var notes: NotesModule?
     /// Made-up events: no calendar is read, and Join opens nothing.
     private(set) var calendar: CalendarModule?
+    /// Made-up pull requests and issues: nothing real is read, and Open opens nothing.
+    private(set) var github: GitHubModule?
 
     var modules: [any NotchModule] {
-        [nowPlaying?.module as (any NotchModule)?, shelf?.module, agents, usage, timer, keepAwake, notes, calendar].compactMap { $0 }
+        [nowPlaying?.module as (any NotchModule)?, shelf?.module, agents, usage, timer, keepAwake, notes, calendar, github].compactMap { $0 }
     }
 
     func update(_ kinds: Set<PracticeKind>) {
@@ -80,6 +83,11 @@ final class PracticeSet {
         } else {
             calendar?.center.stop()
             calendar = nil
+        }
+        if kinds.contains(.github) {
+            if github == nil { github = GitHubModule.practice() }
+        } else {
+            github = nil
         }
     }
 

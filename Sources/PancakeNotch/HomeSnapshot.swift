@@ -1,7 +1,8 @@
 import AgentsCore
-import ModuleCalendar
 import Foundation
 import ModuleAgents
+import ModuleCalendar
+import ModuleGitHub
 import ModuleKeepAwake
 import ModuleNotes
 import ModuleNowPlaying
@@ -30,7 +31,7 @@ enum HomeSnapshot {
     }
 
     static func models(layout: NotchLayout) -> [NotchViewModel] {
-        let smalls: [HomeWidgetKind] = [.nowPlaying, .timer, .stopwatch, .agents, .aiUsage, .shelf, .clipboard, .keepAwake, .notes, .nextEvent, .clock, .battery, .statistics]
+        let smalls: [HomeWidgetKind] = [.nowPlaying, .timer, .stopwatch, .agents, .aiUsage, .shelf, .clipboard, .keepAwake, .notes, .github, .nextEvent, .clock, .battery, .statistics]
         let mediums: [HomeWidgetKind] = smalls
         let larges: [HomeWidgetKind] = HomeWidgetKind.allCases.filter { $0.supports(.large) }
         // Appended step by step: one long `+` chain is too much for the macOS 15 runner's type checker.
@@ -113,7 +114,7 @@ enum HomeSnapshot {
             clock.advance(12)
         }
         return [NowPlayingSnapshot.module(), ShelfSnapshot.module(itemCount: 7, clipboard: clipboard()), agents, usage, timer,
-                KeepAwakeSnapshot.module { center, _ in center.turnOn(.timed(3600)) }, NotesSnapshot.module(), CalendarSnapshot.module()]
+                KeepAwakeSnapshot.module { center, _ in center.turnOn(.timed(3600)) }, NotesSnapshot.module(), CalendarSnapshot.module(), GitHubSnapshot.module()]
     }
 
     /// Every module with nothing to show yet.
@@ -125,7 +126,7 @@ enum HomeSnapshot {
         let usage = AIUsageModule(center: .practiceEmpty())
         usage.isSnapshot = true
         return [nowPlaying, ShelfSnapshot.module(itemCount: 0, clipboard: clipboard(seeded: false)), agents, usage, TimerSnapshot.module(), KeepAwakeSnapshot.module(),
-                NotesSnapshot.module(notes: false), CalendarSnapshot.module(events: false)]
+                NotesSnapshot.module(notes: false), CalendarSnapshot.module(events: false), GitHubSnapshot.module(empty: true)]
     }
 
     private static func clipboard(seeded: Bool = true) -> ShelfClipboard {

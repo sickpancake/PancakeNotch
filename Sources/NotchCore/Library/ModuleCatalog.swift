@@ -23,6 +23,7 @@ public enum ModuleCatalog {
         case "keepAwake": (String(localized: "Keep Awake", comment: "Module name"), "cup.and.heat.waves")
         case "notes": (String(localized: "Notes", comment: "Module name"), "note.text")
         case "calendar": (String(localized: "Calendar", comment: "Module name"), "calendar")
+        case "github": (String(localized: "GitHub", comment: "Module name"), "arrow.triangle.pull")
         default: (moduleID, "square")
         }
         var keywords: [String] = []

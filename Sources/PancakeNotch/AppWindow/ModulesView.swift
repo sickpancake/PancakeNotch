@@ -63,6 +63,8 @@ struct ModulesView: View {
                     .searchTarget(Self.cardAnchor("notes"), scrolls: false, cornerRadius: 16, inset: 0)
                 CalendarModuleCard(context: context, showsSettings: settingsBinding("calendar")) { openLesson(.calendar) }
                     .searchTarget(Self.cardAnchor("calendar"), scrolls: false, cornerRadius: 16, inset: 0)
+                GitHubModuleCard(context: context, showsSettings: settingsBinding("github")) { openLesson(.github) }
+                    .searchTarget(Self.cardAnchor("github"), scrolls: false, cornerRadius: 16, inset: 0)
             }
             .onAppear {
                 foundTools = context.detectTools()

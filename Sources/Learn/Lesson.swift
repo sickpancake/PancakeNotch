@@ -2,7 +2,7 @@ import Foundation
 
 /// The hands-on lessons on the app window's Learn page.
 public enum LessonID: String, CaseIterable, Identifiable, Sendable {
-    case basics, home, nowPlaying, shelf, agents, aiUsage, timer, keepAwake, notes, calendar
+    case basics, home, nowPlaying, shelf, agents, aiUsage, timer, keepAwake, notes, calendar, github
 
     public var id: Self { self }
 }
@@ -19,7 +19,7 @@ public enum LessonSignal: Hashable, Sendable {
          timerStarted, timerPausedAndResumed, timerStopped, timerCustomStarted, stopwatchLapped,
          keepAwakeTurnedOn, keepAwakeExtended, keepAwakeTurnedOff,
          noteWritten, notePinned, noteFound, noteDropped, noteDeleted,
-         calendarJoined
+         calendarJoined, githubPageSwitched, githubOpened
 }
 
 /// One thing to try in a lesson. It ticks when its `signal` arrives.
@@ -63,7 +63,7 @@ public struct Lesson: Identifiable, Sendable {
     }
 
     /// Every lesson, in the order the Learn page shows them.
-    public static var all: [Lesson] { [basics, home, nowPlaying, shelf, agents, aiUsage, timer, keepAwake, notes, calendar] }
+    public static var all: [Lesson] { [basics, home, nowPlaying, shelf, agents, aiUsage, timer, keepAwake, notes, calendar, github] }
 
     public static func lesson(_ id: LessonID) -> Lesson {
         switch id {
@@ -77,6 +77,7 @@ public struct Lesson: Identifiable, Sendable {
         case .keepAwake: keepAwake
         case .notes: notes
         case .calendar: calendar
+        case .github: github
         }
     }
 
@@ -493,6 +494,37 @@ public struct Lesson: Identifiable, Sendable {
                 detail: String(localized: "Click Join on a practice meeting, like Design sync. Nothing opens. If a meeting starts without you, it waits beside the notch until you join or click Not Now.", comment: "Lesson step detail"),
                 symbol: "video.fill",
                 signal: .calendarJoined
+            ),
+        ]
+    )
+
+    /// See a pull request waiting for review, switch to issues and open one in the practice list.
+    public static let github = Lesson(
+        id: .github,
+        title: String(localized: "GitHub", comment: "Lesson title"),
+        summary: String(localized: "Track reviews, checks and issues from the notch.", comment: "Lesson summary"),
+        symbol: "arrow.triangle.pull",
+        steps: [
+            LessonStep(
+                id: "github.open",
+                title: String(localized: "Open your pull requests", comment: "Lesson step title"),
+                detail: String(localized: "An orange ! beside the notch says a practice pull request needs your review. Hover the notch to see the list.", comment: "Lesson step detail"),
+                symbol: "arrow.triangle.pull",
+                signal: .notchOpened
+            ),
+            LessonStep(
+                id: "github.issues",
+                title: String(localized: "Switch to Issues", comment: "Lesson step title"),
+                detail: String(localized: "Click Issues beside the notch. Assigned and mentioned issues show their labels as grey capsules.", comment: "Lesson step detail"),
+                symbol: "number.circle",
+                signal: .githubPageSwitched
+            ),
+            LessonStep(
+                id: "github.openOne",
+                title: String(localized: "Open one", comment: "Lesson step title"),
+                detail: String(localized: "Click Review or Open on a row. In the real module it opens GitHub in your browser; here nothing opens.", comment: "Lesson step detail"),
+                symbol: "arrow.up.forward.app",
+                signal: .githubOpened
             ),
         ]
     )

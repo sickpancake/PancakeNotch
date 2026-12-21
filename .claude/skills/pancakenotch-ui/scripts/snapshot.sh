@@ -16,7 +16,7 @@ PANCAKENOTCH_SNAPSHOT="$out/notch.png" .build/debug/PancakeNotch
 height=$(sips -g pixelHeight "$out/notch.png" | awk '/pixelHeight/ {print $2}')
 width=$(sips -g pixelWidth "$out/notch.png" | awk '/pixelWidth/ {print $2}')
 piece=1800
-rm -f "$out"/notch-*.png
+rm -f "$out"/notch-<->.png
 n=0
 for (( y = 0; y < height; y += piece )); do
   h=$(( height - y < piece ? height - y : piece ))

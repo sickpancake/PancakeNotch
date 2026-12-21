@@ -1,12 +1,18 @@
 import SwiftUI
 
 /// What an open panel says when it has nothing to list: a quiet symbol, a title and a line under it.
-struct PanelNote: View {
+public struct PanelNote: View {
     let symbol: String
     let title: LocalizedStringKey
     let detail: LocalizedStringKey
 
-    var body: some View {
+    public init(symbol: String, title: LocalizedStringKey, detail: LocalizedStringKey) {
+        self.symbol = symbol
+        self.title = title
+        self.detail = detail
+    }
+
+    public var body: some View {
         VStack(spacing: 4) {
             Image(systemName: symbol)
                 .font(.system(size: 20, weight: .regular))

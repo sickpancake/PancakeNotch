@@ -507,7 +507,7 @@ struct NotchModulesTests {
 struct ModuleArrangementTests {
     @Test func defaultsPutNowPlayingFirst() {
         let arrangement = ModuleArrangement()
-        #expect(arrangement.order == ["nowPlaying", "shelf", "agents", "aiUsage", "timer", "keepAwake", "notes", "calendar"])
+        #expect(arrangement.order == ["nowPlaying", "shelf", "agents", "aiUsage", "timer", "keepAwake", "notes", "calendar", "github"])
         #expect(arrangement.isFavorite("shelf"))
         #expect(arrangement.navigation == .tabsAndMenu)
         #expect(!arrangement.swapsEarSides)
@@ -522,7 +522,7 @@ struct ModuleArrangementTests {
         arrangement.toggleFavorite("nowPlaying")
         arrangement.navigation = .menu
         let again = ModuleArrangement(defaults: defaults)
-        #expect(again.order == ["shelf", "nowPlaying", "agents", "aiUsage", "timer", "keepAwake", "notes", "calendar"])
+        #expect(again.order == ["shelf", "nowPlaying", "agents", "aiUsage", "timer", "keepAwake", "notes", "calendar", "github"])
         #expect(!again.isFavorite("nowPlaying"))
         #expect(again.navigation == .menu)
     }
@@ -532,25 +532,25 @@ struct ModuleArrangementTests {
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         defaults.set(["shelf"], forKey: "modules.order")
-        #expect(ModuleArrangement(defaults: defaults).order == ["shelf", "nowPlaying", "agents", "aiUsage", "timer", "keepAwake", "notes", "calendar"])
+        #expect(ModuleArrangement(defaults: defaults).order == ["shelf", "nowPlaying", "agents", "aiUsage", "timer", "keepAwake", "notes", "calendar", "github"])
     }
 
     @Test func aNewFavoriteRanksJustBelowTheOtherFavorites() {
         let arrangement = ModuleArrangement()
         arrangement.favorites = ["nowPlaying", "shelf", "agents"]
         arrangement.toggleFavorite("keepAwake")
-        #expect(arrangement.order == ["nowPlaying", "shelf", "agents", "keepAwake", "aiUsage", "timer", "notes", "calendar"])
+        #expect(arrangement.order == ["nowPlaying", "shelf", "agents", "keepAwake", "aiUsage", "timer", "notes", "calendar", "github"])
         // Already above the last favorite: it stays put rather than dropping down.
         arrangement.favorites = ["nowPlaying", "notes"]
         arrangement.toggleFavorite("shelf")
-        #expect(arrangement.order == ["nowPlaying", "shelf", "agents", "keepAwake", "aiUsage", "timer", "notes", "calendar"])
+        #expect(arrangement.order == ["nowPlaying", "shelf", "agents", "keepAwake", "aiUsage", "timer", "notes", "calendar", "github"])
         // Removing a favorite leaves the order alone.
         arrangement.toggleFavorite("shelf")
-        #expect(arrangement.order == ["nowPlaying", "shelf", "agents", "keepAwake", "aiUsage", "timer", "notes", "calendar"])
+        #expect(arrangement.order == ["nowPlaying", "shelf", "agents", "keepAwake", "aiUsage", "timer", "notes", "calendar", "github"])
         // Never into #1 or #2 (the spots beside the notch): with no favorites yet it goes to #3.
         arrangement.favorites = []
         arrangement.toggleFavorite("timer")
-        #expect(arrangement.order == ["nowPlaying", "shelf", "timer", "agents", "keepAwake", "aiUsage", "notes", "calendar"])
+        #expect(arrangement.order == ["nowPlaying", "shelf", "timer", "agents", "keepAwake", "aiUsage", "notes", "calendar", "github"])
     }
 
     @Test func switchedOffFavoritesDontHoldANewFavoriteDown() {
@@ -558,17 +558,17 @@ struct ModuleArrangementTests {
         arrangement.favorites = ["nowPlaying", "shelf", "notes"]
         let on: Set = ["nowPlaying", "shelf", "agents", "aiUsage", "timer", "keepAwake"]
         arrangement.toggleFavorite("timer", switchedOn: on)
-        #expect(arrangement.order == ["nowPlaying", "shelf", "timer", "agents", "aiUsage", "keepAwake", "notes", "calendar"])
+        #expect(arrangement.order == ["nowPlaying", "shelf", "timer", "agents", "aiUsage", "keepAwake", "notes", "calendar", "github"])
     }
 
     @Test func moveByOneIsClamped() {
         let arrangement = ModuleArrangement()
         arrangement.move("nowPlaying", by: -1)
-        #expect(arrangement.order == ["nowPlaying", "shelf", "agents", "aiUsage", "timer", "keepAwake", "notes", "calendar"])
+        #expect(arrangement.order == ["nowPlaying", "shelf", "agents", "aiUsage", "timer", "keepAwake", "notes", "calendar", "github"])
         arrangement.move("nowPlaying", by: 1)
-        #expect(arrangement.order == ["shelf", "nowPlaying", "agents", "aiUsage", "timer", "keepAwake", "notes", "calendar"])
+        #expect(arrangement.order == ["shelf", "nowPlaying", "agents", "aiUsage", "timer", "keepAwake", "notes", "calendar", "github"])
         arrangement.move("nowPlaying", by: 5)
-        #expect(arrangement.order == ["shelf", "agents", "aiUsage", "timer", "keepAwake", "notes", "nowPlaying", "calendar"])
+        #expect(arrangement.order == ["shelf", "agents", "aiUsage", "timer", "keepAwake", "notes", "nowPlaying", "calendar", "github"])
     }
 }
 

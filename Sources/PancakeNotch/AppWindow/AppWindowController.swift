@@ -1,11 +1,13 @@
 import AgentsCore
 import CalendarCore
+import GitHubCore
 import KeepAwakeCore
 import NotesCore
 import AppKit
 import HotKey
 import Learn
 import ModuleNowPlaying
+import ModuleGitHub
 import ModuleShelf
 import NotchCore
 import NowPlayingCore
@@ -152,6 +154,8 @@ extension AppWindowController {
         let notesSettings = NotesSettings(defaults: defaults)
         let calendarSettings = CalendarSettings(defaults: defaults)
         calendarSettings.isEnabled = true
+        let githubSettings = GitHubSettings(defaults: defaults)
+        let github = GitHubCenter.practice()
         let notesStore = NotesStore.practice(now: Date(timeIntervalSinceReferenceDate: 800_000_000))
         let home = HomeSettings()
         let context = AppContext(
@@ -174,11 +178,12 @@ extension AppWindowController {
             connector: connector,
             timerSettings: timerSettings,
             timers: timers, keepAwakeSettings: keepAwakeSettings, keepAwake: keepAwake,
-            notesSettings: notesSettings, notesStore: notesStore, calendarSettings: calendarSettings,
+            notesSettings: notesSettings, notesStore: notesStore, calendarSettings: calendarSettings, githubSettings: githubSettings, github: github,
             makeLiveModules: {
                 var modules: [any NotchModule] = []
                 if nowPlayingSettings.isEnabled { modules.append(NowPlayingSnapshot.module()) }
                 if shelfSettings.isEnabled { modules.append(ShelfModule(store: shelfStore, settings: shelfSettings, clipboard: shelfClipboard)) }
+                if githubSettings.isEnabled { modules.append(GitHubModule(center: github, peeks: false)) }
                 return modules
             },
             // Pretend tools, so the offer reads the same on every Mac.
@@ -192,7 +197,7 @@ extension AppWindowController {
                 shelfSettings: shelfSettings, shelfStore: shelfStore, shelfClipboard: shelfClipboard, nowPlayingSettings: nowPlayingSettings,
                 nowPlaying: nowPlaying, statsStore: statsStore, updates: updates, agentsSettings: agentsSettings, agents: agents,
                 usage: usage, connector: connector, timerSettings: timerSettings, timers: timers, keepAwakeSettings: keepAwakeSettings, keepAwake: keepAwake,
-            notesSettings: notesSettings, notesStore: notesStore, calendarSettings: calendarSettings,
+            notesSettings: notesSettings, notesStore: notesStore, calendarSettings: calendarSettings, githubSettings: githubSettings, github: github,
                 makeLiveModules: context.makeLiveModules, detectTools: context.detectTools
             )
             pageContext.navigation.section = section
@@ -300,7 +305,11 @@ extension AppWindowController {
         try render("learn-keepawake", section: .learn, lesson: .keepAwake)
         try render("learn-notes", section: .learn, lesson: .notes)
         try render("learn-calendar", section: .learn, lesson: .calendar)
+        try render("learn-github", section: .learn, lesson: .github)
         try render("learn-home", section: .learn, lesson: .home)
+        let githubSettingsOpen = ModulesView(context: context, openLesson: { _ in }, openSettings: ["github"])
+            .background(AppPalette.background)
+        try render("modules-github-settings", rootView: githubSettingsOpen.appWindowStyle(), size: CGSize(width: 1000, height: 2600))
         try render("statistics-ai-long", section: .statistics, size: CGSize(width: 1000, height: 2400), settle: 1.5)
         try render("help-long", section: .help, size: CGSize(width: 1000, height: 2900))
         // Codex connected too: its /hooks step shows.
@@ -344,7 +353,7 @@ extension AppWindowController {
                 shelfSettings: shelfSettings, shelfStore: shelfStore, shelfClipboard: shelfClipboard, nowPlayingSettings: nowPlayingSettings,
                 nowPlaying: nowPlaying, statsStore: statsStore, updates: updates, agentsSettings: agentsSettings, agents: agents,
                 usage: usage, connector: connector, timerSettings: timerSettings, timers: timers, keepAwakeSettings: keepAwakeSettings, keepAwake: keepAwake,
-            notesSettings: notesSettings, notesStore: notesStore, calendarSettings: calendarSettings,
+            notesSettings: notesSettings, notesStore: notesStore, calendarSettings: calendarSettings, githubSettings: githubSettings, github: github,
                 makeLiveModules: context.makeLiveModules, detectTools: context.detectTools
             )
         }
@@ -365,7 +374,7 @@ extension AppWindowController {
                 shelfSettings: shelfSettings, shelfStore: shelfStore, shelfClipboard: shelfClipboard, nowPlayingSettings: nowPlayingSettings,
                 nowPlaying: nowPlaying, statsStore: statsStore, updates: updates, agentsSettings: agentsSettings, agents: agents,
                 usage: usage, connector: connector, connectReminder: reminder, timerSettings: timerSettings, timers: timers,
-                keepAwakeSettings: keepAwakeSettings, keepAwake: keepAwake, notesSettings: notesSettings, notesStore: notesStore, calendarSettings: calendarSettings,
+                keepAwakeSettings: keepAwakeSettings, keepAwake: keepAwake, notesSettings: notesSettings, notesStore: notesStore, calendarSettings: calendarSettings, githubSettings: githubSettings, github: github,
                 makeLiveModules: context.makeLiveModules, detectTools: context.detectTools
             )
         }

@@ -26,7 +26,7 @@ The only colour allowed:
 | Colour source | Where |
 | --- | --- |
 | The user's content | Album art, Shelf file previews and file icons |
-| Small status marks and gauges | Agents' status dots (working blue, needs you orange, done green, stopped grey, error red) and AI Usage's bars and rings by % left (green ≥ 50%, yellow ≥ 20%, orange ≥ 10%, red below). Use `StatusColors` (`Sources/ModuleAgents/StatusColors.swift`); text and backgrounds stay grey |
+| Small status marks and gauges | Agents' status dots (working blue, needs you orange, done green, stopped grey, error red), AI Usage's bars and rings by % left (green ≥ 50%, yellow ≥ 20%, orange ≥ 10%, red below), and GitHub's review/check/merge marks. Use `StatusColors` (`Sources/NotchCore/StatusColors.swift`); text and backgrounds stay grey |
 
 App icons shown in the notch (the playing app, the media apps menu) are drawn **in grey**, not in colour.
 
