@@ -6,7 +6,7 @@ The SHA-256 values below identify the reviewed source at this commit. The model 
 | Covered file | Reviewed SHA-256 |
 | --- | --- |
 | `Sources/NotchCore/MotionSettings.swift` | `6b16e2f1012268f2f761b88ec8c8694226011c8d87c42256f3ef692661247e8e` |
-| `Sources/NotchCore/NotchViewModel.swift` | `db06c5ea5d2d78c137a1dbfc10ee790a434e6a5f309cabcea8c1bc626bbdfd46` |
+| `Sources/NotchCore/NotchViewModel.swift` | `48eaf71dca4d06e464330ff5b4d37c6253d1e02db573a697f00d277b693e6cb4` |
 | `Sources/NowPlayingCore/SoundBars.swift` | `7c260d95c3dbf87d17ce7b8e661e2f0b10959e3a2de87b52dc0487a2232c0d2a` |
 | `Sources/ModuleNowPlaying/NowPlayingEars.swift` | `859828d711f232ea0ee966c9a3e31785e2f96b0ca40ccb5c83628d9f5a99e739` |
 | `Sources/PancakeNotch/AppWindow/SettingsPages.swift` | `0854746d0a6c1836ee3f3ee94acd93c9e25bb36c684028480eb83a47a3e64e18` |
