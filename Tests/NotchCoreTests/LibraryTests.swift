@@ -103,6 +103,31 @@ struct LibraryTests {
         #expect(model.currentPlace == .module("shelf"))
     }
 
+    /// ←/→ turn a multi-page Home first (#103); at the first or last page they keep walking the bar.
+    @Test func horizontalArrowsTurnHomePagesThenWalkTheBar() {
+        let model = makeModel(["nowPlaying", "shelf"])
+        model.home.layout = HomeLayout(placements: [
+            HomePlacement(kind: .clock, size: .small, slot: HomeSlot(page: 0, column: 0, row: 0)),
+            HomePlacement(kind: .battery, size: .small, slot: HomeSlot(page: 1, column: 0, row: 0))
+        ])
+        model.open()
+        model.toggleHome()
+        #expect(model.homePage == 0)
+        #expect(model.handleKey(Self.right))
+        #expect(model.showsHome)
+        #expect(model.homePage == 1)
+        #expect(model.handleKey(Self.right))
+        #expect(model.currentPlace == .module("nowPlaying"))
+        #expect(model.handleKey(Self.left))
+        #expect(model.currentPlace == .home)
+        #expect(model.homePage == 1)
+        #expect(model.handleKey(Self.left))
+        #expect(model.showsHome)
+        #expect(model.homePage == 0)
+        #expect(model.handleKey(Self.left))
+        #expect(model.currentPlace == .library)
+    }
+
     @Test func aModuleOpenedFromTheLibraryLeavesTheLibraryNotHome() {
         let model = makeModel(["nowPlaying", "shelf"])
         model.open()
