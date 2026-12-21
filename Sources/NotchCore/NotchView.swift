@@ -131,7 +131,7 @@ struct NotchView: View {
                     .transition(.opacity)
             }
             if state == .expanded, layout.showsMissedPeekStrip, !model.peekHistoryForStrip.isEmpty {
-                MissedPeekStrip(model: model)
+                MissedPeekStrip(model: model, width: layout.bodySize(for: .expanded).width)
                     .frame(width: layout.bodySize(for: .expanded).width, height: NotchLayout.peekStripHeight)
                     .frame(width: size.width, height: size.height, alignment: .bottom)
                     .transition(.opacity)
@@ -200,15 +200,18 @@ struct NotchView: View {
 /// The missed strips in a quiet foot under the open panel. They keep the compact strip's one-line type and
 /// take turns every few seconds, so the grid and module pages keep their regular layout.
 private struct MissedPeekStrip: View {
-    private static let period: TimeInterval = 3
+    private static let period: TimeInterval = 4
 
     let model: NotchViewModel
+    let width: CGFloat
     @State private var startedAt = Date()
     @State private var extraTurns = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let records = model.peekHistoryForStrip
+        // A fixed lane keeps the centered label from sliding sideways as entries change length.
+        let lineWidth = max(120, width - 220)
         HStack(spacing: 6) {
             Text("While you were away")
                 .font(.system(size: 11, weight: .semibold))
@@ -225,7 +228,7 @@ private struct MissedPeekStrip: View {
                     let index = (automatic + extraTurns) % records.count
                     let record = records[index]
                     if let module = model.modules.first(where: { $0.moduleID == record.moduleID }) {
-                        MissedPeekLine(record: record, module: module, now: model.snapshotClock ?? timeline.date,
+                        MissedPeekLine(record: record, module: module, width: lineWidth, now: model.snapshotClock ?? timeline.date,
                                        reduceMotion: reduceMotion, position: index + 1, count: records.count,
                                        advance: { extraTurns += 1 }) {
                             model.select(record.moduleID)
@@ -243,6 +246,7 @@ private struct MissedPeekStrip: View {
 private struct MissedPeekLine: View {
     let record: PeekRecord
     let module: any NotchModule
+    let width: CGFloat
     let now: Date
     let reduceMotion: Bool
     let position: Int
@@ -258,22 +262,24 @@ private struct MissedPeekLine: View {
                 Image(systemName: module.symbol)
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(.white.opacity(isHovered ? 0.75 : 0.6))
+                    .contentTransition(.opacity)
                 Text(record.text)
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.white.opacity(isHovered ? 0.9 : 0.75))
                     .lineLimit(1)
                     .truncationMode(.tail)
+                    .contentTransition(.opacity)
                 Text(ago)
                     .font(.system(size: 11).monospacedDigit())
                     .foregroundStyle(.white.opacity(isHovered ? 0.65 : 0.55))
                     .lineLimit(1)
                     .fixedSize()
+                    .contentTransition(.opacity)
             }
+            .frame(width: width, alignment: .leading)
             .padding(.vertical, 3)
             .contentShape(Rectangle())
-            .id(record.id)
-            .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 3)))
-            .animation(.easeInOut(duration: reduceMotion ? 0.15 : 0.3), value: record.id)
+            .animation(.easeInOut(duration: reduceMotion ? 0.15 : 0.25), value: record.id)
         }
         .buttonStyle(PressableStyle())
         .onHover { isHovered = $0 }
