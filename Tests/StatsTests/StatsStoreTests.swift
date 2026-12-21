@@ -474,4 +474,16 @@ struct StatsStoreTests {
         #expect(url.lastPathComponent == "statistics.sqlite")
         #expect(url.deletingLastPathComponent().lastPathComponent == "PancakeNotch")
     }
+
+    @Test func sharedDataFolderIsTightened() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "StatsTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true,
+                                                attributes: [.posixPermissions: 0o755])
+
+        StatsStore.makePrivateFolder(folder)
+
+        let permissions = try FileManager.default.attributesOfItem(atPath: folder.path)[.posixPermissions] as? Int
+        #expect(permissions == 0o700)
+    }
 }

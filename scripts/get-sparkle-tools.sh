@@ -5,8 +5,8 @@
 set -euo pipefail
 
 OUT="${1:?usage: scripts/get-sparkle-tools.sh <folder>}"
-VERSION="2.10.0" # keep in step with Package.swift
-SHA256="c2bf58aa8387266ac179357b1415d6f2635f044da8be41042af32425dae6da0c"
+VERSION="2.11.0" # keep in step with Package.swift
+SHA256="34940e60a4f8a0b1c3bcbb8a6ecc15a0708b55d0b667e9a3bfc732df354bb89e"
 
 mkdir -p "$OUT"
 ARCHIVE="$OUT/Sparkle-$VERSION.tar.xz"

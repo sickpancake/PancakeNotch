@@ -32,10 +32,16 @@ public final class StatsStore: Sendable {
         #endif
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let folder = support.appending(path: "PancakeNotch", directoryHint: .isDirectory)
-        // Only this user may look inside: it holds statistics and AI Usage history.
+        makePrivateFolder(folder)
+        return folder.appending(path: "statistics.sqlite", directoryHint: .notDirectory)
+    }
+
+    /// Only this user may look inside PancakeNotch's data: statistics, AI Usage, Shelf items and notes.
+    static func makePrivateFolder(_ folder: URL) {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true,
                                                  attributes: [.posixPermissions: 0o700])
-        return folder.appending(path: "statistics.sqlite", directoryHint: .notDirectory)
+        // Older versions left the folder world-readable; creating it again doesn't tighten it.
+        try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
     }
 
     /// - Parameters:

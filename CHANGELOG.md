@@ -5,6 +5,8 @@ so write them for people using the app: short, plain, no code talk.
 
 ## Unreleased
 
+- **PancakeNotch's data folder is private.** Shelf items, notes and usage history are readable only by your user account, including folders made by older versions.
+- **Safer updates.** The update system includes Sparkle's latest security fixes.
 - **Module right-click menus match the notch.** Right-click a module tab or Library tile for the same black PancakeNotch menu style as the Shelf, with arrow-key and VoiceOver support.
 - **Clipboard on Home.** Add a Clipboard widget to Home to copy a recent text, link or image again in one click, pin it, or keep it on the Shelf.
 - **Turn Home pages with ←/→.** On a multi-page Home, the left and right arrow keys move between pages before continuing on to the Library or modules.

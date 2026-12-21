@@ -18,7 +18,7 @@ let package = Package(
     ],
     dependencies: [
         // Automatic updates (ADR-0003, ADR-0005).
-        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.0"),
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.0"),
     ],
     targets: [
         .executableTarget(
