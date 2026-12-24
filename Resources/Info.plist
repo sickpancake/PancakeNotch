@@ -49,6 +49,8 @@
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>PancakeNotch reads linked AI accounts and their quotas from a usage hub you connect on your local network.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>PancakeNotch shows today's events and meeting links in the notch and saves events you add to your calendars.</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Only if macOS stops sharing what's playing: PancakeNotch then asks Music and Spotify directly, to show and control the song in the notch.</string>
 	<key>NSDesktopFolderUsageDescription</key>

@@ -5,6 +5,7 @@ so write them for people using the app: short, plain, no code talk.
 
 ## Unreleased
 
+- **Connect Apple Calendar.** See today's events in the notch, join calls and add events to your Mac's calendars. The practice preview still uses samples.
 - **PancakeNotch's data folder is private.** Shelf items, notes and usage history are readable only by your user account, including folders made by older versions.
 - **Safer updates.** The update system includes Sparkle's latest security fixes.
 - **Macs without a notch are in.** On an older MacBook or desktop Mac, PancakeNotch draws a slim virtual notch at the top center of the screen. Keep it there always, or choose On hover in Notch settings so it appears only when you touch the top edge.

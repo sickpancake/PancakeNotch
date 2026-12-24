@@ -119,6 +119,7 @@ final class AppContext {
     let notesSettings: NotesSettings
     let notesStore: NotesStore
     let calendarSettings: CalendarSettings
+    let calendar: CalendarCenter
     /// GitHub's options, and its pull requests and issues shared with the real notch.
     let githubSettings: GitHubSettings
     let github: GitHubCenter
@@ -159,6 +160,7 @@ final class AppContext {
         notesSettings: NotesSettings,
         notesStore: NotesStore,
         calendarSettings: CalendarSettings,
+        calendar: CalendarCenter = CalendarCenter(),
         githubSettings: GitHubSettings,
         github: GitHubCenter,
         makeLiveModules: @escaping () -> [any NotchModule],
@@ -192,6 +194,7 @@ final class AppContext {
         self.notesSettings = notesSettings
         self.notesStore = notesStore
         self.calendarSettings = calendarSettings
+        self.calendar = calendar
         self.githubSettings = githubSettings
         self.github = github
         self.makeLiveModules = makeLiveModules

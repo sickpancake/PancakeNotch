@@ -77,6 +77,7 @@ struct ModuleCard<Settings: View>: View {
     let moduleID: String
     let practice: PracticeKind
     var resetExampleRequest = 0
+    var primaryAction: (title: String, run: () -> Void)? = nil
     let summary: String
     let points: [String]
     let inactiveHint: String
@@ -114,6 +115,7 @@ struct ModuleCard<Settings: View>: View {
                 points: points,
                 learnTitle: String(localized: "Try it"),
                 learnHint: learnHint,
+                primaryAction: isOn ? primaryAction : nil,
                 isOn: Binding(get: { isOn }, set: { value in withAnimation(animation) { context.setEnabled(moduleID, value) } }),
                 learn: learn
             )

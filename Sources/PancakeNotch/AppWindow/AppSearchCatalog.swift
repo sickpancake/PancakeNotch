@@ -324,6 +324,10 @@ enum AppSearchCatalog {
             moduleSetting("keepAwake.reopen", String(localized: "If PancakeNotch quits"),
                           String(localized: "restart, relaunch, crash, remember", comment: "Search words")),
 
+            moduleSetting("calendar.connect", String(localized: "Apple Calendar"),
+                          String(localized: "connect calendar, full access", comment: "Search words")),
+            moduleSetting("calendar.add", String(localized: "Add event"),
+                          String(localized: "save event, meeting link", comment: "Search words"), landsOn: "calendar.connect"),
             moduleSetting("calendar.practice", String(localized: "Practice day"),
                           String(localized: "restart practice day, sample calendar, design sync", comment: "Search words")),
 

@@ -31,15 +31,29 @@ struct CalendarView: View {
 
     var body: some View {
         let center = module.center
-        let events = Array(center.agenda.prefix(CalendarLayout.shown))
+        let events = center.agenda
         VStack(spacing: 0) {
             band
                 .frame(height: layout.bandHeight)
                 .padding(.horizontal, CalendarLayout.sidePadding)
             Group {
                 if events.isEmpty {
-                    CalendarEmpty(isConnected: center.isConnected)
+                    CalendarEmpty(module: module)
                         .transition(.opacity)
+                } else if events.count > CalendarLayout.shown {
+                    let width = (layout.body.width - 2 * CalendarLayout.sidePadding - 2 * CalendarLayout.cardSpacing) / 3
+                    ScrollViewReader { proxy in
+                        ScrollView(.horizontal) {
+                            LazyHStack(spacing: CalendarLayout.cardSpacing) {
+                                ForEach(events) { event in
+                                    CalendarCard(module: module, event: event).frame(width: width)
+                                }
+                            }
+                        }
+                        .onChange(of: center.phase.event?.id, initial: true) { _, id in
+                            if let id { proxy.scrollTo(id, anchor: .leading) }
+                        }
+                    }
                 } else {
                     HStack(spacing: CalendarLayout.cardSpacing) {
                         ForEach(events) { event in
@@ -84,6 +98,12 @@ struct CalendarView: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text("\(count) events left today"))
                 }
+                if module.center.isConnected, !module.center.isPractice, let notch = module.notch, notch.openAppPage != nil {
+                    NotchRoundButton(symbol: "plus", label: String(localized: "Add Event"), size: 24) {
+                        notch.openModuleCard(module.moduleID)
+                    }
+                    .padding(.leading, 8)
+                }
             }
             .notchBandRightSide(width: layout.bandSideWidth)
         }
@@ -92,9 +112,10 @@ struct CalendarView: View {
 
 /// Nothing to show: no calendar feeds it yet, or the day is done.
 private struct CalendarEmpty: View {
-    let isConnected: Bool
+    let module: CalendarModule
 
     var body: some View {
+        let isConnected = module.center.isConnected
         VStack(spacing: 4) {
             Image(systemName: isConnected ? "calendar.badge.checkmark" : "calendar")
                 .font(.system(size: 18, weight: .medium))
@@ -104,15 +125,20 @@ private struct CalendarEmpty: View {
             Text(isConnected ? String(localized: "Nothing left today", comment: "Calendar: no more events")
                  : String(localized: "No calendar connected yet", comment: "Calendar: nothing feeds it"))
                 .font(.system(size: 13, weight: .semibold))
-            Text(isConnected ? String(localized: "Your next event shows here.", comment: "Calendar: no more events")
-                 : String(localized: "Your Mac's calendars come in a later update. Try the practice copy under Modules.", comment: "Calendar: nothing feeds it"))
-                .font(.system(size: 11))
-                .foregroundStyle(.white.opacity(0.55))
-                .multilineTextAlignment(.center)
-                .lineLimit(2)
+            if !isConnected, let notch = module.notch, notch.openAppPage != nil, !module.center.isPractice {
+                NotchPill(title: String(localized: "Connect Apple Calendar"), prominent: true) {
+                    notch.openModuleCard(module.moduleID)
+                }
+            } else {
+                Text(isConnected ? String(localized: "Your next event shows here.") : String(localized: "Connect Apple Calendar under Modules → Calendar."))
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white.opacity(0.55))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
     }
 }
 
@@ -166,7 +192,7 @@ private struct CalendarCard: View {
                             }
                         }
                         .accessibilityLabel(Text(CalendarText.join(link)))
-                        .accessibilityHint(Text("A practice call: nothing opens"))
+                        .accessibilityHint(center.isPractice ? Text("A practice call: nothing opens") : Text("Opens the meeting link"))
                         .transition(.opacity)
                     }
                     if waits {

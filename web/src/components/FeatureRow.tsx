@@ -16,7 +16,7 @@ const FEATURES: Feature[] = [
   { title: 'Library', line: 'Every module in one place, a swipe from Home. Search, star favorites, open any one.', art: <LibraryArt /> },
   { title: 'Notes', line: 'Jot things down right in the notch. Pin, search with ⌘F, or send one to the Shelf.', art: <NotesArt /> },
   { title: 'Shelf', line: 'Drop files at the top edge, paste them, search clipboard history, and see when items clear.', art: <ShelfArt />, fresh: true },
-  { title: 'Calendar', line: 'A practice preview: a countdown, meeting reminders and a sample agenda. It starts off.', art: <CalendarArt />, fresh: true },
+  { title: 'Calendar', line: 'Connect Apple Calendar to see your day, add events and join meetings from the notch.', art: <CalendarArt />, fresh: true },
   { title: 'Convert', line: 'Turn pictures, PDFs, sound and video into another format in one click.', art: <ConvertArt /> },
   { title: 'Timers and Stopwatch', line: 'Name several timers or keep laps. The one ending soonest shows its name beside the notch.', art: <TimerArt />, top: true },
   { title: 'Keep Awake', line: 'Keep your Mac and its screen awake while your agents work. Battery warnings can appear in full screen.', art: <KeepAwakeArt />, fresh: true },

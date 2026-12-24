@@ -1,4 +1,5 @@
 @testable import CalendarCore
+import EventKit
 import Foundation
 import NotchCore
 import Testing
@@ -64,13 +65,126 @@ struct CalendarCenterTests {
         #expect(center.phase == .idle)
     }
 
-    /// Only a practice copy can be joined: nothing real is ever marked or opened.
-    @Test func joinDoesNothingOutsidePractice() {
+    @Test func disconnectedAgendaCannotOpenALink() {
         let call = event("call", in: 5)
         let center = CalendarCenter(events: [call], now: { [clock] in clock.now })
         center.join(call)
         #expect(center.joined.isEmpty)
         #expect(center.phase == .soon(call))
+    }
+
+    @MainActor
+    final class Source: CalendarSource {
+        var access = EKAuthorizationStatus.notDetermined
+        var requests = 0
+        var dates: [DateInterval] = []
+        var saved: [CalendarEvent] = []
+
+        func requestAccess() async throws {
+            requests += 1
+            access = .fullAccess
+        }
+
+        func day(_ interval: DateInterval, excluding hidden: Set<String>) async -> CalendarDay {
+            dates.append(interval)
+            return CalendarDay(calendars: [CalendarChoice(id: "work", name: "Work", writable: true),
+                                           CalendarChoice(id: "other", name: "Read only", writable: false)],
+                               events: hidden.contains("work") ? [] : saved)
+        }
+
+        func add(title: String, start: Date, end: Date, url: URL?, calendarID: String) async throws {
+            saved.append(CalendarEvent(id: calendarID, title: title, start: start, end: end,
+                                       link: MeetingLink.find(in: [url?.absoluteString])))
+        }
+    }
+
+    @Test func liveAgendaConnectsSavesJoinsAndClears() async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = CalendarSettings(defaults: defaults)
+        let source = Source()
+        let center = CalendarCenter(now: { [clock] in clock.now })
+        settings.isEnabled = true
+        center.start(settings: settings, source: source)
+        defer { center.stop() }
+        #expect(source.requests == 0 && source.dates.isEmpty && !center.isConnected)
+        await center.connect()
+        await center.loading?.value
+        #expect(source.requests == 1 && center.isConnected && center.agenda.isEmpty)
+        let call = event("work", in: 2)
+        try await center.add(title: " work ", start: call.start, end: call.end, link: call.link, calendarID: "work")
+        await center.loading?.value
+        #expect(source.saved == [call])
+        #expect(center.phase == .soon(call))
+        var opened: [URL] = []
+        center.openMeeting = { opened.append($0); return false }
+        center.join(call)
+        #expect(center.joined.isEmpty)
+        center.openMeeting = { opened.append($0); return true }
+        center.join(call)
+        center.join(call)
+        #expect(opened == [call.link?.url, call.link?.url].compactMap { $0 })
+        #expect(center.joined == ["work"] && center.phase == .idle)
+        settings.hiddenIDs = ["work"]
+        #expect(CalendarSettings(defaults: defaults).hiddenIDs == ["work"])
+        center.reload()
+        await center.loading?.value
+        #expect(center.agenda.isEmpty)
+        settings.hiddenIDs = []
+        NotificationCenter.default.post(name: .EKEventStoreChanged, object: nil)
+        await center.loading?.value
+        #expect(center.agenda == [call])
+        source.access = .denied
+        center.reload()
+        #expect(center.needsSettings && !center.isConnected && center.agenda.isEmpty && center.calendars.isEmpty)
+        center.join(call)
+        #expect(opened.count == 2)
+    }
+
+    @Test func liveAgendaValidatesWritesAndRefreshesEmptyDays() async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = CalendarSettings(defaults: defaults)
+        settings.isEnabled = true
+        let source = Source()
+        source.access = .fullAccess
+        let center = CalendarCenter(now: { [clock] in clock.now })
+        center.start(settings: settings, source: source)
+        await center.loading?.value
+        #expect(source.requests == 0)
+        for (title, duration, id) in [(" ", 60.0, "work"), ("Call", 0, "work"), ("Call", 60, "other")] {
+            await #expect(throws: CocoaError.self) {
+                try await center.add(title: title, start: clock.now, end: clock.now + duration, link: nil, calendarID: id)
+            }
+        }
+        #expect(source.saved.isEmpty)
+        clock.advance(1440)
+        center.timeMayHaveJumped()
+        await center.loading?.value
+        #expect(source.dates.first != source.dates.last)
+        source.saved = [event("call", in: 3)]
+        center.reload()
+        center.stop()
+        await center.loading?.value
+        #expect(!center.isConnected && center.calendars.isEmpty && center.agenda.isEmpty)
+    }
+
+    @Test func practiceCannotRequestAccessOrOpenCalls() async throws {
+        let source = Source()
+        let center = CalendarCenter.practice()
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = CalendarSettings(defaults: defaults)
+        settings.isEnabled = true
+        center.start(settings: settings, source: source)
+        await center.connect()
+        center.openMeeting = { _ in Issue.record("Practice opened a link"); return true }
+        center.join(try #require(center.agenda.first))
+        #expect(source.requests == 0 && source.dates.isEmpty && center.joined == ["practice.sync"])
+        center.stop()
     }
 
     @Test func notNowStopsTheWaitButKeepsTheEvent() {
@@ -149,7 +263,7 @@ struct MeetingLinkTests {
 
     @Test(arguments: [
         "https://zoom.us/pricing", "http://zoom.us/j/123", "https://zoom.us.evil.example/j/123", "https://notzoom.us/j/123",
-        "https://meet.google.com/", "https://example.com/meet.google.com/abc", "Room 4", "",
+        "https://meet.google.com/", "https://example.com/meet.google.com/abc", "https://name@zoom.us/j/1", "Room 4", "",
     ])
     func ignores(_ text: String) {
         #expect(MeetingLink.find(in: [text]) == nil)

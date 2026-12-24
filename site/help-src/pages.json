@@ -41,7 +41,7 @@
       "title": "Calendar",
       "blurb": "Practice meetings, reminders and Join in the notch.",
       "pages": [
-        { "slug": "overview", "id": "calendar", "title": "Calendar practice preview", "description": "Count down sample meetings and try Join without opening a call." }
+        { "slug": "overview", "id": "calendar", "title": "Connect Apple Calendar", "description": "Choose calendars, add events and join meetings from the notch." }
       ]
     },
     {
