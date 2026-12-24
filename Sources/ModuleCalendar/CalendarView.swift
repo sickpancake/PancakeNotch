@@ -176,7 +176,7 @@ private struct CalendarCard: View {
             if let link = event.link {
                 HStack(spacing: 6) {
                     if center.joined.contains(event.id) {
-                        Label(String(localized: "Joined", comment: "Practice meeting status"), systemImage: "checkmark")
+                        Label(CalendarText.joined(isPractice: center.isPractice), systemImage: "checkmark")
                             .font(.system(size: 11.5, weight: .semibold))
                             .frame(height: 24)
                             .accessibilityHidden(true) // The event's spoken title includes this status.

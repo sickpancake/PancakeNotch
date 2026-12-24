@@ -42,6 +42,11 @@ enum CalendarText {
         String(localized: "Join \(link.provider.name)", comment: "Calendar: join the video call, e.g. Join Zoom")
     }
 
+    static func joined(isPractice: Bool) -> String {
+        isPractice ? String(localized: "Joined", comment: "Calendar practice meeting status")
+            : String(localized: "Link opened", comment: "Calendar: the meeting link opened but attendance is unknown")
+    }
+
     /// The strip's words and what VoiceOver says, for an event about to start or one that waits.
     static func strip(_ phase: CalendarPhase) -> (title: String, detail: String, spoken: String)? {
         switch phase {
@@ -68,7 +73,7 @@ enum CalendarText {
     static func spoken(_ event: CalendarEvent, _ center: CalendarCenter) -> String {
         var parts = [event.title, center.isNow(event) ? String(localized: "now", comment: "Calendar: the event is on now") + ", " + range(event) : range(event)]
         if let location = event.location, !location.isEmpty { parts.append(location) }
-        if center.joined.contains(event.id) { parts.append(String(localized: "Joined", comment: "Calendar: you joined this call")) }
+        if center.joined.contains(event.id) { parts.append(joined(isPractice: center.isPractice)) }
         return parts.joined(separator: ", ")
     }
 
