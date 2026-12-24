@@ -24,8 +24,9 @@ actor AppleCalendarStore: CalendarSource {
 
     nonisolated var access: EKAuthorizationStatus { EKEventStore.authorizationStatus(for: .event) }
 
-    func requestAccess() async throws {
-        _ = try await store.requestFullAccessToEvents()
+    nonisolated func requestAccess() async throws {
+        // Permission is app-wide. Keep the actor's store out of the async prompt.
+        _ = try await EKEventStore().requestFullAccessToEvents()
     }
 
     func day(_ interval: DateInterval, excluding hidden: Set<String>) -> CalendarDay {
