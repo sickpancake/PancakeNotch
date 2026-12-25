@@ -1,4 +1,5 @@
 import AppKit
+import EventKit
 import Observation
 
 /// Where the next event stands, which decides what the notch shows beside itself.
@@ -20,8 +21,7 @@ public enum CalendarPhase: Equatable, Sendable {
     }
 }
 
-/// The day's events and where the next one stands. It never reads a calendar itself: whoever owns it hands
-/// it events with `setEvents` (practice data today). It sleeps until the next moment something changes
+/// The day's events and where the next one stands. It sleeps until the next moment something changes
 /// (ten minutes before, each minute after that, the start, the end), so nothing polls.
 @MainActor
 @Observable
@@ -46,6 +46,14 @@ public final class CalendarCenter {
     public var isConnected: Bool
     /// A practice copy: every upcoming event shows, also past midnight, and Join opens nothing.
     public let isPractice: Bool
+    public private(set) var calendars: [CalendarChoice] = []
+    public private(set) var needsSettings = false
+    public private(set) var requesting = false
+    public private(set) var accessError: String?
+    @ObservationIgnored private var source: (any CalendarSource)?
+    @ObservationIgnored private var settings: CalendarSettings?
+    @ObservationIgnored private(set) var loading: Task<Void, Never>?
+    @ObservationIgnored var openMeeting: (URL) -> Bool = { NSWorkspace.shared.open($0) }
 
     /// A joined event changes from upcoming to current without changing the countdown phase.
     private var lastRefresh: Date = .distantPast
@@ -57,7 +65,7 @@ public final class CalendarCenter {
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var observers: [(NotificationCenter, any NSObjectProtocol)] = []
 
-    public init(events: [CalendarEvent] = [], isPractice: Bool = false, calendar: Calendar = .current,
+    public init(events: [CalendarEvent] = [], isPractice: Bool = false, calendar: Calendar = .autoupdatingCurrent,
                 now: @escaping () -> Date = Date.init) {
         self.isPractice = isPractice
         isConnected = isPractice || !events.isEmpty
@@ -68,16 +76,89 @@ public final class CalendarCenter {
 
     public var now: Date { clock() }
 
+    /// Only the real notch starts a source. Restoring the module never requests permission.
+    public func start(settings: CalendarSettings) {
+        start(settings: settings, source: AppleCalendarStore())
+    }
+
+    func start(settings: CalendarSettings, source: any CalendarSource) {
+        guard !isPractice, settings.isEnabled, self.source == nil else { return }
+        self.settings = settings
+        self.source = source
+        start()
+        reload()
+        for name in [Notification.Name.EKEventStoreChanged, NSApplication.didBecomeActiveNotification] {
+            observe(name) { $0.reload() }
+        }
+    }
+
+    public func connect() async {
+        guard let source, settings?.isEnabled == true, !requesting else { return }
+        if needsSettings {
+            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")!)
+            return
+        }
+        requesting = true
+        defer { requesting = false }
+        accessError = nil
+        do {
+            try await source.requestAccess()
+        } catch {
+            accessError = String(localized: "Couldn't connect to Calendar. Try again.")
+        }
+        reload()
+    }
+
+    public func reload() {
+        guard let source, let settings, settings.isEnabled else { return }
+        loading?.cancel()
+        let status = source.access
+        needsSettings = status == .denied || status == .restricted || status == .writeOnly
+        guard status == .fullAccess, let today = calendar.dateInterval(of: .day, for: now) else {
+            isConnected = false
+            calendars = []
+            setEvents([])
+            return
+        }
+        accessError = nil
+        let hidden = settings.hiddenIDs
+        // Early tomorrow too, so a meeting just after midnight gets its whole countdown.
+        let span = DateInterval(start: today.start, end: today.end + Self.leadTime)
+        loading = Task { [weak self] in
+            guard !Task.isCancelled else { return }
+            let day = await source.day(span, excluding: hidden)
+            guard let self, !Task.isCancelled, settings.isEnabled else { return }
+            guard source.access == .fullAccess else { reload(); return }
+            isConnected = true
+            calendars = day.calendars
+            setEvents(day.events)
+        }
+    }
+
+    public func add(title: String, start: Date, end: Date, calendarID: String) async throws {
+        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let source, settings?.isEnabled == true, source.access == .fullAccess, !title.isEmpty, end > start,
+              calendars.contains(where: { $0.id == calendarID && $0.writable }) else {
+            throw CocoaError(.validationMissingMandatoryProperty)
+        }
+        try await source.add(title: title, start: start, end: end, calendarID: calendarID)
+        reload()
+    }
+
     /// Follows wakes and clock changes, which move every "in 9 min".
     public func start() {
-        guard observers.isEmpty, isConnected else { return }
+        guard observers.isEmpty, isConnected || source != nil else { return }
         refresh()
-        let workspace = NSWorkspace.shared.notificationCenter
-        observers.append((workspace, workspace.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.timeMayHaveJumped() }
-        }))
-        observers.append((NotificationCenter.default, NotificationCenter.default.addObserver(forName: .NSSystemClockDidChange, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.timeMayHaveJumped() }
+        observe(NSWorkspace.didWakeNotification, in: NSWorkspace.shared.notificationCenter) { $0.timeMayHaveJumped() }
+        for name in [Notification.Name.NSSystemClockDidChange, .NSSystemTimeZoneDidChange, .NSCalendarDayChanged] {
+            observe(name) { $0.timeMayHaveJumped() }
+        }
+    }
+
+    private func observe(_ name: Notification.Name, in center: NotificationCenter = .default,
+                         action: @escaping @MainActor (CalendarCenter) -> Void) {
+        observers.append((center, center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { if let self { action(self) } }
         }))
     }
 
@@ -85,26 +166,35 @@ public final class CalendarCenter {
         for (center, observer) in observers { center.removeObserver(observer) }
         observers = []
         task?.cancel()
+        loading?.cancel()
+        if source != nil {
+            source = nil
+            settings = nil
+            isConnected = false
+            calendars = []
+            accessError = nil
+            setEvents([])
+        }
     }
 
     public func timeMayHaveJumped() {
         clockEpoch += 1
         refresh()
+        reload()
     }
 
     /// Replaces the events (a new day's, or the calendar changed).
     public func setEvents(_ events: [CalendarEvent]) {
         self.events = events.filter { !$0.isDeclined && $0.end > $0.start }.sorted { ($0.start, $0.id) < ($1.start, $1.id) }
-        let ids = Set(self.events.map(\.id))
-        joined.formIntersection(ids)
-        dismissed.formIntersection(ids)
+        // Join and Not Now are kept: an event can leave for a while (calendar hidden, module off).
         refresh()
     }
 
-    /// Practice only: record the choice locally, never pass a meeting URL to an opener.
+    /// Only a current agenda entry can open a link. Practice never leaves the app.
     public func join(_ event: CalendarEvent) {
-        guard isPractice, event.link != nil, event.end > now, agenda.contains(event),
-              joined.insert(event.id).inserted else { return }
+        guard let link = event.link, event.end > now, agenda.contains(event), !joined.contains(event.id) else { return }
+        guard isPractice || (settings?.isEnabled == true && source?.access == .fullAccess && openMeeting(link.url)) else { return }
+        joined.insert(event.id)
         refresh()
     }
 
@@ -133,7 +223,10 @@ public final class CalendarCenter {
         let moment = now
         lastRefresh = moment
         let dayEnd = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: moment)) ?? .distantFuture
-        let agenda = events.filter { $0.end > moment && (isPractice || $0.start < dayEnd) }
+        // Tomorrow's timed events join once their countdown begins.
+        let agenda = events.filter {
+            $0.end > moment && (isPractice || $0.start < dayEnd || !$0.isAllDay && $0.start <= moment + Self.leadTime)
+        }
         let phase = Self.phase(agenda, handled: joined.union(dismissed), at: moment)
         var minutes: Int?
         if case .soon(let event) = phase { minutes = Self.minutes(until: event.start, at: moment) }
@@ -141,7 +234,8 @@ public final class CalendarCenter {
         if agenda != self.agenda { self.agenda = agenda }
         if phase != self.phase { self.phase = phase }
         if minutes != minutesLeft { minutesLeft = minutes }
-        schedule(Self.nextChange(agenda, dayEnd: isPractice || events.isEmpty ? nil : dayEnd, after: moment))
+        schedule(Self.nextChange(events.filter { $0.end > moment }, dayEnd: isPractice || events.isEmpty ? nil : dayEnd,
+                                 after: moment))
     }
 
     static func minutes(until start: Date, at now: Date) -> Int {

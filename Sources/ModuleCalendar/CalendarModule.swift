@@ -6,7 +6,7 @@ import SwiftUI
 
 /// Calendar in the notch (issue #61): from ten minutes before the next event a countdown ring sits beside
 /// the notch, a strip says so a minute before, and a call that started without you waits there until you
-/// join or dismiss it. Its page shows what's left today, side by side, with Join.
+/// join or dismiss it. Its page shows the next event with Join, and what's left today.
 @MainActor
 @Observable
 public final class CalendarModule: NotchModule {
@@ -68,6 +68,8 @@ public final class CalendarModule: NotchModule {
     }
 
     public func notchDidOpen() {
+        // macOS may not say when calendar access changed: look again when the page shows.
+        center.reload()
         // The page shows it: nothing left to tell.
         if notch?.selectedModule === self { stripPending = false }
     }

@@ -275,6 +275,11 @@ extension AppWindowController {
             .background(AppPalette.background)
         try render("modules-shelf-settings", rootView: shelfSettingsOpen.appWindowStyle(), size: CGSize(width: 1000, height: 2600))
 
+        let calendarCard = CalendarModuleCard(context: context, showsSettings: .constant(false), learn: {})
+            .padding(24)
+            .background(AppPalette.background)
+        try render("calendar-card", rootView: calendarCard.appWindowStyle(), size: CGSize(width: 780, height: 640))
+
         // Agents and AI Usage switched on: both modules with their settings open, the lessons, the
         // Statistics section and Help. Their practice centers show pretend threads and accounts.
         agentsSettings.agentsEnabled = true
