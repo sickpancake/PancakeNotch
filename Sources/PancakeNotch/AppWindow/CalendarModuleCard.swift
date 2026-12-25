@@ -6,7 +6,6 @@ struct CalendarModuleCard: View {
     let context: AppContext
     @Binding var showsSettings: Bool
     let learn: () -> Void
-    @State private var resetRequest = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var center: CalendarCenter { context.calendar }
@@ -17,9 +16,9 @@ struct CalendarModuleCard: View {
     }
 
     private var summary: String {
-        if center.isConnected { return String(localized: "Connected to Apple Calendar. Choose which calendars appear in the notch under Settings.") }
+        if center.isConnected { return String(localized: "Connected to Apple Calendar.") }
         if center.needsSettings { return String(localized: "Allow Full Access for PancakeNotch in System Settings → Privacy & Security → Calendars.") }
-        return center.accessError ?? String(localized: "Connect Apple Calendar to see today's events in the notch. macOS asks for Full Access so you can see and add events.")
+        return center.accessError ?? String(localized: "See today's events in the notch. Your Mac asks for Full Access, so you can see and add events.")
     }
 
     private func connect() {
@@ -33,10 +32,8 @@ struct CalendarModuleCard: View {
     }
 
     private let points = [
-        String(localized: "A ring beside the notch counts down the last ten minutes before a meeting"),
-        String(localized: "A heads-up under the notch one minute before"),
-        String(localized: "Join Zoom, Meet, Teams, FaceTime and Webex calls from the notch"),
-        String(localized: "What's left today side by side, and Next Event and Agenda widgets for Home"),
+        String(localized: "Counts down the last 10 minutes to a meeting"),
+        String(localized: "Joins video calls in one click"),
     ]
 
     var body: some View {
@@ -44,12 +41,11 @@ struct CalendarModuleCard: View {
             context: context,
             moduleID: "calendar",
             practice: .calendar,
-            resetExampleRequest: resetRequest,
             primaryAction: primaryAction,
             summary: summary,
             points: points,
             inactiveHint: String(localized: "Turn on Calendar to connect your Mac's calendars or try a sample day."),
-            activeHint: String(localized: "This preview uses sample events. Hover here to try Join without opening a call."),
+            activeHint: String(localized: "Sample events. Hover the notch to try it."),
             learnHint: String(localized: "Opens a hands-on Calendar lesson on the Learn page."),
             showsSettings: $showsSettings,
             learn: learn
@@ -58,37 +54,37 @@ struct CalendarModuleCard: View {
                 if center.isConnected {
                     CalendarEventForm(center: center, settings: context.calendarSettings)
                         .searchTarget("calendar.connect")
-                    ForEach(center.calendars) { calendar in
-                        SettingsRow(title: calendar.name) {
-                            Toggle(calendar.name, isOn: Binding(
-                                get: { !context.calendarSettings.hiddenIDs.contains(calendar.id) },
-                                set: { visible in
-                                    if visible { context.calendarSettings.hiddenIDs.remove(calendar.id) }
-                                    else { context.calendarSettings.hiddenIDs.insert(calendar.id) }
-                                    center.reload()
-                                }
-                            ))
-                            .labelsHidden()
-                            .accessibilityHint(Text("Show events from this calendar in the notch."))
+                    VStack(alignment: .leading, spacing: 12) {
+                        SettingsRowLabel(title: String(localized: "Calendars in the notch"))
+                        ForEach(center.calendars) { calendar in
+                            HStack(spacing: 24) {
+                                Text(calendar.name)
+                                    .font(.app(size: 13.5))
+                                    .foregroundStyle(AppPalette.secondaryText)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .accessibilityHidden(true)
+                                Toggle(calendar.name, isOn: Binding(
+                                    get: { !context.calendarSettings.hiddenIDs.contains(calendar.id) },
+                                    set: { visible in
+                                        if visible { context.calendarSettings.hiddenIDs.remove(calendar.id) }
+                                        else { context.calendarSettings.hiddenIDs.insert(calendar.id) }
+                                        center.reload()
+                                    }
+                                ))
+                                .labelsHidden()
+                                .accessibilityHint(Text("Show events from this calendar in the notch."))
+                            }
                         }
                     }
+                    .settingsRowPadding()
                 } else {
                     SettingsRow(title: String(localized: "Apple Calendar"), subtitle: summary) {
                         Button(connectTitle, action: connect).disabled(center.requesting)
                     }
                     .searchTarget("calendar.connect")
                 }
-                SettingsRow(
-                    title: String(localized: "Practice day"),
-                    subtitle: String(localized: "Start again with Design sync in two minutes. Your calendars stay untouched.")
-                ) {
-                    Button(String(localized: "Restart")) {
-                        resetRequest += 1
-                        showsSettings = false
-                    }
-                    .accessibilityLabel(Text("Restart practice day"))
-                }
-                .searchTarget("calendar.practice")
             }
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: center.isConnected)
         }
@@ -96,13 +92,13 @@ struct CalendarModuleCard: View {
     }
 }
 
+/// Title, start, length: the rest of an event is Apple Calendar's job.
 private struct CalendarEventForm: View {
     let center: CalendarCenter
     let settings: CalendarSettings
     @State private var title = ""
-    @State private var address = ""
     @State private var start: Date
-    @State private var end: Date
+    @State private var minutes = 30
     @State private var selectedID: String?
     @State private var saving = false
     @State private var result: String?
@@ -112,86 +108,129 @@ private struct CalendarEventForm: View {
         self.center = center
         self.settings = settings
         let now = center.now
-        let start = (Calendar.current.dateInterval(of: .minute, for: now)?.start ?? now) + 600
-        _start = State(initialValue: start)
-        _end = State(initialValue: start + 1800)
+        _start = State(initialValue: (Calendar.current.dateInterval(of: .minute, for: now)?.start ?? now) + 600)
     }
 
     var body: some View {
         let choices = center.calendars.filter(\.writable)
         if let first = choices.first {
-            let id = selectedID ?? choices.first { !settings.hiddenIDs.contains($0.id) }?.id ?? first.id
-            let url = address.trimmingCharacters(in: .whitespacesAndNewlines)
-            let link = url.isEmpty ? nil : MeetingLink.find(in: [url])
-            let problem = validation(id: id, url: url, link: link)
+            // A calendar that went away falls back to one that's still there.
+            let id = choices.first { $0.id == selectedID }?.id ?? choices.first { !settings.hiddenIDs.contains($0.id) }?.id ?? first.id
             VStack(alignment: .leading, spacing: 10) {
-                SettingsRowLabel(title: String(localized: "Add event"), subtitle: String(localized: "Save to Apple Calendar. The notch shows only today's remaining events from calendars switched on below."))
-                HStack {
-                    field(String(localized: "Event title"), text: $title)
-                    MonochromeDropdown(title: String(localized: "Save to calendar"),
-                                       sections: [choices.map { DropdownOption(value: $0.id, label: $0.name) }],
-                                       selection: Binding(get: { id }, set: { selectedID = $0 }), width: 220)
-                }
-                HStack {
-                    DatePicker("Starts", selection: $start)
-                        .onChange(of: start) { old, new in end = new + max(60, end.timeIntervalSince(old)) }
-                    Spacer()
-                    DatePicker("Ends", selection: $end)
-                }
-                .datePickerStyle(.field)
-                .font(.app(size: 12.5))
-                field(String(localized: "Meeting link (optional)"), text: $address)
-                HStack {
-                    if let message = problem ?? result {
-                        Text(message)
-                            .font(.app(size: 12.5, weight: .medium))
-                            .contentTransition(.opacity)
+                SettingsRowLabel(title: String(localized: "Add event"))
+                HStack(spacing: 10) {
+                    titleField
+                    if choices.count > 1 {
+                        MonochromeDropdown(title: String(localized: "Save to calendar"),
+                                           sections: [choices.map { DropdownOption(value: $0.id, label: $0.name) }],
+                                           selection: Binding(get: { id }, set: { selectedID = $0 }), width: 200)
                     }
-                    Spacer()
-                    Button(String(localized: "Save Event")) {
-                        saving = true
-                        result = nil
-                        Task {
-                            defer { saving = false }
-                            do {
-                                try await center.add(title: title, start: start, end: end, link: link, calendarID: id)
-                                title = ""
-                                address = ""
-                                result = String(localized: "Saved to Apple Calendar.")
-                            } catch {
-                                result = String(localized: "Couldn't save the event. Check calendar access and try again.")
-                            }
-                        }
-                    }
-                    .buttonStyle(ProminentPillButtonStyle())
-                    .disabled(problem != nil || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+                HStack(spacing: 10) {
+                    StartField(date: $start)
+                        .fixedSize()
+                        // The system draws its text high and inset: line it up with the other fields.
+                        .padding(EdgeInsets(top: 3, leading: -3, bottom: 0, trailing: -3))
+                        .modifier(FieldBox())
+                    MonochromeDropdown(title: String(localized: "Length"),
+                                       sections: [[15, 30, 45, 60, 90, 120].map { DropdownOption(value: $0, label: Self.length($0)) }],
+                                       selection: $minutes, width: 120)
+                    Spacer(minLength: 0)
+                    Button(String(localized: "Save")) { save(to: id) }
+                        .buttonStyle(ProminentPillButtonStyle())
+                        .accessibilityLabel(Text("Save Event"))
+                        .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+                if let result {
+                    Text(result)
+                        .font(.app(size: 12.5, weight: .medium))
+                        .contentTransition(.opacity)
+                        .transition(.opacity)
                 }
             }
             .disabled(saving)
             .onChange(of: title) { if !title.isEmpty { result = nil } }
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: problem ?? result)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: result)
             .settingsRowPadding()
         } else {
-            SettingsRowLabel(title: String(localized: "Add event"), subtitle: String(localized: "No writable calendar. Create a calendar in Apple Calendar or add an account there to save events."))
+            SettingsRowLabel(title: String(localized: "Add event"), subtitle: String(localized: "Your calendars are read-only. Create one in Apple Calendar to add events."))
                 .settingsRowPadding()
         }
     }
 
-    private func validation(id: String, url: String, link: MeetingLink?) -> String? {
-        if !center.calendars.contains(where: { $0.id == id && $0.writable }) { return String(localized: "Choose a writable calendar.") }
-        if end <= start { return String(localized: "The end must be after the start.") }
-        if !url.isEmpty && link?.url.absoluteString != url { return String(localized: "Use a Zoom, Meet, Teams, FaceTime or Webex HTTPS link.") }
-        return nil
+    private func save(to id: String) {
+        saving = true
+        result = nil
+        Task {
+            defer { saving = false }
+            do {
+                try await center.add(title: title, start: start, end: start + Double(minutes) * 60, calendarID: id)
+                title = ""
+                result = Calendar.current.isDate(start, inSameDayAs: center.now) ? String(localized: "Saved to Apple Calendar.")
+                    : String(localized: "Saved to Apple Calendar. The notch shows it on the day.")
+            } catch {
+                result = String(localized: "Couldn't save the event. Check calendar access and try again.")
+            }
+        }
     }
 
-    private func field(_ label: String, text: Binding<String>) -> some View {
-        TextField(label, text: text)
-            .accessibilityLabel(Text(label))
+    /// "30 min", "1 hr, 30 min".
+    private static func length(_ minutes: Int) -> String {
+        Duration.seconds(minutes * 60).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
+    }
+
+    private var titleField: some View {
+        TextField(String(localized: "Event title"), text: $title)
             .textFieldStyle(.plain)
             .font(.app(size: 13.5, weight: .medium))
+            .modifier(FieldBox())
+    }
+}
+
+/// The box around the form's title and start.
+private struct FieldBox: ViewModifier {
+    func body(content: Content) -> some View {
+        content
             .padding(.horizontal, 10)
             .frame(height: 30)
             .background(AppPalette.hover, in: .rect(cornerRadius: 8, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(AppPalette.hairlineStrong))
+    }
+}
+
+/// The system's date and time field without its own box, which SwiftUI's `DatePicker` can't drop.
+/// Clicking the date shows a month to pick from.
+private struct StartField: NSViewRepresentable {
+    @Binding var date: Date
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeNSView(context: Context) -> NSDatePicker {
+        let picker = NSDatePicker()
+        picker.datePickerStyle = .textField
+        picker.datePickerElements = [.yearMonthDay, .hourMinute]
+        picker.presentsCalendarOverlay = true
+        picker.isBordered = false
+        picker.isBezeled = false
+        picker.drawsBackground = false
+        picker.font = .systemFont(ofSize: 13.5, weight: .medium)
+        picker.setAccessibilityLabel(String(localized: "Starts"))
+        picker.target = context.coordinator
+        picker.action = #selector(Coordinator.changed(_:))
+        return picker
+    }
+
+    func updateNSView(_ picker: NSDatePicker, context: Context) {
+        context.coordinator.date = $date
+        if picker.dateValue != date { picker.dateValue = date }
+        picker.isEnabled = isEnabled
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(date: $date) }
+
+    @MainActor
+    final class Coordinator: NSObject {
+        var date: Binding<Date>
+        init(date: Binding<Date>) { self.date = date }
+        @objc func changed(_ picker: NSDatePicker) { date.wrappedValue = picker.dateValue }
     }
 }

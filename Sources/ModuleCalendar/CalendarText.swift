@@ -27,8 +27,8 @@ enum CalendarText {
         return time(event.start)
     }
 
-    /// A card's top line: "10:00 – 10:30 AM", and for the one that's due "in 2 min · 10:00 AM" or
-    /// "now · until 10:30 AM", short enough for a third of the panel.
+    /// The next event's top line: "10:00 – 10:30 AM", and once it's due "in 2 min · 10:00 AM" or
+    /// "now · until 10:30 AM".
     static func line(_ event: CalendarEvent, _ center: CalendarCenter) -> String {
         if event.isAllDay { return range(event) }
         if center.isNow(event) {
@@ -75,10 +75,5 @@ enum CalendarText {
         if let location = event.location, !location.isEmpty { parts.append(location) }
         if center.joined.contains(event.id) { parts.append(joined(isPractice: center.isPractice)) }
         return parts.joined(separator: ", ")
-    }
-
-    /// "3 left", for the band and the Agenda widget.
-    static func left(_ count: Int) -> String {
-        String(localized: "\(count) left", comment: "Calendar: how many events are left today")
     }
 }

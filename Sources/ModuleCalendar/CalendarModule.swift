@@ -6,7 +6,7 @@ import SwiftUI
 
 /// Calendar in the notch (issue #61): from ten minutes before the next event a countdown ring sits beside
 /// the notch, a strip says so a minute before, and a call that started without you waits there until you
-/// join or dismiss it. Its page shows what's left today, side by side, with Join.
+/// join or dismiss it. Its page shows the next event with Join, and what's left today.
 @MainActor
 @Observable
 public final class CalendarModule: NotchModule {
@@ -65,12 +65,6 @@ public final class CalendarModule: NotchModule {
 
     public func peekView(layout: NotchLayout) -> AnyView? {
         CalendarText.strip(center.phase).map { AnyView(CalendarPeek(text: $0, waits: waitsForYou)) }
-    }
-
-    /// More events than sit side by side scroll sideways, so a swipe over them mustn't switch modules.
-    public func scrollsHorizontally(at point: CGPoint) -> Bool {
-        guard let layout = notch?.layout, center.agenda.count > CalendarLayout.shown else { return false }
-        return point.y >= CalendarLayout(layout).bandHeight
     }
 
     public func notchDidOpen() {

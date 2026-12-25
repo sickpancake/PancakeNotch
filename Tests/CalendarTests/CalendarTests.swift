@@ -1,4 +1,3 @@
-import AppKit
 @testable import CalendarCore
 import EventKit
 import Foundation
@@ -93,9 +92,8 @@ struct CalendarCenterTests {
                                events: hidden.contains("work") ? [] : saved)
         }
 
-        func add(title: String, start: Date, end: Date, url: URL?, calendarID: String) async throws {
-            saved.append(CalendarEvent(id: calendarID, title: title, start: start, end: end,
-                                       link: MeetingLink.find(in: [url?.absoluteString])))
+        func add(title: String, start: Date, end: Date, calendarID: String) async throws {
+            saved.append(CalendarEvent(id: calendarID, title: title, start: start, end: end))
         }
     }
 
@@ -114,9 +112,12 @@ struct CalendarCenterTests {
         await center.loading?.value
         #expect(source.requests == 1 && center.isConnected && center.agenda.isEmpty)
         let call = event("work", in: 2)
-        try await center.add(title: " work ", start: call.start, end: call.end, link: call.link, calendarID: "work")
+        try await center.add(title: " work ", start: call.start, end: call.end, calendarID: "work")
         await center.loading?.value
-        #expect(source.saved == [call])
+        #expect(source.saved == [event("work", in: 2, link: false)])
+        source.saved = [call]
+        center.reload()
+        await center.loading?.value
         #expect(center.phase == .soon(call))
         var opened: [URL] = []
         center.openMeeting = { opened.append($0); return false }
@@ -160,7 +161,7 @@ struct CalendarCenterTests {
         #expect(source.dates.last?.end == today.end + CalendarCenter.leadTime)
         for (title, duration, id) in [(" ", 60.0, "work"), ("Call", 0, "work"), ("Call", 60, "other")] {
             await #expect(throws: CocoaError.self) {
-                try await center.add(title: title, start: clock.now, end: clock.now + duration, link: nil, calendarID: id)
+                try await center.add(title: title, start: clock.now, end: clock.now + duration, calendarID: id)
             }
         }
         #expect(source.saved.isEmpty)
@@ -333,31 +334,6 @@ struct CalendarModuleTests {
         let ears = module.compactEars(layout: NotchLayout(geometry: .simulated(in: CGRect(x: 0, y: 0, width: 1512, height: 982))))
         #expect(module.earConfiguration == CompactEarConfiguration())
         #expect(ears != nil && ears?.extra == nil)
-    }
-
-    /// More than three events scroll sideways, so a swipe over them must not switch modules.
-    @Test func swipeOverALongDayStaysOnCalendar() throws {
-        let layout = NotchLayout(geometry: .simulated(in: CGRect(x: 0, y: 0, width: 1512, height: 982)))
-        let now = CalendarSnapshot.start
-        let events = (1...4).map { CalendarEvent(id: "\($0)", title: "\($0)", start: now + Double($0) * 3600, end: now + Double($0) * 3600 + 60) }
-        let size = layout.bodySize(for: .expanded)
-        let cards = CGPoint(x: size.width / 2, y: size.height * 0.65)
-        let swipe = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: 0, wheel2: -60, wheel3: 0))
-        swipe.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
-        swipe.setIntegerValueField(.scrollWheelEventPointDeltaAxis2, value: -60)
-        swipe.setIntegerValueField(.scrollWheelEventScrollPhase, value: Int64(CGScrollPhase.began.rawValue))
-        let event = try #require(NSEvent(cgEvent: swipe))
-        for count in [3, 4] {
-            let module = CalendarModule(center: CalendarCenter(events: Array(events.prefix(count)), isPractice: true, now: { now }))
-            let model = NotchViewModel(layout: layout, state: .closed, isMissionControlActive: { false })
-            model.modules = [module]
-            model.open()
-            model.select("calendar")
-            #expect(module.scrollsHorizontally(at: cards) == (count == 4))
-            #expect(!module.scrollsHorizontally(at: CGPoint(x: size.width / 2, y: 4)))
-            #expect(model.handleScroll(event, at: cards) == (count == 3))
-            #expect(model.showsModule == (count == 4))
-        }
     }
 
     @Test func widgetsOnlyForItsKinds() {

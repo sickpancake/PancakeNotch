@@ -15,7 +15,7 @@ protocol CalendarSource: Sendable {
     @MainActor var access: EKAuthorizationStatus { get }
     func requestAccess() async throws
     func day(_ interval: DateInterval, excluding hidden: Set<String>) async -> CalendarDay
-    func add(title: String, start: Date, end: Date, url: URL?, calendarID: String) async throws
+    func add(title: String, start: Date, end: Date, calendarID: String) async throws
 }
 
 /// EventKit queries are synchronous. Keep the store and its objects together off the main actor.
@@ -51,7 +51,7 @@ actor AppleCalendarStore: CalendarSource {
         return CalendarDay(calendars: choices, events: events)
     }
 
-    func add(title: String, start: Date, end: Date, url: URL?, calendarID: String) throws {
+    func add(title: String, start: Date, end: Date, calendarID: String) throws {
         guard access == .fullAccess, let calendar = store.calendar(withIdentifier: calendarID),
               calendar.allowsContentModifications else { throw CocoaError(.fileWriteNoPermission) }
         let event = EKEvent(eventStore: store)
@@ -59,7 +59,6 @@ actor AppleCalendarStore: CalendarSource {
         event.title = title
         event.startDate = start
         event.endDate = end
-        event.url = url
         try store.save(event, span: .thisEvent)
     }
 }

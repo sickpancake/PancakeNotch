@@ -135,13 +135,13 @@ public final class CalendarCenter {
         }
     }
 
-    public func add(title: String, start: Date, end: Date, link: MeetingLink?, calendarID: String) async throws {
+    public func add(title: String, start: Date, end: Date, calendarID: String) async throws {
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let source, settings?.isEnabled == true, source.access == .fullAccess, !title.isEmpty, end > start,
               calendars.contains(where: { $0.id == calendarID && $0.writable }) else {
             throw CocoaError(.validationMissingMandatoryProperty)
         }
-        try await source.add(title: title, start: start, end: end, url: link?.url, calendarID: calendarID)
+        try await source.add(title: title, start: start, end: end, calendarID: calendarID)
         reload()
     }
 
@@ -186,13 +186,7 @@ public final class CalendarCenter {
     /// Replaces the events (a new day's, or the calendar changed).
     public func setEvents(_ events: [CalendarEvent]) {
         self.events = events.filter { !$0.isDeclined && $0.end > $0.start }.sorted { ($0.start, $0.id) < ($1.start, $1.id) }
-        // A live answer outlives its event leaving for a while (calendar hidden, module off).
-        // Restarting the practice day reuses its IDs, so there it's forgotten.
-        if isPractice {
-            let ids = Set(self.events.map(\.id))
-            joined.formIntersection(ids)
-            dismissed.formIntersection(ids)
-        }
+        // Join and Not Now are kept: an event can leave for a while (calendar hidden, module off).
         refresh()
     }
 
