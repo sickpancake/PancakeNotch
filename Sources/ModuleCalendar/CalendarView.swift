@@ -50,7 +50,8 @@ struct CalendarView: View {
                                 }
                             }
                         }
-                        .onChange(of: center.phase.event?.id, initial: true) { _, id in
+                        // The next timed event, so all-day ones don't keep it off screen.
+                        .onChange(of: center.nextEvent?.id, initial: true) { _, id in
                             if let id { proxy.scrollTo(id, anchor: .leading) }
                         }
                     }

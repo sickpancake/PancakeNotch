@@ -1,3 +1,4 @@
+import AppKit
 @testable import CalendarCore
 import EventKit
 import Foundation
@@ -136,7 +137,7 @@ struct CalendarCenterTests {
         await center.loading?.value
         #expect(center.agenda == [call])
         source.access = .denied
-        center.reload()
+        CalendarModule(center: center).notchDidOpen() // macOS may not say access went away
         #expect(center.needsSettings && !center.isConnected && center.agenda.isEmpty && center.calendars.isEmpty)
         center.join(call)
         #expect(opened.count == 2)
@@ -154,6 +155,9 @@ struct CalendarCenterTests {
         center.start(settings: settings, source: source)
         await center.loading?.value
         #expect(source.requests == 0)
+        // Early tomorrow is read too, so its countdown can start before midnight.
+        let today = try #require(Calendar.autoupdatingCurrent.dateInterval(of: .day, for: clock.now))
+        #expect(source.dates.last?.end == today.end + CalendarCenter.leadTime)
         for (title, duration, id) in [(" ", 60.0, "work"), ("Call", 0, "work"), ("Call", 60, "other")] {
             await #expect(throws: CocoaError.self) {
                 try await center.add(title: title, start: clock.now, end: clock.now + duration, link: nil, calendarID: id)
@@ -185,6 +189,32 @@ struct CalendarCenterTests {
         center.join(try #require(center.agenda.first))
         #expect(source.requests == 0 && source.dates.isEmpty && center.joined == ["practice.sync"])
         center.stop()
+    }
+
+    /// Hiding its calendar, or switching the module off and on, takes the event away for a moment.
+    @Test func anAnswerOutlivesTheEventLeaving() {
+        let call = event("call", in: -1)
+        let center = CalendarCenter(events: [call], now: { [clock] in clock.now })
+        center.dismiss(call)
+        center.setEvents([])
+        center.setEvents([call])
+        #expect(center.phase == .idle)
+    }
+
+    /// The ring shows its full ten minutes across midnight, and the center wakes itself for it.
+    @Test func meetingAfterMidnightCountsDownBeforeIt() async throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let midnight = calendar.startOfDay(for: clock.now) + 86_400
+        let call = CalendarEvent(id: "call", title: "call", start: midnight + 300, end: midnight + 2100)
+        let allDay = CalendarEvent(id: "day", title: "day", start: midnight, end: midnight + 86_399, isAllDay: true)
+        let began = Date()
+        let center = CalendarCenter(events: [call, allDay], calendar: calendar,
+                                    now: { midnight - 300.2 + Date().timeIntervalSince(began) })
+        #expect(center.agenda.isEmpty)
+        try await Task.sleep(for: .seconds(1))
+        #expect(center.phase == .soon(call))
+        #expect(center.agenda == [call])
     }
 
     @Test func notNowStopsTheWaitButKeepsTheEvent() {
@@ -303,6 +333,31 @@ struct CalendarModuleTests {
         let ears = module.compactEars(layout: NotchLayout(geometry: .simulated(in: CGRect(x: 0, y: 0, width: 1512, height: 982))))
         #expect(module.earConfiguration == CompactEarConfiguration())
         #expect(ears != nil && ears?.extra == nil)
+    }
+
+    /// More than three events scroll sideways, so a swipe over them must not switch modules.
+    @Test func swipeOverALongDayStaysOnCalendar() throws {
+        let layout = NotchLayout(geometry: .simulated(in: CGRect(x: 0, y: 0, width: 1512, height: 982)))
+        let now = CalendarSnapshot.start
+        let events = (1...4).map { CalendarEvent(id: "\($0)", title: "\($0)", start: now + Double($0) * 3600, end: now + Double($0) * 3600 + 60) }
+        let size = layout.bodySize(for: .expanded)
+        let cards = CGPoint(x: size.width / 2, y: size.height * 0.65)
+        let swipe = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: 0, wheel2: -60, wheel3: 0))
+        swipe.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+        swipe.setIntegerValueField(.scrollWheelEventPointDeltaAxis2, value: -60)
+        swipe.setIntegerValueField(.scrollWheelEventScrollPhase, value: Int64(CGScrollPhase.began.rawValue))
+        let event = try #require(NSEvent(cgEvent: swipe))
+        for count in [3, 4] {
+            let module = CalendarModule(center: CalendarCenter(events: Array(events.prefix(count)), isPractice: true, now: { now }))
+            let model = NotchViewModel(layout: layout, state: .closed, isMissionControlActive: { false })
+            model.modules = [module]
+            model.open()
+            model.select("calendar")
+            #expect(module.scrollsHorizontally(at: cards) == (count == 4))
+            #expect(!module.scrollsHorizontally(at: CGPoint(x: size.width / 2, y: 4)))
+            #expect(model.handleScroll(event, at: cards) == (count == 3))
+            #expect(model.showsModule == (count == 4))
+        }
     }
 
     @Test func widgetsOnlyForItsKinds() {

@@ -67,7 +67,15 @@ public final class CalendarModule: NotchModule {
         CalendarText.strip(center.phase).map { AnyView(CalendarPeek(text: $0, waits: waitsForYou)) }
     }
 
+    /// More events than sit side by side scroll sideways, so a swipe over them mustn't switch modules.
+    public func scrollsHorizontally(at point: CGPoint) -> Bool {
+        guard let layout = notch?.layout, center.agenda.count > CalendarLayout.shown else { return false }
+        return point.y >= CalendarLayout(layout).bandHeight
+    }
+
     public func notchDidOpen() {
+        // macOS may not say when calendar access changed: look again when the page shows.
+        center.reload()
         // The page shows it: nothing left to tell.
         if notch?.selectedModule === self { stripPending = false }
     }

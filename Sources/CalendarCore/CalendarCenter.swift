@@ -122,9 +122,11 @@ public final class CalendarCenter {
         }
         accessError = nil
         let hidden = settings.hiddenIDs
+        // Early tomorrow too, so a meeting just after midnight gets its whole countdown.
+        let span = DateInterval(start: today.start, end: today.end + Self.leadTime)
         loading = Task { [weak self] in
             guard !Task.isCancelled else { return }
-            let day = await source.day(today, excluding: hidden)
+            let day = await source.day(span, excluding: hidden)
             guard let self, !Task.isCancelled, settings.isEnabled else { return }
             guard source.access == .fullAccess else { reload(); return }
             isConnected = true
@@ -184,9 +186,13 @@ public final class CalendarCenter {
     /// Replaces the events (a new day's, or the calendar changed).
     public func setEvents(_ events: [CalendarEvent]) {
         self.events = events.filter { !$0.isDeclined && $0.end > $0.start }.sorted { ($0.start, $0.id) < ($1.start, $1.id) }
-        let ids = Set(self.events.map(\.id))
-        joined.formIntersection(ids)
-        dismissed.formIntersection(ids)
+        // A live answer outlives its event leaving for a while (calendar hidden, module off).
+        // Restarting the practice day reuses its IDs, so there it's forgotten.
+        if isPractice {
+            let ids = Set(self.events.map(\.id))
+            joined.formIntersection(ids)
+            dismissed.formIntersection(ids)
+        }
         refresh()
     }
 
@@ -223,7 +229,10 @@ public final class CalendarCenter {
         let moment = now
         lastRefresh = moment
         let dayEnd = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: moment)) ?? .distantFuture
-        let agenda = events.filter { $0.end > moment && (isPractice || $0.start < dayEnd) }
+        // Tomorrow's timed events join once their countdown begins.
+        let agenda = events.filter {
+            $0.end > moment && (isPractice || $0.start < dayEnd || !$0.isAllDay && $0.start <= moment + Self.leadTime)
+        }
         let phase = Self.phase(agenda, handled: joined.union(dismissed), at: moment)
         var minutes: Int?
         if case .soon(let event) = phase { minutes = Self.minutes(until: event.start, at: moment) }
@@ -231,7 +240,8 @@ public final class CalendarCenter {
         if agenda != self.agenda { self.agenda = agenda }
         if phase != self.phase { self.phase = phase }
         if minutes != minutesLeft { minutesLeft = minutes }
-        schedule(Self.nextChange(agenda, dayEnd: isPractice || events.isEmpty ? nil : dayEnd, after: moment))
+        schedule(Self.nextChange(events.filter { $0.end > moment }, dayEnd: isPractice || events.isEmpty ? nil : dayEnd,
+                                 after: moment))
     }
 
     static func minutes(until start: Date, at now: Date) -> Int {
