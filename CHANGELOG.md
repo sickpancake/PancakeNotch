@@ -6,6 +6,7 @@ so write them for people using the app: short, plain, no code talk.
 ## Unreleased
 
 - **Missed peeks wait under the open notch.** When a strip finishes while you're away, a small **While you were away** strip at the bottom of the next open notch loops through up to five recent ones; click one to open its module.
+- **Themes only change the notch.** The PancakeNotch window now stays Monochrome whichever theme you pick, and the Theme box is tidier.
 - **PancakeNotch's data folder is private.** Shelf items, notes and usage history are readable only by your user account, including folders made by older versions.
 - **Safer updates.** The update system includes Sparkle's latest security fixes.
 - **Macs without a notch are in.** On an older MacBook or desktop Mac, PancakeNotch draws a slim virtual notch at the top center of the screen. Keep it there always, or choose On hover in Notch settings so it appears only when you touch the top edge.

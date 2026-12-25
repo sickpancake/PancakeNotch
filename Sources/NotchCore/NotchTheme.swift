@@ -73,7 +73,7 @@ struct FrostedFill: ShapeStyle {
 
 /// The surface behind a themed panel: the desktop behind the window, blurred or seen through glass,
 /// under a tint that keeps white text readable. `fadeHeight` is how far the matte black reaches down
-/// from the top edge before it has faded away (the notch passes its cutout; the app window, 0).
+/// from the top edge before it has faded away (the notch passes its cutout).
 public struct ThemeBackdrop: View {
     let theme: NotchTheme
     let fadeHeight: CGFloat
