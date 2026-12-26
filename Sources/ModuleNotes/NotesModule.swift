@@ -294,7 +294,9 @@ public final class NotesModule: NotchModule {
     // MARK: Drops
 
     public func canAcceptDrag(_ pasteboard: NSPasteboard) -> Bool {
-        !Self.texts(on: pasteboard, includingText: true).isEmpty || Self.hasTextFiles(pasteboard)
+        let urls = Self.fileURLs(on: pasteboard)
+        if !urls.isEmpty { return urls.contains(where: NotesImport.isTextFile) }
+        return Self.plainText(on: pasteboard) != nil
     }
 
     public func dragUpdated(_ info: any NSDraggingInfo, at point: CGPoint) -> NSDragOperation {
@@ -324,17 +326,22 @@ public final class NotesModule: NotchModule {
 
     /// The text a drop carries: plain text files, then plain text (links are left out: they're not notes).
     public static func texts(on pasteboard: NSPasteboard, includingText: Bool) -> [(text: String, fileName: String?)] {
-        let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
-        let files = urls.compactMap { url in NotesImport.text(of: url).map { (text: $0, fileName: Optional(url.lastPathComponent)) } }
-        if !urls.isEmpty { return files }
-        guard includingText, let string = pasteboard.string(forType: .string),
-              !string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !Self.isLink(string) else { return [] }
-        return [(string, nil)]
+        let urls = fileURLs(on: pasteboard)
+        if !urls.isEmpty {
+            return urls.compactMap { url in NotesImport.text(of: url).map { (text: $0, fileName: url.lastPathComponent) } }
+        }
+        guard includingText, let text = plainText(on: pasteboard) else { return [] }
+        return [(text, nil)]
     }
 
-    private static func hasTextFiles(_ pasteboard: NSPasteboard) -> Bool {
-        let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
-        return urls.contains(where: NotesImport.isTextFile)
+    private static func fileURLs(on pasteboard: NSPasteboard) -> [URL] {
+        pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+    }
+
+    private static func plainText(on pasteboard: NSPasteboard) -> String? {
+        guard let string = pasteboard.string(forType: .string),
+              !string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !isLink(string) else { return nil }
+        return string
     }
 
     static func isLink(_ string: String) -> Bool {
