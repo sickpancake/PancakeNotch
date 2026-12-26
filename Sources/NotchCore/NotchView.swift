@@ -130,8 +130,10 @@ struct NotchView: View {
                     .padding(.top, layout.geometry.compactHeight)
                     .transition(.opacity)
             }
-            if state == .expanded, layout.showsMissedPeekStrip, !model.peekHistoryForStrip.isEmpty {
-                MissedPeekStrip(model: model, width: layout.bodySize(for: .expanded).width)
+            if state == .expanded, layout.showsMissedPeekStrip, model.isOnScreen {
+                let records = model.peekHistoryForStrip
+                MissedPeekStrip(model: model, records: records, width: layout.bodySize(for: .expanded).width)
+                    .id(records.first?.id)
                     .frame(width: layout.bodySize(for: .expanded).width, height: NotchLayout.peekStripHeight)
                     .frame(width: size.width, height: size.height, alignment: .bottom)
                     .transition(.opacity)
@@ -203,13 +205,13 @@ private struct MissedPeekStrip: View {
     private static let period: TimeInterval = 4
 
     let model: NotchViewModel
+    let records: [PeekRecord]
     let width: CGFloat
     @State private var startedAt = Date()
     @State private var extraTurns = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let records = model.peekHistoryForStrip
         // A fixed lane keeps the centered label from sliding sideways as entries change length.
         let lineWidth = max(120, width - 220)
         HStack(spacing: 6) {
@@ -231,7 +233,12 @@ private struct MissedPeekStrip: View {
                         MissedPeekLine(record: record, module: module, width: lineWidth, now: model.snapshotClock ?? timeline.date,
                                        reduceMotion: reduceMotion, position: index + 1, count: records.count,
                                        advance: { extraTurns += 1 }) {
-                            model.select(record.moduleID)
+                            model.openMissedPeek(record)
+                        }
+                        .disabled(model.isModuleHeld)
+                        .onChange(of: record.id, initial: true) {
+                            // A fading strip can still tick during a quick reopen.
+                            if records.first?.id == model.peekHistory.first?.id { model.missedPeekShown(record) }
                         }
                     }
                 }

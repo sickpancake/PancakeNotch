@@ -6,6 +6,7 @@ import Testing
 @MainActor
 private final class ResetTestStrip: NotchModule {
     var isActive = false
+    var holdsOpen = false
     var summary = "Reset finished"
     let moduleID: String
     var onAttach: ((NotchViewModel) -> Void)?
@@ -69,6 +70,29 @@ struct ResetPeekTests {
         #expect(!controller.isShowing)
         #expect(!notch.layout.isPeeking)
         #expect(notch.peekModuleID == nil)
+        #expect(notch.peekHistory.map(\.moduleID) == ["aiUsage"])
+        controller.isEnabled = false
+        #expect(notch.peekHistory.isEmpty)
+    }
+
+    @Test func aHiddenVirtualNotchKeepsMissedPeeksThroughTheNextDisplayUpdate() async throws {
+        let controller = NotchWindowController(isMissionControlActive: { false })
+        defer { controller.isEnabled = false }
+        controller.virtualVisibility = .hover
+        let geometry = NotchGeometry.simulated(in: CGRect(x: -30_000, y: -30_000, width: 1512, height: 982))
+        controller.update(geometry: geometry)
+        let strip = ResetTestStrip("agents")
+        controller.modules = [strip]
+        let notch = try #require(controller.model)
+        try #require(notch.peek(strip, for: .milliseconds(50)))
+        #expect(controller.isShowing)
+        try await settle(.milliseconds(100)) { !controller.isShowing }
+        #expect(!controller.isShowing)
+        notch.open(preferringHome: true)
+        #expect(notch.layout.showsMissedPeekStrip)
+        controller.update(geometry: geometry)
+        #expect(notch.layout.showsMissedPeekStrip)
+        #expect(notch.peekHistory.map(\.moduleID) == ["agents"])
     }
 
     @Test func laterActivityDoesNotLeaveTheStripBusyForever() async throws {
@@ -186,7 +210,9 @@ struct ResetPeekTests {
         #expect(notch.showsHome)
         #expect(notch.layout.panelHeight == .regular)
         #expect(notch.layout.showsMissedPeekStrip)
-        notch.select(strip.moduleID)
+        let record = try #require(notch.peekHistory.first)
+        notch.missedPeekShown(record)
+        notch.openMissedPeek(record)
         #expect(!notch.showsHome)
         #expect(notch.layout.showsMissedPeekStrip)
         #expect(notch.peekHistory.count == 1)
@@ -201,6 +227,38 @@ struct ResetPeekTests {
         notch.open(preferringHome: true)
         #expect(notch.layout.panelHeight == .regular)
         #expect(notch.layout.showsMissedPeekStrip)
+        notch.reset()
+    }
+
+    @Test func closingForgetsOnlyTheEntriesThatAppeared() {
+        let notch = model()
+        notch.module = ResetTestStrip("timer")
+        let records = (1...5).map { PeekRecord(moduleID: "timer", text: "Timer \($0)", endedAt: .now) }
+        notch.setPeekHistoryForSnapshot(records)
+        notch.open()
+        notch.missedPeekShown(records[0])
+        notch.close()
+        #expect(notch.peekHistory == Array(records.dropFirst()))
+        notch.open()
+        #expect(notch.layout.showsMissedPeekStrip)
+        for record in records.dropFirst() { notch.missedPeekShown(record) }
+        notch.close()
+        #expect(notch.peekHistory.isEmpty)
+    }
+
+    @Test func missedPeekCannotDismissAHeldModule() {
+        let notch = model()
+        let shelf = ResetTestStrip("shelf"), timer = ResetTestStrip("timer")
+        notch.modules = [shelf, timer]
+        let record = PeekRecord(moduleID: "timer", text: "Done", endedAt: .now)
+        notch.setPeekHistoryForSnapshot([record])
+        notch.open(focusing: shelf.moduleID)
+        shelf.holdsOpen = true
+        notch.openMissedPeek(record)
+        #expect(notch.selectedModule === shelf)
+        shelf.holdsOpen = false
+        notch.openMissedPeek(record)
+        #expect(notch.selectedModule === timer)
         notch.reset()
     }
 

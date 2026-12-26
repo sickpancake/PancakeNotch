@@ -293,9 +293,10 @@ A strip that ends while the notch wasn't open leaves its one line in memory (up 
 next time the notch opens, a quiet **While you were away** foot extends the outline 24 pt below the unchanged
 page instead of taking room from it. It keeps the strip's type: the label and module icon are white 0.6, the
 missed line is 11 semibold white 0.75 and its age is 11 monospaced white 0.55. Entries take turns every 4 s,
-cross-fading in place so the fixed-width line and label do not jump. Clicking the current line opens its module;
-VoiceOver also has a **Next missed peek** action. The entries are forgotten when that opening closes. Two
-strips from one module are two entries; switching a module off drops its entries.
+cross-fading in place so the fixed-width line and label do not jump. Clicking the current line opens its module
+unless a module needs the notch to itself, such as during a Shelf prompt. VoiceOver also has a **Next missed
+peek** action. Closing forgets only the entries that appeared. Unseen entries survive a temporary full-screen
+or virtual notch hide. Two strips from one module are two entries. Switching a module off drops its entries.
 
 ## Controls
 
