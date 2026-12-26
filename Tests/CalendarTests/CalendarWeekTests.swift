@@ -50,6 +50,7 @@ extension CalendarLayoutTests {
         var call = event("call", 35, 36)
         call.link = MeetingLink.find(in: ["https://meet.google.com/abc-defg-hij"])
         source.saved = [call, today]
+        center.notifications = NotificationCenter()
         center.start(settings: settings, source: source)
         defer { center.stop() }
         await center.loading?.value

@@ -116,6 +116,7 @@ struct CalendarCenterTests {
         let source = Source()
         let center = CalendarCenter(now: { [clock] in clock.now })
         settings.isEnabled = true
+        center.notifications = NotificationCenter()
         center.start(settings: settings, source: source)
         defer { center.stop() }
         #expect(source.requests == 0 && source.dates.isEmpty && !center.isConnected)
@@ -145,7 +146,7 @@ struct CalendarCenterTests {
         await center.loading?.value
         #expect(center.agenda.isEmpty)
         settings.hiddenIDs = []
-        NotificationCenter.default.post(name: .EKEventStoreChanged, object: nil)
+        try #require(center.notifications).post(name: .EKEventStoreChanged, object: nil)
         await center.loading?.value
         #expect(center.agenda == [call])
         source.access = .denied
@@ -164,6 +165,7 @@ struct CalendarCenterTests {
         let source = Source()
         source.access = .fullAccess
         let center = CalendarCenter(now: { [clock] in clock.now })
+        center.notifications = NotificationCenter()
         center.start(settings: settings, source: source)
         await center.loading?.value
         #expect(source.requests == 0)
@@ -195,6 +197,7 @@ struct CalendarCenterTests {
         defer { defaults.removePersistentDomain(forName: suite) }
         let settings = CalendarSettings(defaults: defaults)
         settings.isEnabled = true
+        center.notifications = NotificationCenter()
         center.start(settings: settings, source: source)
         await center.connect()
         center.openURL = { _ in Issue.record("Practice opened a link"); return true }

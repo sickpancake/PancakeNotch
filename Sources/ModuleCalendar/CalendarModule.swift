@@ -200,7 +200,8 @@ public final class CalendarModule: NotchModule {
     private func select(_ event: CalendarEvent?) {
         loadingDetails?.cancel()
         loadingDetails = nil
-        details = nil
+        // Refreshing the open event keeps its notes on screen, and your place in them, until the new ones are ready.
+        if event?.id != selectedID { details = nil }
         selectedID = event?.id
         guard let event else { return }
         detailRevision = center.eventsRevision

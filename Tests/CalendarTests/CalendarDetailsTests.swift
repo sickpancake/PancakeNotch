@@ -112,6 +112,7 @@ extension CalendarLayoutTests {
         source.notes = "Join https://zoom.us/j/42"
         var opened: [URL] = []
         center.openURL = { opened.append($0); return true }
+        center.notifications = NotificationCenter()
         center.start(settings: settings, source: source)
         module.show(.week)
         await center.loading?.value
@@ -157,6 +158,7 @@ extension CalendarLayoutTests {
         defer { model.modules = []; center.stop() }
         let first = event("a", 13, 14), second = event("b", 14, 15)
         source.saved = [first, second]
+        center.notifications = NotificationCenter()
         center.start(settings: settings, source: source)
         await center.loading?.value
         source.notes = "Old notes"
@@ -174,9 +176,16 @@ extension CalendarLayoutTests {
         pending.resume()
         await lookup.value
         #expect(module.selectedEvent == second && module.details?.notes == AttributedString("New notes"))
+        // A sync in the background: what you're reading stays until the new notes are ready.
+        delayed = nil
+        source.beforeDetails = { await withCheckedContinuation { delayed = $0 } }
         source.notes = "Edited"
         center.reload()
         await center.loading?.value
+        for _ in 0..<500 where delayed == nil { await Task.yield() }
+        let refresh = try #require(delayed)
+        #expect(module.details?.notes == AttributedString("New notes"))
+        refresh.resume()
         for _ in 0..<500 where module.details?.notes != AttributedString("Edited") { await Task.yield() }
         #expect(module.details?.notes == AttributedString("Edited"))
         source.saved = [first]

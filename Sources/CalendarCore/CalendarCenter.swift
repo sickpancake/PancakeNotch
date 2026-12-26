@@ -62,6 +62,8 @@ public final class CalendarCenter {
     @ObservationIgnored private var settings: CalendarSettings?
     @ObservationIgnored private(set) var loading: Task<Void, Never>?
     @ObservationIgnored var openURL: (URL) -> Bool = { NSWorkspace.shared.open($0) }
+    /// Tests set their own, so one test's notification can't reload another's calendar.
+    @ObservationIgnored var notifications: NotificationCenter?
 
     /// A joined event changes from upcoming to current without changing the countdown phase.
     private var lastRefresh: Date = .distantPast
@@ -206,6 +208,7 @@ public final class CalendarCenter {
 
     private func observe(_ name: Notification.Name, in center: NotificationCenter = .default,
                          action: @escaping @MainActor (CalendarCenter) -> Void) {
+        let center = notifications ?? center
         observers.append((center, center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { if let self { action(self) } }
         }))
