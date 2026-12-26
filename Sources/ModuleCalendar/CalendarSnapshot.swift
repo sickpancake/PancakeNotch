@@ -21,6 +21,28 @@ public enum CalendarSnapshot {
         return module
     }
 
+    private static func timeline(busy: Bool) -> CalendarModule {
+        let day = Calendar.current.startOfDay(for: start)
+        let now = day + (busy ? 620 : 511) * 60
+        func event(_ title: String, _ hour: Double, _ length: Double, allDay: Bool = false, link: MeetingLink? = nil) -> CalendarEvent {
+            CalendarEvent(id: title, title: title, start: day + hour * 3600, end: day + (hour + length) * 3600,
+                          isAllDay: allDay, link: link)
+        }
+        let events = busy ? [
+            event("Spirit Week", 0, 24, allDay: true), event("Standup", 9, 0.5),
+            event("Design review", 10, 1.5, link: MeetingLink.find(in: ["https://meet.google.com/abc-defg-hij"])),
+            event("Lunch", 12.5, 1), event("Lecture", 14, 1.5), event("Team call", 15, 1.5),
+            event("Train", 17, 0.5), event("Dinner", 19, 1.5),
+        ] : [
+            event("Holiday", 0, 24, allDay: true), event("Winter break", 0, 24, allDay: true),
+            event("Language practice", 19, 0.25),
+        ]
+        let module = CalendarModule(center: CalendarCenter(events: events, now: { now }), presents: false)
+        module.isSnapshot = true
+        module.show(.timeline)
+        return module
+    }
+
     /// - Parameter others: other modules to show beside it (Now Playing).
     public static func models(layout: NotchLayout, others: () -> [any NotchModule]) -> [NotchViewModel] {
         func model(_ state: NotchState, _ modules: [any NotchModule], setUp: (NotchViewModel) -> Void = { _ in }) -> NotchViewModel {
@@ -41,6 +63,8 @@ public enum CalendarSnapshot {
             model(.expanded, [module(after: 45)]),
             model(.expanded, [module(events: false)]),
             model(.expanded, [module(events: false, isConnected: false)]),
+            model(.expanded, [timeline(busy: false)]) { $0.openAppPage = { _ in } },
+            model(.expanded, [timeline(busy: true)]) { $0.openAppPage = { _ in } },
         ]
     }
 }

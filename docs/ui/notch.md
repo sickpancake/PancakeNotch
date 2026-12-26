@@ -241,6 +241,7 @@ stacks. Reuse the closest existing pattern:
 | **List** | Agents, AI Usage | Rows 36–40 high with 10 pt inset: a mark or icon (22), a title (13 semibold) over a subtitle (11.5, white 0.6), and a status or buttons on the right. Hover fill white 0.08 in a 9 pt rounded rectangle when the row does something |
 | **Tile row** | Shelf | Tiles 74 × 90, 6 apart, with the name under the picture; scrolls sideways when long |
 | **Two panes** | Timer side by side | Two areas split by a 1 pt divider (white 0.1–0.12) with a little vertical padding |
+| **Timeline** | Calendar | A 24 pt event line above one or two rows of blocks. The current time moves along the hour line in pixel steps using Core Animation. A 24 pt round button beside Add Event shows the current layout and names the next one in its tip. |
 
 Option buttons (Keep Awake's lengths, the Timer's presets) are small rounded rectangles: 26 high, corners 9,
 white 0.11 (0.2 hover), 12 semibold monospaced digits. The current default has a faint outline

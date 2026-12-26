@@ -545,7 +545,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if calendarOn {
             if calendarModule == nil {
                 calendar.start(settings: calendarSettings)
-                calendarModule = CalendarModule(center: calendar)
+                calendarModule = CalendarModule(center: calendar, settings: calendarSettings)
             }
         } else if calendarModule != nil {
             calendarModule = nil
