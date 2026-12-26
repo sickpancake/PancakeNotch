@@ -35,6 +35,7 @@ struct GitHubView: View {
                 Spacer(minLength: 0)
                 ViewThatFits(in: .horizontal) {
                     PageSwitch(module: module)
+                    PageSwitch(module: module, inset: 6)
                     PageSwitch(module: module, compact: true)
                 }
             }
@@ -89,6 +90,7 @@ struct GitHubView: View {
 private struct PageSwitch: View {
     let module: GitHubModule
     var compact = false
+    var inset: CGFloat = 10
 
     var body: some View {
         HStack(spacing: 2) {
@@ -103,7 +105,7 @@ private struct PageSwitch: View {
     }
 
     private func segment(_ page: GitHubPage, title: String, count: Int, symbol: String?) -> some View {
-        PageSegment(title: title, count: count, symbol: symbol, isSelected: module.page == page) {
+        PageSegment(title: title, count: count, symbol: symbol, inset: inset, isSelected: module.page == page) {
             module.showPage(page)
         }
     }
@@ -114,6 +116,7 @@ private struct PageSegment: View {
     let count: Int
     /// Shown instead of the words when the module tab needs the band's room.
     var symbol: String?
+    let inset: CGFloat
     let isSelected: Bool
     let action: () -> Void
     @State private var isHovered = false
@@ -128,7 +131,7 @@ private struct PageSegment: View {
             }
             .font(.system(size: 11, weight: .semibold))
             .foregroundStyle(.white.opacity(isSelected ? 1 : isHovered ? 0.85 : 0.6))
-            .padding(.horizontal, 10)
+            .padding(.horizontal, inset)
             .frame(height: 20)
             .background(.white.opacity(isSelected ? 0.18 : 0), in: Capsule())
             .contentShape(Capsule())

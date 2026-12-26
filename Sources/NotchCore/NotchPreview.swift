@@ -90,7 +90,10 @@ final class NotchPreviewHost {
     @ObservationIgnored private let restingHeight: CGFloat
 
     static func layout(screenWidth: CGFloat) -> NotchLayout {
-        NotchLayout(geometry: NotchGeometry.simulated(in: CGRect(x: 0, y: 0, width: screenWidth, height: 400)))
+        var layout = NotchLayout(geometry: .simulated(in: CGRect(x: 0, y: 0, width: screenWidth, height: 400)))
+        // Keep the navigation width stable across pages, even for the longest title.
+        layout.previewTitleWidth = 104
+        return layout
     }
 
     init(behavior: NotchBehavior, screenWidth: CGFloat, arrangement: ModuleArrangement?, acceptsDragSource: @escaping @MainActor (Any?) -> Bool) {

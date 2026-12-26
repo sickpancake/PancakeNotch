@@ -34,6 +34,12 @@ public struct NotchLayout: Equatable, Sendable {
     public static let peekStripHeight: CGFloat = 24
 
     public let geometry: NotchGeometry
+    var previewTitleWidth: CGFloat?
+    var isPreview: Bool { previewTitleWidth != nil }
+
+    /// The desktop preview has no camera to avoid. Its middle only needs room for a module title.
+    public var bandCenterWidth: CGFloat { previewTitleWidth ?? geometry.notchRect.width }
+
     /// How tall the expanded panel is (see `NotchViewModel.setPanelHeight`).
     public var panelHeight: PanelHeight
     /// The compact notch shows a module's peek strip under it (see `NotchViewModel.peek`).
