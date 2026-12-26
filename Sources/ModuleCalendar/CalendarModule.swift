@@ -77,7 +77,7 @@ public final class CalendarModule: NotchModule {
     public func attach(to notch: NotchViewModel?) {
         observationGeneration += 1
         self.notch = notch
-        guard notch != nil else { return }
+        guard notch != nil else { notchDidClose(); return }
         observe()
         notch?.activityChanged()
         tell()
@@ -104,13 +104,13 @@ public final class CalendarModule: NotchModule {
 
     public func notchDidOpen() {
         // macOS may not say when calendar access changed: look again when the page shows.
-        if page == .week { center.showWeek() } else { center.reload() }
+        if page == .week { center.showWeek(for: self) } else { center.reload() }
         // The page shows it: nothing left to tell.
         if notch?.selectedModule === self { stripPending = false }
     }
 
     public func notchDidClose() {
-        if page == .week { center.hideWeek() }
+        if page == .week { center.hideWeek(for: self) }
         selectedDay = nil
     }
 
@@ -162,11 +162,11 @@ public final class CalendarModule: NotchModule {
 
     func show(_ page: CalendarPage) {
         user {
-            if self.page == .week { center.hideWeek() }
+            if self.page == .week { center.hideWeek(for: self) }
             self.page = page
             settings?.page = page
             selectedDay = nil
-            if page == .week { center.showWeek() }
+            if page == .week { center.showWeek(for: self) }
         }
     }
 

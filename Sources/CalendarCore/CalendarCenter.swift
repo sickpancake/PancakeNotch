@@ -65,7 +65,8 @@ public final class CalendarCenter {
     private var lastRefresh: Date = .distantPast
 
     private var events: [CalendarEvent] = []
-    @ObservationIgnored private var wantsWeek = false
+    // The real notch and the live preview on Overview can both be open.
+    @ObservationIgnored private var weekViewers: Set<ObjectIdentifier> = []
     private var weekEvents: [CalendarEvent]?
     @ObservationIgnored private var dismissed: Set<String> = []
     @ObservationIgnored private let clock: () -> Date
@@ -101,8 +102,8 @@ public final class CalendarCenter {
         }
     }
 
-    public func showWeek() {
-        wantsWeek = true
+    public func showWeek(for viewer: AnyObject) {
+        weekViewers.insert(ObjectIdentifier(viewer))
         if source == nil {
             weekEvents = events + (isPractice ? sampleWeek() : [])
         } else {
@@ -110,8 +111,8 @@ public final class CalendarCenter {
         }
     }
 
-    public func hideWeek() {
-        wantsWeek = false
+    public func hideWeek(for viewer: AnyObject) {
+        guard weekViewers.remove(ObjectIdentifier(viewer)) != nil, weekViewers.isEmpty else { return }
         weekEvents = nil
         // A pending store change still needs to refresh today's reminders.
         if loading != nil { reload() }
@@ -167,7 +168,7 @@ public final class CalendarCenter {
         let hidden = settings.hiddenIDs
         // Early tomorrow too, so a meeting just after midnight gets its whole countdown.
         let dayLimit = today.end + Self.leadTime
-        let weekEnd = wantsWeek ? calendar.date(byAdding: .day, value: 7, to: today.start) : nil
+        let weekEnd = weekViewers.isEmpty ? nil : calendar.date(byAdding: .day, value: 7, to: today.start)
         let span = DateInterval(start: today.start, end: weekEnd ?? dayLimit)
         loading = Task { [weak self] in
             guard !Task.isCancelled else { return }
@@ -214,7 +215,8 @@ public final class CalendarCenter {
         task?.cancel()
         loading?.cancel()
         loading = nil
-        hideWeek()
+        weekViewers.removeAll()
+        weekEvents = nil
         if source != nil {
             source = nil
             settings = nil
@@ -236,7 +238,7 @@ public final class CalendarCenter {
         let sorted = events.filter { !$0.isDeclined && $0.end > $0.start }.sorted { ($0.start, $0.id) < ($1.start, $1.id) }
         // The week must never extend the countdown, Up Next or Home's agenda.
         self.events = Array(sorted.prefix { $0.start < dayLimit })
-        if wantsWeek, isConnected { weekEvents = sorted + (isPractice ? sampleWeek() : []) }
+        if !weekViewers.isEmpty, isConnected { weekEvents = sorted + (isPractice ? sampleWeek() : []) }
         // Join and Not Now are kept: an event can leave for a while (calendar hidden, module off).
         // A new link hasn't been opened, so its Join comes back.
         for event in sorted {

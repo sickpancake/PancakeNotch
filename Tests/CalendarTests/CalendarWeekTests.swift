@@ -92,7 +92,7 @@ extension CalendarLayoutTests {
         let tomorrow = midnight + Double(hours * 3600)
         let event = CalendarEvent(id: "call", title: "Call", start: tomorrow, end: tomorrow + 900)
         let center = CalendarCenter(events: [event], calendar: calendar, now: { midnight })
-        center.showWeek()
+        center.showWeek(for: center)
         let days = try #require(center.week)
         #expect(days.count == 7 && days[0].events.isEmpty)
         #expect(days[1].id == tomorrow && days[1].events == [event])
@@ -103,10 +103,25 @@ extension CalendarLayoutTests {
         let now = day + 10 * 3600
         let center = CalendarCenter.practice(now: { now })
         let agenda = center.agenda
-        center.showWeek()
+        center.showWeek(for: center)
         let week = try #require(center.week)
         #expect(week.dropFirst().contains { !$0.events.isEmpty })
         #expect(week.dropFirst().contains { $0.events.isEmpty })
         #expect(center.agenda == agenda)
+    }
+
+    @Test func livePreviewClosingLeavesTheRealWeekOpen() throws {
+        let center = CalendarCenter.practice()
+        let notch = CalendarModule(center: center)
+        let preview = CalendarModule(center: center, presents: false)
+        notch.show(.week)
+        notch.selectedDay = try #require(center.week?[1].id)
+        preview.show(.week)
+        preview.notchDidOpen()
+        preview.notchDidClose()
+        preview.attach(to: nil)
+        #expect(try #require(center.week?[1].id) == notch.selectedDay)
+        notch.show(.upNext)
+        #expect(center.week == nil)
     }
 }
