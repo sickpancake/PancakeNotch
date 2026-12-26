@@ -79,17 +79,28 @@ struct CalendarCenterTests {
         var requests = 0
         var dates: [DateInterval] = []
         var saved: [CalendarEvent] = []
+        var detailRequests: [String] = []
+        var notes: String?
+        var url: URL?
+        var beforeDetails: (() async -> Void)?
 
         func requestAccess() async throws {
             requests += 1
             access = .fullAccess
         }
 
-        func day(_ interval: DateInterval, excluding hidden: Set<String>) async -> CalendarDay {
+        func day(_ interval: DateInterval, excluding hidden: Set<String>, reminderLimit: Date) async -> CalendarDay {
             dates.append(interval)
             return CalendarDay(calendars: [CalendarChoice(id: "work", name: "Work", writable: true),
                                            CalendarChoice(id: "other", name: "Read only", writable: false)],
                                events: hidden.contains("work") ? [] : saved)
+        }
+
+        func details(for event: CalendarEvent) async -> CalendarDetails? {
+            detailRequests.append(event.id)
+            let result = CalendarDetails(event: event, calendarName: "Work", notes: notes, url: url)
+            await beforeDetails?()
+            return result
         }
 
         func add(title: String, start: Date, end: Date, calendarID: String) async throws {
@@ -120,10 +131,10 @@ struct CalendarCenterTests {
         await center.loading?.value
         #expect(center.phase == .soon(call))
         var opened: [URL] = []
-        center.openMeeting = { opened.append($0); return false }
+        center.openURL = { opened.append($0); return false }
         center.join(call)
         #expect(center.joined.isEmpty)
-        center.openMeeting = { opened.append($0); return true }
+        center.openURL = { opened.append($0); return true }
         center.join(call)
         center.join(call)
         #expect(opened == [call.link?.url, call.link?.url].compactMap { $0 })
@@ -186,7 +197,7 @@ struct CalendarCenterTests {
         settings.isEnabled = true
         center.start(settings: settings, source: source)
         await center.connect()
-        center.openMeeting = { _ in Issue.record("Practice opened a link"); return true }
+        center.openURL = { _ in Issue.record("Practice opened a link"); return true }
         center.join(try #require(center.agenda.first))
         #expect(source.requests == 0 && source.dates.isEmpty && center.joined == ["practice.sync"])
         center.stop()

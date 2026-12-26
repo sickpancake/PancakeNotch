@@ -35,6 +35,9 @@ struct CalendarView: View {
             ZStack {
                 if !module.center.isConnected {
                     CalendarEmpty(module: module)
+                } else if let event = module.selectedEvent {
+                    CalendarDetailView(module: module, event: event, columnWidth: layout.columnWidth)
+                        .id(event.id)
                 } else {
                     switch module.page {
                     case .upNext: upNext
@@ -44,6 +47,7 @@ struct CalendarView: View {
                 }
             }
             .animation(.easeInOut(duration: 0.2), value: module.page)
+            .animation(.easeInOut(duration: 0.2), value: module.selectedEvent?.id)
             .padding(.top, 6)
             .padding(.horizontal, CalendarLayout.sidePadding)
             .padding(.bottom, CalendarLayout.bottomPadding)
@@ -88,7 +92,7 @@ struct CalendarView: View {
             Color.clear.frame(width: layout.notchWidth)
             HStack(spacing: 6) {
                 Spacer(minLength: 0)
-                if module.center.isConnected {
+                if module.center.isConnected, module.selectedEvent == nil {
                     NotchRoundButton(symbol: module.page.symbol, label: module.page.switchLabel, size: 24) {
                         module.show(module.page.next)
                     }
@@ -101,6 +105,18 @@ struct CalendarView: View {
             }
             .notchBandRightSide(width: layout.bandSideWidth)
         }
+    }
+}
+
+extension View {
+    func calendarDetails(_ event: CalendarEvent, in module: CalendarModule) -> some View {
+        Button { module.openDetails(event) } label: {
+            contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+        .help(Text("Show details for \(event.title)"))
+        .accessibilityLabel(Text(CalendarText.spoken(event, module.center)))
+        .accessibilityHint(Text("Shows event details"))
     }
 }
 
@@ -139,28 +155,30 @@ private struct CalendarNext: View {
         let center = module.center
         let isDue = center.isDue(event)
         VStack(alignment: .leading, spacing: 3) {
-            Text(CalendarText.line(event, center))
-                .font(.system(size: 12, weight: .medium))
-                .monospacedDigit()
-                .foregroundStyle(.white.opacity(isDue ? 0.8 : 0.55))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .contentTransition(.opacity)
-                .accessibilityHidden(true)
-            Text(event.title)
-                .font(.system(size: 18, weight: .semibold))
-                .lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityLabel(Text(CalendarText.spoken(event, center)))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(CalendarText.line(event, center))
+                    .font(.system(size: 12, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(.white.opacity(isDue ? 0.8 : 0.55))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .contentTransition(.opacity)
+                Text(event.title)
+                    .font(.system(size: 18, weight: .semibold))
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                if event.link == nil, let location = event.location, !location.isEmpty {
+                    Text(location)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.55))
+                        .lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .calendarDetails(event, in: module)
             if event.link != nil {
                 CalendarCall(module: module, event: event)
                     .padding(.top, 8)
-            } else if let location = event.location, !location.isEmpty {
-                Text(location)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.55))
-                    .lineLimit(1)
-                    .accessibilityHidden(true)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -230,18 +248,20 @@ private struct CalendarRow: View {
     var body: some View {
         let center = module.center
         HStack(spacing: 8) {
-            Text(event.title)
-                .font(.system(size: 13, weight: .medium))
-                .lineLimit(1)
-                .accessibilityLabel(Text(CalendarText.spoken(event, center)))
-            Spacer(minLength: 4)
-            Text(inWeek ? CalendarText.range(event) : CalendarText.when(event, center))
-                .font(.system(size: 12, weight: .medium))
-                .monospacedDigit()
-                .foregroundStyle(.white.opacity(0.55))
-                .lineLimit(1)
-                .fixedSize()
-                .accessibilityHidden(true)
+            HStack(spacing: 8) {
+                Text(event.title)
+                    .font(.system(size: 13, weight: .medium))
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Text(inWeek ? CalendarText.range(event) : CalendarText.when(event, center))
+                    .font(.system(size: 12, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(.white.opacity(0.55))
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            .frame(height: inWeek ? 26 : 28)
+            .calendarDetails(event, in: module)
             if inWeek {
                 CalendarCall(module: module, event: event)
             } else if let link = event.link, center.isDue(event), !center.joined.contains(event.id) {
@@ -251,7 +271,6 @@ private struct CalendarRow: View {
                 .transition(.opacity)
             }
         }
-        .frame(height: inWeek ? 26 : 28)
         .accessibilityElement(children: .contain)
     }
 }

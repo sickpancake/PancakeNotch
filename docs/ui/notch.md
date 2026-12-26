@@ -242,6 +242,8 @@ stacks. Reuse the closest existing pattern:
 | **Tile row** | Shelf | Tiles 74 × 90, 6 apart, with the name under the picture; scrolls sideways when long |
 | **Two panes** | Timer side by side | Two areas split by a 1 pt divider (white 0.1–0.12) with a little vertical padding |
 | **Timeline** | Calendar | A 24 pt event line above one or two rows of blocks. The current time moves along the hour line in pixel steps using Core Animation. A 24 pt round button beside Add Event shows the current layout and names the next one in its tip. |
+| **Week** | Calendar | Seven day buttons with up to three event dots per day. The selected day has a white circle. Its events scroll below the divider. |
+| **Event details** | Calendar | Back, title and Join below the tabs. Date, calendar, place and links on the left. Notes on the right when present. The two columns scroll separately when needed. |
 
 Option buttons (Keep Awake's lengths, the Timer's presets) are small rounded rectangles: 26 high, corners 9,
 white 0.11 (0.2 hover), 12 semibold monospaced digits. The current default has a faint outline

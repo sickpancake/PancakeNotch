@@ -68,14 +68,16 @@ struct CalendarTimeline: View {
         VStack(spacing: 10) {
             HStack(spacing: 10) {
                 if let event {
-                    Text(event.title)
-                        .font(.system(size: 14, weight: .semibold))
-                        .accessibilityLabel(Text(CalendarText.spoken(event, center)))
-                    Text(CalendarText.range(event))
-                        .monospacedDigit()
-                        .foregroundStyle(.white.opacity(0.6))
-                        .fixedSize()
-                        .accessibilityHidden(true)
+                    HStack(spacing: 10) {
+                        Text(event.title)
+                            .font(.system(size: 14, weight: .semibold))
+                        Text(CalendarText.range(event))
+                            .monospacedDigit()
+                            .foregroundStyle(.white.opacity(0.6))
+                            .fixedSize()
+                    }
+                    .frame(height: 24)
+                    .calendarDetails(event, in: module)
                     CalendarCall(module: module, event: event)
                 } else {
                     Text(events.isEmpty ? String(localized: "Nothing planned today") : String(localized: "No more timed events"))
@@ -90,8 +92,8 @@ struct CalendarTimeline: View {
                 } else if let holiday = plan.allDay.first {
                     Text(holiday.title)
                         .foregroundStyle(.white.opacity(0.6))
-                        .help(Text(holiday.title))
-                        .accessibilityLabel(Text(CalendarText.spoken(holiday, center)))
+                        .frame(height: 24)
+                        .calendarDetails(holiday, in: module)
                 }
             }
             .font(.system(size: 12, weight: .medium))
@@ -175,10 +177,8 @@ struct CalendarTimeline: View {
             .overlay { shape.strokeBorder(.white.opacity(pointed == event.id ? 0.85 : 0.25)) }
             .frame(width: width, height: height)
             .opacity(past && pointed != event.id ? 0.45 : 1)
-            .contentShape(Rectangle())
+            .calendarDetails(event, in: module)
             .onHover { if $0 { pointed = event.id } }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(CalendarText.spoken(event, module.center)))
     }
 }
 
@@ -194,6 +194,8 @@ private struct TimelineMarker: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView {
         let view = NSView()
         view.wantsLayer = true
+        // Keep the parked marker outside the chart until the first hour starts.
+        view.layer?.masksToBounds = true
         view.layer?.addSublayer(context.coordinator)
         return view
     }

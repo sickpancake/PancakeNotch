@@ -40,6 +40,8 @@ public final class CalendarCenter {
 
     /// Today's events that haven't ended, declined ones left out, in the order they start.
     public private(set) var agenda: [CalendarEvent] = []
+    /// A store change can edit only the notes, leaving the agenda unchanged.
+    public private(set) var eventsRevision = 0
     public private(set) var phase = CalendarPhase.idle
     /// Whole minutes until the event that counts down starts, rounded up ("9m"); `nil` when none does.
     public private(set) var minutesLeft: Int?
@@ -59,7 +61,7 @@ public final class CalendarCenter {
     @ObservationIgnored private var source: (any CalendarSource)?
     @ObservationIgnored private var settings: CalendarSettings?
     @ObservationIgnored private(set) var loading: Task<Void, Never>?
-    @ObservationIgnored var openMeeting: (URL) -> Bool = { NSWorkspace.shared.open($0) }
+    @ObservationIgnored var openURL: (URL) -> Bool = { NSWorkspace.shared.open($0) }
 
     /// A joined event changes from upcoming to current without changing the countdown phase.
     private var lastRefresh: Date = .distantPast
@@ -172,7 +174,7 @@ public final class CalendarCenter {
         let span = DateInterval(start: today.start, end: weekEnd ?? dayLimit)
         loading = Task { [weak self] in
             guard !Task.isCancelled else { return }
-            let day = await source.day(span, excluding: hidden)
+            let day = await source.day(span, excluding: hidden, reminderLimit: dayLimit)
             guard let self, !Task.isCancelled, settings.isEnabled else { return }
             loading = nil
             guard source.access == .fullAccess else { reload(); return }
@@ -235,6 +237,7 @@ public final class CalendarCenter {
 
     /// Replaces the events (a new day's, or the calendar changed).
     public func setEvents(_ events: [CalendarEvent], dayLimit: Date = .distantFuture) {
+        eventsRevision += 1
         let sorted = events.filter { !$0.isDeclined && $0.end > $0.start }.sorted { ($0.start, $0.id) < ($1.start, $1.id) }
         // The week must never extend the countdown, Up Next or Home's agenda.
         self.events = Array(sorted.prefix { $0.start < dayLimit })
@@ -247,11 +250,39 @@ public final class CalendarCenter {
         refresh()
     }
 
+    public func event(id: String) -> CalendarEvent? {
+        guard isConnected, let event = (weekEvents ?? events).first(where: { $0.id == id }) else { return nil }
+        if let calendarID = event.calendarID, settings?.hiddenIDs.contains(calendarID) == true { return nil }
+        return event
+    }
+
+    private var hasAccess: Bool {
+        settings?.isEnabled == true && source?.access == .fullAccess
+    }
+
+    public func details(for event: CalendarEvent) async -> CalendarDetails? {
+        guard !Task.isCancelled, let source, hasAccess, self.event(id: event.id) == event else { return nil }
+        let revision = eventsRevision
+        guard let details = await source.details(for: event), !Task.isCancelled, hasAccess,
+              revision == eventsRevision, self.event(id: event.id) == event else { return nil }
+        // A future call may have its only link in the notes. Keep just the link for its Week row.
+        if event.link == nil, let meeting = details.meeting, let index = weekEvents?.firstIndex(of: event) {
+            weekEvents?[index].link = meeting
+            if let opened = openedLinks[event.id], opened != meeting { joined.remove(event.id) }
+        }
+        return details
+    }
+
+    public func open(_ url: URL, in details: CalendarDetails, for event: CalendarEvent) -> Bool {
+        guard !isPractice, hasAccess, self.event(id: event.id) == event, details.contains(url) else { return false }
+        return openURL(url)
+    }
+
     /// A future meeting can be joined only while its week is loaded. Practice never leaves the app.
     public func join(_ event: CalendarEvent) {
         guard let link = event.link, event.end > now, !joined.contains(event.id),
               agenda.contains(event) || weekEvents?.contains(event) == true else { return }
-        guard isPractice || (settings?.isEnabled == true && source?.access == .fullAccess && openMeeting(link.url)) else { return }
+        guard isPractice || (hasAccess && self.event(id: event.id) == event && openURL(link.url)) else { return }
         joined.insert(event.id)
         openedLinks[event.id] = link
         refresh()

@@ -12,6 +12,18 @@ enum CalendarText {
             : (event.start..<event.end).formatted(date: .omitted, time: .shortened)
     }
 
+    static func dateAndTime(_ event: CalendarEvent) -> String {
+        // EventKit's all-day end is the first midnight after the event.
+        let last = event.isAllDay ? max(event.start, event.end - 1) : event.end
+        let style = Date.FormatStyle.dateTime.weekday(.abbreviated).month(.abbreviated).day()
+        let firstDay = event.start.formatted(style)
+        if Calendar.current.isDate(event.start, inSameDayAs: last) {
+            return firstDay + " · " + range(event)
+        }
+        if event.isAllDay { return firstDay + " – " + last.formatted(style) + " · " + range(event) }
+        return (event.start..<event.end).formatted(date: .abbreviated, time: .shortened)
+    }
+
     /// "9m" beside the notch.
     static func ear(minutes: Int) -> String {
         String(localized: "\(minutes)m", comment: "Calendar ear: minutes until the next event, as short as possible")

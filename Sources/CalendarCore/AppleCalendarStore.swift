@@ -14,7 +14,8 @@ struct CalendarDay: Sendable {
 protocol CalendarSource: Sendable {
     @MainActor var access: EKAuthorizationStatus { get }
     func requestAccess() async throws
-    func day(_ interval: DateInterval, excluding hidden: Set<String>) async -> CalendarDay
+    func day(_ interval: DateInterval, excluding hidden: Set<String>, reminderLimit: Date) async -> CalendarDay
+    func details(for event: CalendarEvent) async -> CalendarDetails?
     func add(title: String, start: Date, end: Date, calendarID: String) async throws
 }
 
@@ -29,7 +30,7 @@ actor AppleCalendarStore: CalendarSource {
         _ = try await EKEventStore().requestFullAccessToEvents()
     }
 
-    func day(_ interval: DateInterval, excluding hidden: Set<String>) -> CalendarDay {
+    func day(_ interval: DateInterval, excluding hidden: Set<String>, reminderLimit: Date) -> CalendarDay {
         let calendars = store.calendars(for: .event)
         let defaultID = store.defaultCalendarForNewEvents?.calendarIdentifier
         let choices = calendars.map {
@@ -40,15 +41,32 @@ actor AppleCalendarStore: CalendarSource {
         guard !visible.isEmpty else { return CalendarDay(calendars: choices, events: []) }
         let predicate = store.predicateForEvents(withStart: interval.start, end: interval.end, calendars: visible)
         let events = store.events(matching: predicate).compactMap { event -> CalendarEvent? in
-            guard event.status != .canceled, let start = event.startDate, let end = event.endDate else { return nil }
-            // Recurring occurrences share the calendar item identifier.
-            let id = "\(event.calendarItemIdentifier):\(start.timeIntervalSinceReferenceDate)"
+            guard let id = occurrenceID(event), let start = event.startDate, let end = event.endDate,
+                  let calendar = event.calendar else { return nil }
+            // Preserve today's notes-only meeting reminders without scanning six more days of notes.
+            let link = MeetingLink.find(in: [event.url?.absoluteString, event.location])
+                ?? (start < reminderLimit ? MeetingLink.find(in: [event.notes]) : nil)
             return CalendarEvent(id: id, title: event.title ?? String(localized: "Untitled event"), start: start, end: end,
-                                 isAllDay: event.isAllDay, location: event.location,
-                                 link: MeetingLink.find(in: [event.url?.absoluteString, event.location, event.notes]),
-                                 isDeclined: event.attendees?.contains { $0.isCurrentUser && $0.participantStatus == .declined } == true)
+                                 isAllDay: event.isAllDay, location: event.location, link: link,
+                                 calendarID: calendar.calendarIdentifier)
         }
         return CalendarDay(calendars: choices, events: events)
+    }
+
+    private func occurrenceID(_ event: EKEvent) -> String? {
+        guard event.status != .canceled, let start = event.startDate,
+              event.attendees?.contains(where: { $0.isCurrentUser && $0.participantStatus == .declined }) != true else { return nil }
+        return "\(event.calendarItemIdentifier):\(start.timeIntervalSinceReferenceDate)"
+    }
+
+    func details(for event: CalendarEvent) -> CalendarDetails? {
+        guard !Task.isCancelled, access == .fullAccess, let id = event.calendarID,
+              let calendar = store.calendar(withIdentifier: id) else { return nil }
+        // Recurrences can share an identifier. Look up the exact occurrence, including detached ones.
+        let predicate = store.predicateForEvents(withStart: event.start, end: event.start + 1, calendars: [calendar])
+        guard let match = store.events(matching: predicate).first(where: { occurrenceID($0) == event.id }),
+              !Task.isCancelled, access == .fullAccess else { return nil }
+        return CalendarDetails(event: event, calendarName: calendar.title, notes: match.notes, url: match.url)
     }
 
     func add(title: String, start: Date, end: Date, calendarID: String) throws {
