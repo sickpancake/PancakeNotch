@@ -96,6 +96,8 @@ struct CalendarView: View {
                     NotchRoundButton(symbol: module.page.symbol, label: module.page.switchLabel, size: 24) {
                         module.show(module.page.next)
                     }
+                    // The animated symbol swap alone takes about 75 MB of graphics memory; the limit is 100 in all (ADR-0006).
+                    .transaction(value: module.page) { $0.disablesAnimations = true }
                     if !module.center.isPractice, let notch = module.notch, notch.openAppPage != nil {
                         NotchRoundButton(symbol: "plus", label: String(localized: "Add Event"), size: 24) {
                             notch.openModuleCard(module.moduleID)
