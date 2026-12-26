@@ -5,14 +5,27 @@ import Observation
 import SwiftUI
 
 extension CalendarPage {
-    var next: Self { self == .upNext ? .timeline : .upNext }
+    var next: Self {
+        switch self {
+        case .upNext: .timeline
+        case .timeline: .week
+        case .week: .upNext
+        }
+    }
 
-    var symbol: String { self == .upNext ? "list.bullet.rectangle" : "chart.bar.fill" }
+    var symbol: String {
+        switch self {
+        case .upNext: "list.bullet.rectangle"
+        case .timeline: "chart.bar.fill"
+        case .week: "square.grid.3x2.fill"
+        }
+    }
 
     var switchLabel: String {
         switch next {
         case .upNext: String(localized: "Switch to Up Next")
         case .timeline: String(localized: "Switch to Timeline")
+        case .week: String(localized: "Switch to Week")
         }
     }
 }
@@ -25,6 +38,7 @@ extension CalendarPage {
 public final class CalendarModule: NotchModule {
     public let center: CalendarCenter
     private(set) var page: CalendarPage
+    var selectedDay: Date?
     private let settings: CalendarSettings?
 
     @ObservationIgnored public private(set) weak var notch: NotchViewModel?
@@ -90,9 +104,14 @@ public final class CalendarModule: NotchModule {
 
     public func notchDidOpen() {
         // macOS may not say when calendar access changed: look again when the page shows.
-        center.reload()
+        if page == .week { center.showWeek() } else { center.reload() }
         // The page shows it: nothing left to tell.
         if notch?.selectedModule === self { stripPending = false }
+    }
+
+    public func notchDidClose() {
+        if page == .week { center.hideWeek() }
+        selectedDay = nil
     }
 
     // MARK: Following the center
@@ -143,8 +162,11 @@ public final class CalendarModule: NotchModule {
 
     func show(_ page: CalendarPage) {
         user {
+            if self.page == .week { center.hideWeek() }
             self.page = page
             settings?.page = page
+            selectedDay = nil
+            if page == .week { center.showWeek() }
         }
     }
 

@@ -52,6 +52,13 @@ public enum CalendarSnapshot {
             return model
         }
         func join(_ center: CalendarCenter) { center.agenda.first.map(center.join) }
+        func week(_ offset: Int) -> NotchViewModel {
+            let calendar = module()
+            calendar.show(.week)
+            let result = model(.expanded, [calendar])
+            calendar.selectedDay = calendar.center.week?[offset].id
+            return result
+        }
         return [
             model(.compact, [module()]),
             model(.compact, others() + [module()]),
@@ -65,6 +72,9 @@ public enum CalendarSnapshot {
             model(.expanded, [module(events: false, isConnected: false)]),
             model(.expanded, [timeline(busy: false)]) { $0.openAppPage = { _ in } },
             model(.expanded, [timeline(busy: true)]) { $0.openAppPage = { _ in } },
+            week(0),
+            week(1),
+            week(2),
         ]
     }
 }

@@ -18,7 +18,7 @@ struct CalendarModuleCard: View {
     private var summary: String {
         if center.isConnected { return String(localized: "Connected to Apple Calendar.") }
         if center.needsSettings { return String(localized: "Allow Full Access for PancakeNotch in System Settings → Privacy & Security → Calendars.") }
-        return center.accessError ?? String(localized: "See today's events in the notch. Your Mac asks for Full Access, so you can see and add events.")
+        return center.accessError ?? String(localized: "See today or the next seven days in the notch. Your Mac asks for Full Access so you can see and add events.")
     }
 
     private func connect() {
@@ -32,6 +32,7 @@ struct CalendarModuleCard: View {
     }
 
     private let points = [
+        String(localized: "Switch between Up Next, Timeline and Week"),
         String(localized: "Counts down the last 10 minutes to a meeting"),
         String(localized: "Joins video calls in one click"),
     ]
@@ -107,8 +108,13 @@ struct CalendarEventForm: View {
     init(center: CalendarCenter, settings: CalendarSettings) {
         self.center = center
         self.settings = settings
-        let now = center.now
-        _start = State(initialValue: (Calendar.current.dateInterval(of: .minute, for: now)?.start ?? now) + 600)
+        _start = State(initialValue: Self.defaultStart(now: center.now))
+    }
+
+    static func defaultStart(now: Date, calendar: Calendar = .current) -> Date {
+        let minute = calendar.dateInterval(of: .minute, for: now)?.start ?? now
+        guard let today = calendar.dateInterval(of: .day, for: now) else { return minute }
+        return min(minute + 600, today.end - 60)
     }
 
     var body: some View {
@@ -148,6 +154,7 @@ struct CalendarEventForm: View {
                 }
             }
             .disabled(saving)
+            .onAppear { if title.isEmpty { start = Self.defaultStart(now: center.now) } }
             .onChange(of: title) {
                 guard !title.isEmpty else { return }
                 result = nil
@@ -175,8 +182,7 @@ struct CalendarEventForm: View {
             do {
                 try await center.add(title: title, start: start, end: start + Double(minutes) * 60, calendarID: id)
                 title = ""
-                result = Calendar.current.isDate(start, inSameDayAs: center.now) ? String(localized: "Saved to Apple Calendar.")
-                    : String(localized: "Saved to Apple Calendar. The notch shows it on the day.")
+                result = String(localized: "Saved to Apple Calendar.")
             } catch {
                 result = String(localized: "Couldn't save the event. Check calendar access and try again.")
             }

@@ -39,7 +39,7 @@
     {
       "slug": "calendar",
       "title": "Calendar",
-      "blurb": "Today's Apple Calendar events, reminders and Join in the notch.",
+      "blurb": "See today or the next seven days, add events and join calls in the notch.",
       "pages": [
         { "slug": "overview", "id": "calendar", "title": "Connect Apple Calendar", "description": "Choose calendars, add events and join meetings from the notch." }
       ]
