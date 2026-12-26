@@ -45,6 +45,33 @@ struct NotchModuleBar: View {
     /// The room the tab beside the camera takes on the band's right side.
     static func visitingTabRoom(title: String) -> CGFloat { visitingGap + visitingTabWidth(title: title) + visitingTrailingGap }
 
+    @MainActor struct VisitingTab {
+        let width: CGFloat
+        let leading: CGFloat
+        let reserved: CGFloat
+
+        init(title: String, layout: NotchLayout) {
+            let body = layout.bodySize(for: .expanded)
+            let ideal = visitingTabWidth(title: title)
+            if layout.isPreview {
+                width = min(ideal, layout.bandCenterWidth)
+                leading = (body.width - width) / 2
+                reserved = 0
+            } else {
+                width = ideal
+                leading = (body.width + layout.bandCenterWidth) / 2 + visitingGap
+                reserved = visitingTabRoom(title: title)
+            }
+        }
+    }
+
+    static func moduleLayout(_ layout: NotchLayout, tab: VisitingTab?) -> NotchLayout {
+        guard layout.isPreview else { return layout }
+        var layout = layout
+        layout.previewTitleWidth = tab.map { $0.width + 2 * visitingTrailingGap } ?? 0
+        return layout
+    }
+
     /// How far the bar reaches from the body's left edge, so modules can start their header after it.
     static func width(for model: NotchViewModel) -> CGFloat {
         leadingInset + fit(for: model).contentWidth + trailingGap
@@ -68,7 +95,8 @@ struct NotchModuleBar: View {
 
     static func fit(for model: NotchViewModel) -> Fit {
         let layout = model.layout
-        let sideWidth = (layout.bodySize(for: .expanded).width - layout.geometry.notchRect.width) / 2
+        let sideWidth = (layout.bodySize(for: .expanded).width - layout.bandCenterWidth) / 2
+        let minButtonWidth = layout.isPreview ? 20 : Self.minButtonWidth
         let available = max(0, sideWidth - leadingInset - trailingGap)
         if model.arrangement.navigation == .menu {
             let width = menuButtonWidth(title: menuTitle(for: model)) + spacing + buttonSize.width
@@ -381,9 +409,10 @@ struct NotchBarButton: View {
                     Text(title)
                         .font(Font(NotchModuleBar.titleFont))
                         .lineLimit(1)
-                        .fixedSize()
+                        .minimumScaleFactor(0.75)
                 }
             }
+                .padding(.horizontal, title == nil ? 0 : 8)
                 .foregroundStyle(.white.opacity(isSelected ? 1 : isHovered ? 0.85 : 0.5))
                 .frame(width: width, height: NotchModuleBar.buttonSize.height)
                 .background {

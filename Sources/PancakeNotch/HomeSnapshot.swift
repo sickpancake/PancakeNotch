@@ -37,6 +37,13 @@ enum HomeSnapshot {
         // Appended step by step: one long `+` chain is too much for the macOS 15 runner's type checker.
         var models: [NotchViewModel] = []
         models.append(home(layout, .default, modules: live(), intro: true))
+        models.append(home(layout, .default, modules: live()) {
+            $0.setPeekHistoryForSnapshot([
+                PeekRecord(moduleID: "timer", text: "Pasta done · 7 min timer", endedAt: clock.addingTimeInterval(-12 * 60)),
+                PeekRecord(moduleID: "agents", text: "Claude finished working · PancakeNotch", endedAt: clock.addingTimeInterval(-26 * 60)),
+                PeekRecord(moduleID: "nowPlaying", text: "Dreams · Fleetwood Mac", endedAt: clock.addingTimeInterval(-58 * 60))
+            ])
+        })
         models.append(home(layout, .default, modules: live()) { $0.beginHomeEditing() })
         models.append(home(layout, twoPages, modules: live()) {
             $0.beginHomeEditing()

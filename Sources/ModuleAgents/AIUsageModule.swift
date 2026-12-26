@@ -117,6 +117,16 @@ public final class AIUsageModule: NotchModule {
         return peekNear.map { AnyView(AIUsagePeek(near: $0)) }
     }
 
+    public var peekSummary: String? {
+        if let peekReset {
+            let text = AIUsageText.resetPeek(peekReset)
+            return text.subject + " · " + text.detail
+        }
+        guard let peekNear else { return nil }
+        let text = AIUsageText.peek(peekNear, now: .now)
+        return text.subject + " · " + text.detail
+    }
+
     /// The token history is read only while this view is on screen.
     public func notchDidOpen() {
         guard !isShowingHistory else { return }

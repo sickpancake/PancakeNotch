@@ -82,6 +82,12 @@ public final class GitHubModule: NotchModule {
         peekAlert.map { AnyView(GitHubPeek(alert: $0)) }
     }
 
+    public var peekSummary: String? {
+        guard let peekAlert else { return nil }
+        let text = GitHubText.peek(peekAlert)
+        return text.subject + " " + text.verb + " · \(peekAlert.repo) #\(peekAlert.number)"
+    }
+
     public func notchDidOpen() {
         if notch?.selectedModule === self { queuedAlerts = [] }
         center.refreshIfStale()

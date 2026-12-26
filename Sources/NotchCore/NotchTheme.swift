@@ -2,8 +2,8 @@ import AppKit
 import Observation
 import SwiftUI
 
-/// How the open notch and the app window's background look (issue #166). The closed notch and its
-/// ears are pure black in every theme, so they keep matching the camera cutout.
+/// How the open notch's background looks (issue #166); the app window stays monochrome. The closed
+/// notch and its ears are pure black in every theme, so they keep matching the camera cutout.
 public enum NotchTheme: String, CaseIterable, Sendable {
     /// Solid black: the look PancakeNotch has always had, and the default.
     case monochrome
@@ -48,10 +48,20 @@ public final class ThemeSettings {
     }
 }
 
+// Plain keys rather than `@Entry`: that macro's plugin ships only with Xcode (AGENTS.md).
+private struct TranslucentBackdropKey: EnvironmentKey { static let defaultValue = false }
+private struct FrostedSurfacesKey: EnvironmentKey { static let defaultValue = false }
+
 extension EnvironmentValues {
-    @Entry var hasTranslucentBackdrop = false
+    var hasTranslucentBackdrop: Bool {
+        get { self[TranslucentBackdropKey.self] }
+        set { self[TranslucentBackdropKey.self] = newValue }
+    }
     /// The Frosted theme is drawn: cards and buttons take its top-to-bottom fade.
-    @Entry var hasFrostedSurfaces = false
+    var hasFrostedSurfaces: Bool {
+        get { self[FrostedSurfacesKey.self] }
+        set { self[FrostedSurfacesKey.self] = newValue }
+    }
 }
 
 /// A frosted pane's fill: the theme's own fade in small, darker at the top and paler at the bottom.
@@ -73,7 +83,7 @@ struct FrostedFill: ShapeStyle {
 
 /// The surface behind a themed panel: the desktop behind the window, blurred or seen through glass,
 /// under a tint that keeps white text readable. `fadeHeight` is how far the matte black reaches down
-/// from the top edge before it has faded away (the notch passes its cutout; the app window, 0).
+/// from the top edge before it has faded away (the notch passes its cutout).
 public struct ThemeBackdrop: View {
     let theme: NotchTheme
     let fadeHeight: CGFloat

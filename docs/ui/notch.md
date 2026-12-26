@@ -42,6 +42,7 @@ runtime:
 | The hardware notch | `layout.geometry.notchRect` (its width is the dead zone, its height is the top band) |
 | An ear's size | `layout.compactEarWidth` × `layout.geometry.compactHeight` |
 | A peek strip | `layout.bodySize(for: .compact).width` × `NotchLayout.peekStripHeight` (24) |
+| The missed-peeks foot | `layout.bodySize(for: .expanded).width` × `NotchLayout.peekStripHeight` (24), added below the unchanged open page |
 | A taller panel | `notch.setPanelHeight(.medium)` (228) or `.tall` (360); it returns to normal when the notch closes |
 
 Each module copies what it needs into its own small `…Layout` struct (see below), so views read
@@ -287,6 +288,15 @@ A peek is a 24 pt strip under the compact notch that shows for a moment, then go
 Layout: centred, 12 pt side padding, one line: an icon (10 semibold, white 0.6), a title (11 semibold, white)
 and a detail (11, white 0.6). Wrap it in `ViewThatFits(in: .horizontal)` so the detail drops before anything
 clips. Give it a single combined VoiceOver label.
+
+A strip that ends while the notch wasn't open leaves its one line in memory (up to five, newest first). The
+next time the notch opens, a quiet **While you were away** foot extends the outline 24 pt below the unchanged
+page instead of taking room from it. It keeps the strip's type: the label and module icon are white 0.6, the
+missed line is 11 semibold white 0.75 and its age is 11 monospaced white 0.55. Entries take turns every 4 s,
+cross-fading in place so the fixed-width line and label do not jump. Clicking the current line opens its module
+unless a module needs the notch to itself, such as during a Shelf prompt. VoiceOver also has a **Next missed
+peek** action. Closing forgets only the entries that appeared. Unseen entries survive a temporary full-screen
+or virtual notch hide. Two strips from one module are two entries. Switching a module off drops its entries.
 
 ## Controls
 

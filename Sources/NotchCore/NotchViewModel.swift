@@ -152,9 +152,13 @@ public final class NotchViewModel {
     public static let libraryTip = "place.library"
     /// The module whose strip shows under the compact notch right now (see `peek`).
     public private(set) var peekModuleID: String?
+    /// Strips that ended while the notch wasn't expanded, newest first. Switching a module off drops its entries.
+    public private(set) var peekHistory: [PeekRecord] = []
+    @ObservationIgnored private var shownPeekIDs: Set<UUID> = []
     /// Whether the ear overflow popover is currently shown below the "+n" chip.
     public private(set) var isShowingOverflowPopover = false
     @ObservationIgnored private var peekGeneration = 0
+    @ObservationIgnored private var activePeekSummary: String?
 
     /// Window availability for automatic strips; full screen can be temporarily revealed.
     public var automaticPeeksAvailable = true
@@ -167,6 +171,53 @@ public final class NotchViewModel {
 
     public var selectedModule: (any NotchModule)? {
         modules.first { $0.moduleID == selectedID } ?? rankedModules.first
+    }
+
+    /// The recorded strips whose modules are still on, newest first, for the expanded notch's bottom strip.
+    public var peekHistoryForStrip: [PeekRecord] {
+        peekHistory.filter { record in modules.contains { $0.moduleID == record.moduleID } }
+    }
+
+    /// The text a strip started with, kept so a module's newer state can't rewrite the event already showing.
+    private func capturePeekSummary(for module: any NotchModule) {
+        let text = module.peekSummary?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        activePeekSummary = text.isEmpty ? nil : text
+    }
+
+    /// Keeps a strip that ended while nobody had the panel open. Two strips from one module are two
+    /// events, so both stay; past five, the oldest drops.
+    private func recordPeekEnding(_ moduleID: String) {
+        guard state != .expanded, let text = activePeekSummary else { return }
+        peekHistory.insert(PeekRecord(moduleID: moduleID, text: text, endedAt: Date()), at: 0)
+        if peekHistory.count > 5 { peekHistory.removeLast(peekHistory.count - 5) }
+    }
+
+    func missedPeekShown(_ record: PeekRecord) {
+        guard state == .expanded, isOnScreen else { return }
+        shownPeekIDs.insert(record.id)
+    }
+
+    func openMissedPeek(_ record: PeekRecord) {
+        guard state == .expanded, !isModuleHeld, peekHistory.contains(record) else { return }
+        select(record.moduleID)
+    }
+
+    /// The missed-peeks foot borrows the compact strip's height under the unchanged expanded page.
+    private func updateMissedPeekStrip() {
+        let show = state == .expanded && !peekHistoryForStrip.isEmpty
+        guard layout.showsMissedPeekStrip != show else { return }
+        withAnimation(Self.tallAnimation(reducesMotion: motion.reducesMotion)) {
+            layout.showsMissedPeekStrip = show
+        }
+        // Grow the window right away; shrinking can wait for the close or the next fit.
+        if show { fitWindow?(state) }
+    }
+
+    /// Off-screen pictures: records as if their strips had just ended while the notch was closed.
+    public func setPeekHistoryForSnapshot(_ records: [PeekRecord]) {
+        peekHistory = Array(records.prefix(5))
+        shownPeekIDs.removeAll()
+        updateMissedPeekStrip()
     }
 
     /// Gives the notch keyboard focus, e.g. after a click inside the Shelf. Set by the window controller.
@@ -304,6 +355,8 @@ public final class NotchViewModel {
         let added = modules.filter { new in !oldModules.contains { $0 === new } }
         let selectedBefore = oldModules.first { $0.moduleID == selectedID } ?? arrangement.sorted(oldModules) { $0.moduleID }.first
         let wasMenu = !showsModule
+        let removedIDs = Set(removed.map(\.moduleID))
+        if !removedIDs.isEmpty { peekHistory.removeAll { removedIDs.contains($0.moduleID) } }
         for module in removed {
             if state == .expanded, module === selectedBefore, showsModule { module.notchDidClose() }
             module.attach(to: nil)
@@ -324,8 +377,9 @@ public final class NotchViewModel {
             selected.notchDidOpen()
         }
         if let peekModuleID, !modules.contains(where: { $0.moduleID == peekModuleID }) {
-            endPeek(animated: true)
+            endPeek(animated: true, recordsHistory: false)
         }
+        updateMissedPeekStrip()
         activityChanged()
     }
 
@@ -1686,7 +1740,7 @@ public final class NotchViewModel {
         briefTask?.cancel()
         isShowingBriefly = false
         briefModuleID = nil
-        endPeek(animated: false)
+        endPeek(animated: false, recordsHistory: false)
         if state != .expanded { chooseModuleForOpening(moduleID, preferringHome: preferringHome) }
         wasOpenedByHover = fromHover
         transition(to: .expanded)
@@ -1797,9 +1851,11 @@ public final class NotchViewModel {
               modules.contains(where: { $0 === module }), module.peekView(layout: layout) != nil,
               automaticPeeksAvailable, prepareAutomaticPeek?(revealOverFullScreen) != false else { return false }
         peekGeneration += 1
+        if layout.isPeeking, let ending = peekModuleID { recordPeekEnding(ending) }
         cancelPeekTimeout()
         dismissOverflowPopover(animated: false)
         peekModuleID = module.moduleID
+        capturePeekSummary(for: module)
         let grows = !layout.isPeeking
         if grows {
             var target = layout
@@ -1875,7 +1931,7 @@ public final class NotchViewModel {
     /// Cancels only this module's strip (e.g. its notification preference was switched off).
     public func cancelPeek(for module: any NotchModule) {
         guard peekModuleID == module.moduleID else { return }
-        endPeek(animated: true)
+        endPeek(animated: true, recordsHistory: false)
     }
 
     /// Shows `module`'s peek strip without timing it out (off-screen snapshots).
@@ -1883,6 +1939,7 @@ public final class NotchViewModel {
         peekGeneration += 1
         cancelPeekTimeout()
         peekModuleID = module.moduleID
+        capturePeekSummary(for: module)
         layout.isPeeking = true
     }
 
@@ -1890,20 +1947,23 @@ public final class NotchViewModel {
     /// in the app window).
     public func endPeek(of module: any NotchModule) {
         guard peekModuleID == module.moduleID else { return }
-        endPeek(animated: true)
+        endPeek(animated: true, recordsHistory: false)
     }
 
-    private func endPeek(animated: Bool) {
+    private func endPeek(animated: Bool, recordsHistory: Bool = true) {
         peekGeneration += 1
         let generation = peekGeneration
         cancelPeekTimeout()
         guard layout.isPeeking else {
             peekModuleID = nil
+            activePeekSummary = nil
             return
         }
+        if recordsHistory, let peekModuleID { recordPeekEnding(peekModuleID) }
         guard animated else {
             layout.isPeeking = false
             peekModuleID = nil
+            activePeekSummary = nil
             return
         }
         transitionID += 1
@@ -1915,6 +1975,7 @@ public final class NotchViewModel {
             // An unrelated ear/state transition mustn't leave the strip permanently busy.
             guard let self, self.peekGeneration == generation, !self.layout.isPeeking else { return }
             self.peekModuleID = nil
+            self.activePeekSummary = nil
             self.fitWindow?(self.state)
             if self.state == .closed { self.earsAsleep = true }
         }
@@ -1938,14 +1999,22 @@ public final class NotchViewModel {
         let opening = newState == .expanded
         let closing = state == .expanded
         if closing { library.tileOrder = nil }
+        if opening {
+            // The window fit below has to know the foot is there before the opening spring starts.
+            let showFoot = !peekHistoryForStrip.isEmpty
+            if layout.showsMissedPeekStrip != showFoot { layout.showsMissedPeekStrip = showFoot }
+        }
         transitionID += 1
         let id = transitionID
         fitWindow?(max(state, newState))
         earsAsleep = false
         withAnimation(Self.animation(opening: opening, reducesMotion: motion.reducesMotion)) {
             state = newState
-            // A taller panel shrinks along with the close.
-            if closing { layout.panelHeight = .regular }
+            // A taller panel and the missed-peeks foot shrink along with the close.
+            if closing {
+                layout.panelHeight = .regular
+                if layout.showsMissedPeekStrip { layout.showsMissedPeekStrip = false }
+            }
         } completion: { [weak self] in
             // Shrink only after the latest animation, so an earlier one can't clip a newer one.
             guard let self, self.transitionID == id else { return }
@@ -1972,12 +2041,17 @@ public final class NotchViewModel {
         modules.forEach { $0.notchWasClosed() }
         showsHome = false
         showsLibrary = false
+        if !shownPeekIDs.isEmpty {
+            peekHistory.removeAll { shownPeekIDs.contains($0.id) }
+            shownPeekIDs.removeAll()
+        }
+        layout.showsMissedPeekStrip = false
         resetHub()
         swipe.reset()
     }
 
     /// Returns to the resting state without animating (e.g. the display went away).
-    public func reset() {
+    public func reset(keepingPeekHistory: Bool = false) {
         peekGeneration += 1
         hoverTask?.cancel()
         cancelAttentionClose()
@@ -1988,6 +2062,9 @@ public final class NotchViewModel {
         briefModuleID = nil
         briefCompactOnClose = nil
         peekModuleID = nil
+        activePeekSummary = nil
+        if !keepingPeekHistory { peekHistory.removeAll() }
+        layout.showsMissedPeekStrip = false
         transitionID += 1
         staysCompact = false
         waitsForPointerToLeave = false

@@ -67,6 +67,10 @@ public final class CalendarModule: NotchModule {
         CalendarText.strip(center.phase).map { AnyView(CalendarPeek(text: $0, waits: waitsForYou)) }
     }
 
+    public var peekSummary: String? {
+        CalendarText.strip(center.phase).map { $0.title + " · " + $0.detail }
+    }
+
     public func notchDidOpen() {
         // macOS may not say when calendar access changed: look again when the page shows.
         center.reload()

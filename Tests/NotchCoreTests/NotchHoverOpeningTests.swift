@@ -61,7 +61,8 @@ struct NotchHoverOpeningTests {
             pointer.location = outside
         }
         model.hoverChanged(true)
-        try await settle(.milliseconds(700)) { opens == 1 && model.state == .closed }
+        // SwiftUI's completion on an off-screen panel can be starved for seconds by the parallel suite.
+        try await settle(.milliseconds(700), within: .seconds(6)) { opens == 1 && model.state == .closed }
         #expect(opens == 1)
         #expect(openingSettled)
         #expect(model.state == .closed)

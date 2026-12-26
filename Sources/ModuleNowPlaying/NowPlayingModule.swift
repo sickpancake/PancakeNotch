@@ -121,6 +121,11 @@ public final class NowPlayingModule: NotchModule {
         return AnyView(NowPlayingPeek(module: self))
     }
 
+    public var peekSummary: String? {
+        guard let track = center.track else { return nil }
+        return [track.title, track.artist].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
     /// Coming back to Now Playing takes its ear back (the user hasn't moved on any more).
     public func notchDidOpen() {
         center.viewerOpened(self)

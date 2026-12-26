@@ -26,7 +26,7 @@ const FEATURES: Feature[] = [
   { title: 'Window search', line: 'Press ⌘K in the PancakeNotch window to find any setting, module, lesson or Help topic.', art: <WindowSearchArt /> },
   { title: 'Statistics', line: 'What you listen to, and how light the app stays.', art: <StatsArt /> },
   { title: 'Full screen', line: 'Steps aside while you watch a video.', art: <FullScreenArt /> },
-  { title: 'Themes', line: 'Frosted or Liquid Glass for the open notch and window. Monochrome stays the default.', art: <ThemesArt />, fresh: true },
+  { title: 'Themes', line: 'Frosted or Liquid Glass for the open notch. Monochrome stays the default.', art: <ThemesArt />, fresh: true },
   { title: 'Reduce motion', line: 'Fades instead of springs and still sound bars. Follows your Mac’s setting too.', art: <ReduceMotionArt /> },
   { title: 'Your shortcut', line: 'Open it from the keyboard, or jump straight to a module with keys you choose.', art: <ShortcutArt />, fresh: true },
   { title: 'Open on click', line: 'Rather it opened only when you click? One switch.', art: <ClickArt />, top: true },

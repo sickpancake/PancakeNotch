@@ -1,17 +1,17 @@
 {
-  "sync_commit": "c364e20c8f7c03ad00af3cbb16efdc84e722362f",
-  "toolchain": "Apple Swift 6.3.3 (swiftlang-6.3.3.1.3 clang-2100.1.1.101), SDK selected by scripts/swift.sh; Python 3.9.6",
+  "sync_commit": "5f099956aa3e3bde8e4e3a649ba595baeca7872b",
+  "toolchain": "Apple Swift 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1), macOS 26.5 SDK, SwiftPM native, Python 3.9.6",
   "sha256": {
     "Sources/NotchCore/EarAllocator.swift": "6156b64fb185c49f443085beb581e2b783eb3cee3f1e645b65b308b43ce5374d",
-    "Sources/NotchCore/NotchViewModel.swift": "c328af76d43d4ce4e936bca67939b0f91be5352b2edfdadaf635e156c7a96a8c",
-    "Sources/NotchCore/NotchModule.swift": "a33f1a28406e4274ca27c21c51a2836c722448f63ffb6cc2db94b1393f3370d7",
-    "Sources/ModuleNowPlaying/NowPlayingModule.swift": "2adb69da2d431d28649b202efa791f5f7d5a956a51e16e95274012d0f744d9bb",
-    "Sources/ModuleTimer/TimerModule.swift": "c1dcee9e27fea1493fede55999fb27e7a4ef2ee9c77d3230f0994ac7ca3e22ce",
-    "Sources/ModuleKeepAwake/KeepAwakeModule.swift": "5a1305bf295e6725609456404e0f9dca30e04da17aff4bd45c50af98ea602b76",
-    "Sources/ModuleAgents/AgentsModule.swift": "374d11c77586716eec19c4807ded36ec08acfa27471bb69dacd0c1f4f944c506",
-    "Sources/ModuleAgents/AIUsageModule.swift": "fa403000aeca977a3e772cd1f07c2727333188b058cbf0a463b2bc91ed4e7f64",
-    "Sources/ModuleGitHub/GitHubModule.swift": "68c5d08c1bebef0459de6a4000284e1dfaf845edae58d84bfb2ee8bbc575af01",
-    "Sources/ModuleShelf/ShelfModule.swift": "8962a744cfb83d3a4d6017b1c9b8bb67a5423546721b998ce387c6aa2804ab86",
+    "Sources/NotchCore/NotchViewModel.swift": "1f13889ee873e838e669db4b32c462c175d8927e3a6d744c86022a896dd39d89",
+    "Sources/NotchCore/NotchModule.swift": "cc2778f5acd8682eaf2a526b1bb75eb2f483114b9dad7d0b55d7da884ba1cf75",
+    "Sources/ModuleNowPlaying/NowPlayingModule.swift": "b1599483732990622ad350de5ddd2f7d2d1cbe01876226bd4b8c3092f133338d",
+    "Sources/ModuleTimer/TimerModule.swift": "41d572d685ee9161bae234f5eafb30b5370dd6b96fd60eb011576af6ae198dfb",
+    "Sources/ModuleKeepAwake/KeepAwakeModule.swift": "c4d9aee86414a8e2ed11c74573a5aabb48d6cf73b3ab4ac561649b91f69e1649",
+    "Sources/ModuleAgents/AgentsModule.swift": "c4178d8bad3f1579336185819bc5432f821e9679ea4ef92cf001d02462e07d86",
+    "Sources/ModuleAgents/AIUsageModule.swift": "f309f677f4641cb6a8ea81cec60dd68c497da1f250da9c1497de4fad4fa4f58d",
+    "Sources/ModuleGitHub/GitHubModule.swift": "f35a7dfafb993c8ccbb031f9fb1f21623f7699fa68118bc770ef5b43359d27b0",
+    "Sources/ModuleShelf/ShelfModule.swift": "44aa4a6b3b9dfedfd894656999131c05c2fb7eca92c642352fcf45a33db2e06b",
     "Sources/ModuleShelf/ShelfPreviewModule.swift": "abc4b7fdfabc307b0fb966107b13bcea0ce565624b52faaacfb065a679048285"
   }
 }

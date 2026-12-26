@@ -531,6 +531,7 @@ struct GitHubModuleTests {
         center.onAlert?(alert(21))
         center.onAlert?(alert(22))
         #expect(module.peekAlert?.number == 21)
+        #expect(module.peekSummary == "Checks failed has failing checks · acme/app #21")
         #expect(notch.peekModuleID == "github")
 
         notch.endPeek(of: module)

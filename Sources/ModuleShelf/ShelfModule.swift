@@ -333,6 +333,8 @@ public final class ShelfModule: NotchModule {
         return AnyView(ShelfPeekStrip(note: peekNote))
     }
 
+    public var peekSummary: String? { peekNote?.text }
+
     public func dragUpdated(_ info: any NSDraggingInfo, at point: CGPoint) -> NSDragOperation {
         showDropZones(for: info.draggingPasteboard, at: point) ? .copy : []
     }

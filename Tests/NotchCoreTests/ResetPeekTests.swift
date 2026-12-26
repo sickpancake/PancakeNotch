@@ -6,18 +6,22 @@ import Testing
 @MainActor
 private final class ResetTestStrip: NotchModule {
     var isActive = false
+    var holdsOpen = false
+    var summary = "Reset finished"
     let moduleID: String
     var onAttach: ((NotchViewModel) -> Void)?
     init(_ id: String) { moduleID = id }
     func attach(to notch: NotchViewModel?) { if let notch { onAttach?(notch) } }
     func expandedView(layout: NotchLayout) -> AnyView { AnyView(Text("Test")) }
     func peekView(layout: NotchLayout) -> AnyView? { AnyView(Text("Reset")) }
+    var peekSummary: String? { summary }
 }
 
 @MainActor
 struct ResetPeekTests {
     func model(missionControl: @escaping @MainActor () -> Bool = { false }) -> NotchViewModel {
         NotchViewModel(layout: NotchLayout(geometry: .simulated(in: CGRect(x: -30_000, y: -30_000, width: 1512, height: 982))),
+                       pointerLocation: { CGPoint(x: 5, y: 5) },
                        isMissionControlActive: missionControl)
     }
 
@@ -66,6 +70,29 @@ struct ResetPeekTests {
         #expect(!controller.isShowing)
         #expect(!notch.layout.isPeeking)
         #expect(notch.peekModuleID == nil)
+        #expect(notch.peekHistory.map(\.moduleID) == ["aiUsage"])
+        controller.isEnabled = false
+        #expect(notch.peekHistory.isEmpty)
+    }
+
+    @Test func aHiddenVirtualNotchKeepsMissedPeeksThroughTheNextDisplayUpdate() async throws {
+        let controller = NotchWindowController(isMissionControlActive: { false })
+        defer { controller.isEnabled = false }
+        controller.virtualVisibility = .hover
+        let geometry = NotchGeometry.simulated(in: CGRect(x: -30_000, y: -30_000, width: 1512, height: 982))
+        controller.update(geometry: geometry)
+        let strip = ResetTestStrip("agents")
+        controller.modules = [strip]
+        let notch = try #require(controller.model)
+        try #require(notch.peek(strip, for: .milliseconds(50)))
+        #expect(controller.isShowing)
+        try await settle(.milliseconds(100)) { !controller.isShowing }
+        #expect(!controller.isShowing)
+        notch.open(preferringHome: true)
+        #expect(notch.layout.showsMissedPeekStrip)
+        controller.update(geometry: geometry)
+        #expect(notch.layout.showsMissedPeekStrip)
+        #expect(notch.peekHistory.map(\.moduleID) == ["agents"])
     }
 
     @Test func laterActivityDoesNotLeaveTheStripBusyForever() async throws {
@@ -104,6 +131,135 @@ struct ResetPeekTests {
         #expect(abs(window.frame.midX - expected.midX) <= 1)
         notch.reset()
         controller.isEnabled = false
+    }
+
+    @Test func aStripThatTimesOutWhileClosedIsRecordedNewestFirst() async throws {
+        let notch = model()
+        let timer = ResetTestStrip("timer"), music = ResetTestStrip("nowPlaying")
+        notch.modules = [timer, music]
+        #expect(notch.peek(timer, for: .milliseconds(5)))
+        try await settle(.milliseconds(30)) { notch.peekHistory.count == 1 }
+        #expect(notch.peek(music, for: .milliseconds(5)))
+        try await settle(.milliseconds(30)) { notch.peekHistory.count == 2 }
+        #expect(notch.peekHistory.map(\.moduleID) == ["nowPlaying", "timer"])
+        notch.modules = [timer]
+        #expect(notch.peekHistory.map(\.moduleID) == ["timer"])
+        notch.modules = []
+        #expect(notch.peekHistory.isEmpty)
+        notch.reset()
+    }
+
+    @Test func openingForAStripDoesNotRecordIt() async throws {
+        let notch = model()
+        let strip = ResetTestStrip("timer")
+        notch.module = strip
+        #expect(notch.peek(strip, for: .seconds(10)))
+        notch.open(focusing: strip.moduleID)
+        #expect(notch.state == .expanded)
+        #expect(notch.peekHistory.isEmpty)
+        notch.close()
+        try await settle(.milliseconds(30)) { notch.state != .expanded }
+        notch.reset()
+    }
+
+    @Test func anExpandedNotchNeverStartsOrRecordsAStrip() {
+        let notch = model()
+        let strip = ResetTestStrip("timer")
+        notch.module = strip
+        notch.open(focusing: strip.moduleID)
+        #expect(!notch.peek(strip, for: .milliseconds(5)))
+        #expect(notch.peekHistory.isEmpty)
+        notch.reset()
+    }
+
+    @Test func sixStripsFromOneModuleKeepTheFiveNewest() async throws {
+        let notch = model()
+        let strip = ResetTestStrip("timer")
+        notch.module = strip
+        for round in 0..<6 {
+            strip.summary = "Finished \(round)"
+            #expect(notch.peek(strip, for: .milliseconds(5)))
+            try await settle(.milliseconds(50)) { notch.peekHistory.first?.text == "Finished \(round)" }
+        }
+        #expect(notch.peekHistory.map(\.text) == ["Finished 5", "Finished 4", "Finished 3", "Finished 2", "Finished 1"])
+        notch.reset()
+        #expect(notch.peekHistory.isEmpty)
+    }
+
+    @Test func replacingAStripRecordsTheOutgoingTextOnce() async throws {
+        let notch = model()
+        let strip = ResetTestStrip("timer")
+        notch.module = strip
+        strip.summary = "First finished"
+        #expect(notch.peek(strip, for: .seconds(10)))
+        strip.summary = "Second finished"
+        #expect(notch.peek(strip, for: .milliseconds(5)))
+        try await settle(.milliseconds(30)) { notch.peekHistory.count == 2 }
+        #expect(notch.peekHistory.map(\.text) == ["Second finished", "First finished"])
+        notch.reset()
+    }
+
+    @Test func openingShowsTheBottomStripUntilClosingClearsIt() async throws {
+        let notch = model()
+        let strip = ResetTestStrip("timer")
+        notch.module = strip
+        #expect(notch.peek(strip, for: .milliseconds(5)))
+        try await settle(.milliseconds(30)) { notch.peekHistory.count == 1 }
+        notch.open(preferringHome: true)
+        #expect(notch.state == .expanded)
+        #expect(notch.showsHome)
+        #expect(notch.layout.panelHeight == .regular)
+        #expect(notch.layout.showsMissedPeekStrip)
+        let record = try #require(notch.peekHistory.first)
+        notch.missedPeekShown(record)
+        notch.openMissedPeek(record)
+        #expect(!notch.showsHome)
+        #expect(notch.layout.showsMissedPeekStrip)
+        #expect(notch.peekHistory.count == 1)
+        notch.close()
+        try await settle(.milliseconds(30)) { notch.state != .expanded }
+        #expect(!notch.layout.showsMissedPeekStrip)
+        #expect(notch.peekHistory.isEmpty)
+
+        // The foot can come back for the next time away.
+        #expect(notch.peek(strip, for: .milliseconds(5)))
+        try await settle(.milliseconds(30)) { notch.peekHistory.count == 1 }
+        notch.open(preferringHome: true)
+        #expect(notch.layout.panelHeight == .regular)
+        #expect(notch.layout.showsMissedPeekStrip)
+        notch.reset()
+    }
+
+    @Test func closingForgetsOnlyTheEntriesThatAppeared() {
+        let notch = model()
+        notch.module = ResetTestStrip("timer")
+        let records = (1...5).map { PeekRecord(moduleID: "timer", text: "Timer \($0)", endedAt: .now) }
+        notch.setPeekHistoryForSnapshot(records)
+        notch.open()
+        notch.missedPeekShown(records[0])
+        notch.close()
+        #expect(notch.peekHistory == Array(records.dropFirst()))
+        notch.open()
+        #expect(notch.layout.showsMissedPeekStrip)
+        for record in records.dropFirst() { notch.missedPeekShown(record) }
+        notch.close()
+        #expect(notch.peekHistory.isEmpty)
+    }
+
+    @Test func missedPeekCannotDismissAHeldModule() {
+        let notch = model()
+        let shelf = ResetTestStrip("shelf"), timer = ResetTestStrip("timer")
+        notch.modules = [shelf, timer]
+        let record = PeekRecord(moduleID: "timer", text: "Done", endedAt: .now)
+        notch.setPeekHistoryForSnapshot([record])
+        notch.open(focusing: shelf.moduleID)
+        shelf.holdsOpen = true
+        notch.openMissedPeek(record)
+        #expect(notch.selectedModule === shelf)
+        shelf.holdsOpen = false
+        notch.openMissedPeek(record)
+        #expect(notch.selectedModule === timer)
+        notch.reset()
     }
 
     @Test func suppressionAndDisplayRemovalBlockReveal() throws {

@@ -96,6 +96,21 @@ struct NotchLayoutTests {
         #expect(tall.windowFrame(for: .expanded).height < geometry.screenFrame.height)
     }
 
+    @Test func theMissedPeekStripExtendsOnlyTheExpandedOutline() {
+        var layout = NotchLayout(geometry: geometry)
+        let plainShape = layout.shapeSize(for: .expanded)
+        let plainWindow = layout.windowFrame(for: .expanded)
+        let compactShape = layout.shapeSize(for: .compact)
+        layout.showsMissedPeekStrip = true
+        #expect(layout.bodySize(for: .expanded).height == plainShape.height)
+        #expect(layout.shapeSize(for: .expanded).height == plainShape.height + NotchLayout.peekStripHeight)
+        #expect(layout.windowFrame(for: .expanded).height == plainWindow.height + NotchLayout.peekStripHeight)
+        #expect(layout.shapeSize(for: .compact) == compactShape)
+        var tall = NotchLayout(geometry: geometry, panelHeight: .tall)
+        tall.showsMissedPeekStrip = true
+        #expect(layout.largestWindowSize.height >= tall.windowFrame(for: .expanded).height)
+    }
+
     @Test func mediumPanelSitsBetween() {
         let heights = [PanelHeight.regular, .medium, .tall].map {
             NotchLayout(geometry: geometry, panelHeight: $0).bodySize(for: .expanded).height

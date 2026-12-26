@@ -104,6 +104,18 @@ public final class AgentsModule: NotchModule {
         return peekAlert.map { AnyView(AgentsPeek(alert: $0)) }
     }
 
+    public var peekSummary: String? {
+        if let peekReminder {
+            let text = ConnectReminderText.peek(peekReminder)
+            return text.title + " · " + text.detail
+        }
+        guard let peekAlert else { return nil }
+        let text = AgentsText.peek(peekAlert)
+        var line = text.subject + " " + text.verb
+        if let detail = AgentsText.peekDetail(peekAlert) { line += " · " + detail }
+        return line
+    }
+
     public func notchDidOpen() {
         // A hover that reached the list after it left the screen can't leave a row open for this showing.
         endPreview()

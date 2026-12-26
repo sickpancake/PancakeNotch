@@ -15,13 +15,13 @@ struct ShelfLayout: Equatable {
     let body: CGSize
     /// Height of the band beside the hardware notch (the header lives there).
     let bandHeight: CGFloat
-    /// Width of the hardware notch; nothing may sit under it.
+    /// Space for the camera or the preview title.
     let notchWidth: CGFloat
 
     init(_ layout: NotchLayout) {
         body = layout.bodySize(for: .expanded)
         bandHeight = layout.geometry.notchRect.height
-        notchWidth = layout.geometry.notchRect.width
+        notchWidth = layout.bandCenterWidth
     }
 
     /// Width of each header half beside the notch.

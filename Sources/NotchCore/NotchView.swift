@@ -19,7 +19,8 @@ struct NotchView: View {
                     // Reduce Motion: cross-fade between states instead of morphing the outline. A peek
                     // strip coming or going under the ears cross-fades too, rather than the outline growing.
                     notch(state: state)
-                        .id(OutlineID(state: state, isPeeking: state == .compact && model.layout.isPeeking))
+                        .id(OutlineID(state: state, isPeeking: state == .compact && model.layout.isPeeking,
+                                      showsMissedPeekStrip: state == .expanded && model.layout.showsMissedPeekStrip))
                         .transition(.opacity)
                 } else {
                     notch(state: state)
@@ -129,6 +130,14 @@ struct NotchView: View {
                     .padding(.top, layout.geometry.compactHeight)
                     .transition(.opacity)
             }
+            if state == .expanded, layout.showsMissedPeekStrip, model.isOnScreen {
+                let records = model.peekHistoryForStrip
+                MissedPeekStrip(model: model, records: records, width: layout.bodySize(for: .expanded).width)
+                    .id(records.first?.id)
+                    .frame(width: layout.bodySize(for: .expanded).width, height: NotchLayout.peekStripHeight)
+                    .frame(width: size.width, height: size.height, alignment: .bottom)
+                    .transition(.opacity)
+            }
         }
         .frame(width: size.width, height: size.height, alignment: .top)
         .clipShape(shape)
@@ -153,7 +162,7 @@ struct NotchView: View {
         case .expanded:
             let barWidth = model.showsModuleBar ? NotchModuleBar.width(for: model) : 0
             let visiting = model.visitingModule
-            let body = layout.bodySize(for: .expanded)
+            let tab = visiting.map { NotchModuleBar.VisitingTab(title: $0.title, layout: layout) }
             let notch = layout.geometry.notchRect
             ZStack(alignment: .topLeading) {
                 Group {
@@ -161,7 +170,7 @@ struct NotchView: View {
                         NotchHubPager(model: model, layout: layout)
                             .transition(reduceMotion ? .opacity : .entrance(model.entrance))
                     } else if let module = model.selectedModule {
-                        module.expandedView(layout: layout)
+                        module.expandedView(layout: NotchModuleBar.moduleLayout(layout, tab: tab))
                             .id(module.moduleID)
                             .transition(reduceMotion ? .opacity : .entrance(model.entrance))
                     } else {
@@ -169,24 +178,123 @@ struct NotchView: View {
                     }
                 }
                 .environment(\.notchModuleBarWidth, barWidth)
-                .environment(\.notchVisitingTabWidth, visiting.map { NotchModuleBar.visitingTabRoom(title: $0.title) } ?? 0)
+                .environment(\.notchVisitingTabWidth, tab?.reserved ?? 0)
                 if model.showsModuleBar {
                     NotchModuleBar(model: model, highlight: barHighlight)
                         .frame(height: notch.height)
                         .padding(.leading, NotchModuleBar.leadingInset)
                         .transition(.opacity)
                 }
-                if let visiting {
-                    NotchVisitingTab(model: model, module: visiting, highlight: barHighlight,
-                                     width: NotchModuleBar.visitingTabWidth(title: visiting.title))
+                if let visiting, let tab {
+                    NotchVisitingTab(model: model, module: visiting, highlight: barHighlight, width: tab.width)
                         .frame(height: notch.height)
-                        .padding(.leading, (body.width + notch.width) / 2 + NotchModuleBar.visitingGap)
+                        .padding(.leading, tab.leading)
                         .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.8)))
                 }
             }
             .frame(width: layout.bodySize(for: .expanded).width, height: layout.bodySize(for: .expanded).height, alignment: .topLeading)
             .transition(reduceMotion ? .opacity : .blurReveal)
         }
+    }
+}
+
+/// The missed strips in a quiet foot under the open panel. They keep the compact strip's one-line type and
+/// take turns every few seconds, so the grid and module pages keep their regular layout.
+private struct MissedPeekStrip: View {
+    private static let period: TimeInterval = 4
+
+    let model: NotchViewModel
+    let records: [PeekRecord]
+    let width: CGFloat
+    @State private var startedAt = Date()
+    @State private var extraTurns = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        // A fixed lane keeps the centered label from sliding sideways as entries change length.
+        let lineWidth = max(120, width - 220)
+        HStack(spacing: 6) {
+            Text("While you were away")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.6))
+                .fixedSize()
+                .accessibilityHidden(true)
+            Text("·")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.35))
+                .accessibilityHidden(true)
+            TimelineView(.periodic(from: startedAt, by: Self.period)) { timeline in
+                if !records.isEmpty {
+                    let automatic = Int(max(0, timeline.date.timeIntervalSince(startedAt)) / Self.period)
+                    let index = (automatic + extraTurns) % records.count
+                    let record = records[index]
+                    if let module = model.modules.first(where: { $0.moduleID == record.moduleID }) {
+                        MissedPeekLine(record: record, module: module, width: lineWidth, now: model.snapshotClock ?? timeline.date,
+                                       reduceMotion: reduceMotion, position: index + 1, count: records.count,
+                                       advance: { extraTurns += 1 }) {
+                            model.openMissedPeek(record)
+                        }
+                        .disabled(model.isModuleHeld)
+                        .onChange(of: record.id, initial: true) {
+                            // A fading strip can still tick during a quick reopen.
+                            if records.first?.id == model.peekHistory.first?.id { model.missedPeekShown(record) }
+                        }
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 28)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// One line of the foot; clicking it opens the module that would have shown the strip.
+private struct MissedPeekLine: View {
+    let record: PeekRecord
+    let module: any NotchModule
+    let width: CGFloat
+    let now: Date
+    let reduceMotion: Bool
+    let position: Int
+    let count: Int
+    let advance: () -> Void
+    let open: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        let ago = record.timeAgo(now: now)
+        Button(action: open) {
+            HStack(spacing: 6) {
+                Image(systemName: module.symbol)
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.white.opacity(isHovered ? 0.75 : 0.6))
+                    .contentTransition(.opacity)
+                Text(record.text)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white.opacity(isHovered ? 0.9 : 0.75))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .contentTransition(.opacity)
+                Text(ago)
+                    .font(.system(size: 11).monospacedDigit())
+                    .foregroundStyle(.white.opacity(isHovered ? 0.65 : 0.55))
+                    .lineLimit(1)
+                    .fixedSize()
+                    .contentTransition(.opacity)
+            }
+            .frame(width: width, alignment: .leading)
+            .padding(.vertical, 3)
+            .contentShape(Rectangle())
+            .animation(.easeInOut(duration: reduceMotion ? 0.15 : 0.25), value: record.id)
+        }
+        .buttonStyle(PressableStyle())
+        .onHover { isHovered = $0 }
+        .animation(.easeOut(duration: 0.15), value: isHovered)
+        .accessibilityLabel(Text("While you were away, \(module.title), \(record.text), \(ago)"))
+        .accessibilityValue(Text("\(position) of \(count)", comment: "Missed peek: its place in the rotating list"))
+        .accessibilityHint(Text("Opens \(module.title)"))
+        .accessibilityAction(named: Text("Next missed peek")) { advance() }
+        .help(Text(record.text))
     }
 }
 
@@ -271,10 +379,12 @@ private struct NotchVisitingTab: View {
     }
 }
 
-/// What the Reduce Motion cross-fade swaps on: the state, and whether Compact shows a peek strip.
+/// What the Reduce Motion cross-fade swaps on: the state, and whether Compact shows a peek strip or the
+/// open notch its missed-peeks foot.
 private struct OutlineID: Hashable {
     let state: NotchState
     let isPeeking: Bool
+    let showsMissedPeekStrip: Bool
 }
 
 /// Expanded panel shown while every module is switched off.

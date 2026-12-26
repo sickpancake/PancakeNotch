@@ -24,6 +24,7 @@ jobs:
       app: ${{ steps.files.outputs.app }}
       release: ${{ steps.files.outputs.release }}
       convert: ${{ steps.files.outputs.convert }}
+      website: ${{ steps.files.outputs.website }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,7 +35,7 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          app=true release=true convert=true
+          app=true release=true convert=true website=true
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]] && files="$(git diff --name-only HEAD^1 HEAD)"; then
             echo "$files"
             # Nothing in these is built into the app or read by the tests and memory checks (the website
@@ -43,12 +44,18 @@ jobs:
               app=false
               grep -qx 'CHANGELOG.md' <<< "$files" || release=false
             fi
+            # Include both sides of moves. A failed diff leaves both website builds enabled.
+            if git diff --quiet --no-renames HEAD^1 HEAD -- web site scripts/build-site.sh \
+                scripts/build-help.mjs scripts/get-update-feed.sh Sources/PancakeNotch/HelpLinks.swift \
+                .github/workflows .gitattributes .npmrc; then
+              website=false
+            fi
             # The Convert helper is built from these; on main the check always runs, so a toolchain or
             # runner change still shows up there.
             grep -qE '^Sources/(ConvertKit|ConvertEngine|ConvertHelper)/|^scripts/(check-convert-memory\.sh|convert-fixtures\.swift|build-app\.sh|swift\.sh)$|^Package\.(swift|resolved)$|^\.github/workflows/ci\.yml$' <<< "$files" || convert=false
           fi
-          echo "app=$app release=$release convert=$convert"
-          { echo "app=$app"; echo "release=$release"; echo "convert=$convert"; } >> "$GITHUB_OUTPUT"
+          echo "app=$app release=$release convert=$convert website=$website"
+          { echo "app=$app"; echo "release=$release"; echo "convert=$convert"; echo "website=$website"; } >> "$GITHUB_OUTPUT"
 
   build-and-test:
     needs: changes
@@ -103,6 +110,8 @@ jobs:
   # The website builds (home page in web/, Help in site/), so a change that breaks it shows up here
   # and not after the merge.
   website:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.website != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -208,9 +217,11 @@ jobs:
       - name: Idle memory budget with updates on (ADR-0006)
         run: ./scripts/check-memory.sh "$RUNNER_TEMP/unpacked/PancakeNotch.app" 15 50
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: needs.changes.outputs.website != 'false'
         with:
           node-version: 22
       - name: Website
+        if: needs.changes.outputs.website != 'false'
         run: ./scripts/build-site.sh "$RUNNER_TEMP/site" build/release/appcast.xml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
