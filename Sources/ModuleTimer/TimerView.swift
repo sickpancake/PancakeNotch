@@ -15,7 +15,7 @@ struct TimerLayout: Equatable {
     init(_ layout: NotchLayout) {
         body = layout.bodySize(for: .expanded)
         bandHeight = layout.geometry.notchRect.height
-        notchWidth = layout.geometry.notchRect.width
+        notchWidth = layout.bandCenterWidth
     }
 
     var bandSideWidth: CGFloat { max(0, (body.width - notchWidth) / 2 - Self.sidePadding) }

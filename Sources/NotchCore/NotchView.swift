@@ -162,7 +162,7 @@ struct NotchView: View {
         case .expanded:
             let barWidth = model.showsModuleBar ? NotchModuleBar.width(for: model) : 0
             let visiting = model.visitingModule
-            let body = layout.bodySize(for: .expanded)
+            let tab = visiting.map { NotchModuleBar.VisitingTab(title: $0.title, layout: layout) }
             let notch = layout.geometry.notchRect
             ZStack(alignment: .topLeading) {
                 Group {
@@ -170,7 +170,7 @@ struct NotchView: View {
                         NotchHubPager(model: model, layout: layout)
                             .transition(reduceMotion ? .opacity : .entrance(model.entrance))
                     } else if let module = model.selectedModule {
-                        module.expandedView(layout: layout)
+                        module.expandedView(layout: NotchModuleBar.moduleLayout(layout, tab: tab))
                             .id(module.moduleID)
                             .transition(reduceMotion ? .opacity : .entrance(model.entrance))
                     } else {
@@ -178,18 +178,17 @@ struct NotchView: View {
                     }
                 }
                 .environment(\.notchModuleBarWidth, barWidth)
-                .environment(\.notchVisitingTabWidth, visiting.map { NotchModuleBar.visitingTabRoom(title: $0.title) } ?? 0)
+                .environment(\.notchVisitingTabWidth, tab?.reserved ?? 0)
                 if model.showsModuleBar {
                     NotchModuleBar(model: model, highlight: barHighlight)
                         .frame(height: notch.height)
                         .padding(.leading, NotchModuleBar.leadingInset)
                         .transition(.opacity)
                 }
-                if let visiting {
-                    NotchVisitingTab(model: model, module: visiting, highlight: barHighlight,
-                                     width: NotchModuleBar.visitingTabWidth(title: visiting.title))
+                if let visiting, let tab {
+                    NotchVisitingTab(model: model, module: visiting, highlight: barHighlight, width: tab.width)
                         .frame(height: notch.height)
-                        .padding(.leading, (body.width + notch.width) / 2 + NotchModuleBar.visitingGap)
+                        .padding(.leading, tab.leading)
                         .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.8)))
                 }
             }
