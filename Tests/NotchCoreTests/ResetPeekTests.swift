@@ -86,7 +86,8 @@ struct ResetPeekTests {
         let notch = try #require(controller.model)
         try #require(notch.peek(strip, for: .milliseconds(50)))
         #expect(controller.isShowing)
-        try await settle(.milliseconds(100)) { !controller.isShowing }
+        // SwiftUI's completion on an off-screen panel can be starved for seconds by the parallel suite.
+        try await settle(.milliseconds(100), within: .seconds(30)) { !controller.isShowing }
         #expect(!controller.isShowing)
         notch.open(preferringHome: true)
         #expect(notch.layout.showsMissedPeekStrip)

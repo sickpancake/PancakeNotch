@@ -209,11 +209,11 @@ struct CalendarCenterTests {
         let midnight = calendar.startOfDay(for: clock.now) + 86_400
         let call = CalendarEvent(id: "call", title: "call", start: midnight + 300, end: midnight + 2100)
         let allDay = CalendarEvent(id: "day", title: "day", start: midnight, end: midnight + 86_399, isAllDay: true)
-        let began = Date()
-        let center = CalendarCenter(events: [call, allDay], calendar: calendar,
-                                    now: { midnight - 300.2 + Date().timeIntervalSince(began) })
+        clock.now = midnight - 300.2
+        let center = CalendarCenter(events: [call, allDay], calendar: calendar, now: { [clock] in clock.now })
         #expect(center.agenda.isEmpty)
-        try await Task.sleep(for: .seconds(1))
+        clock.now = midnight - 299
+        for _ in 0..<500 where center.agenda.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
         #expect(center.phase == .soon(call))
         #expect(center.agenda == [call])
     }
