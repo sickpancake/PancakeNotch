@@ -2,8 +2,8 @@ import AppKit
 import Observation
 import SwiftUI
 
-/// How the open notch and the app window's background look (issue #166). The closed notch and its
-/// ears are pure black in every theme, so they keep matching the camera cutout.
+/// How the open notch's background looks (issue #166); the app window stays monochrome. The closed
+/// notch and its ears are pure black in every theme, so they keep matching the camera cutout.
 public enum NotchTheme: String, CaseIterable, Sendable {
     /// Solid black: the look PancakeNotch has always had, and the default.
     case monochrome
@@ -73,7 +73,7 @@ struct FrostedFill: ShapeStyle {
 
 /// The surface behind a themed panel: the desktop behind the window, blurred or seen through glass,
 /// under a tint that keeps white text readable. `fadeHeight` is how far the matte black reaches down
-/// from the top edge before it has faded away (the notch passes its cutout; the app window, 0).
+/// from the top edge before it has faded away (the notch passes its cutout).
 public struct ThemeBackdrop: View {
     let theme: NotchTheme
     let fadeHeight: CGFloat

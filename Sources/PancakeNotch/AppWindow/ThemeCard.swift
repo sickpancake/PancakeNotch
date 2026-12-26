@@ -18,7 +18,8 @@ struct ThemeCard: View {
                     ThemeTile(theme: theme, isSelected: themes.theme == theme) { themes.theme = theme }
                 }
             }
-            .padding(AppMetrics.cardInset)
+            .padding(.horizontal, AppMetrics.cardInset)
+            .padding(.vertical, 8)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text("Theme"))
             .searchTarget("notch.theme")
@@ -46,9 +47,9 @@ struct ThemeCard: View {
         case .monochrome:
             String(localized: "Solid black, the way PancakeNotch has always looked.")
         case .frosted:
-            String(localized: "The open notch and this window fade from matte black into a soft blur of what's behind them. The closed notch stays black.")
+            String(localized: "The open notch fades from matte black into a soft blur of what's behind it. The closed notch stays black.")
         case .liquidGlass where NotchTheme.supportsLiquidGlass:
-            String(localized: "The open notch and this window use Liquid Glass. The closed notch stays black.")
+            String(localized: "The open notch uses Liquid Glass. The closed notch stays black.")
         case .liquidGlass:
             String(localized: "Liquid Glass needs macOS 26 or later. On this Mac it shows as Frosted until you update.")
         }
@@ -72,18 +73,20 @@ private struct ThemeTile: View {
                             .strokeBorder(isSelected ? AppPalette.ink : AppPalette.hairlineStrong, lineWidth: isSelected ? 1.5 : 1)
                     }
                 HStack(spacing: 5) {
-                    Image(systemName: "checkmark")
-                        .font(.app(size: 10, weight: .bold))
-                        .opacity(isSelected ? 1 : 0)
-                        .accessibilityHidden(true)
+                    if isSelected {
+                        Image(systemName: "checkmark")
+                            .font(.app(size: 10, weight: .bold))
+                            .accessibilityHidden(true)
+                            .transition(.opacity)
+                    }
                     Text(theme.title)
                         .font(.app(size: 12, weight: .semibold))
-                    // Balances the checkmark so the name stays centred under its picture.
-                    Color.clear.frame(width: 10, height: 1)
                 }
                 .foregroundStyle(isSelected ? AppPalette.primaryText : AppPalette.secondaryText)
             }
-            .padding(6)
+            // 2 pt less below: the name's line box already leaves that much under its letters.
+            .padding([.horizontal, .top], 6)
+            .padding(.bottom, 4)
             .frame(maxWidth: .infinity)
             .background(isHovered && !isSelected ? AppPalette.hover : .clear, in: .rect(cornerRadius: 13, style: .continuous))
             .contentShape(.rect(cornerRadius: 13, style: .continuous))
