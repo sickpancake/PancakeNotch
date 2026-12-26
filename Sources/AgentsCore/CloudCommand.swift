@@ -59,8 +59,13 @@ public enum CloudCommand {
         // What it says went wrong, read as it comes so a chatty tool never blocks; a little is enough.
         let said = OSAllocatedUnfairLock(initialState: Data())
         errors.fileHandleForReading.readabilityHandler = { handle in
-            let chunk = handle.availableData
-            if chunk.isEmpty { handle.readabilityHandler = nil } else { said.withLock { if $0.count < 4096 { $0.append(chunk.prefix(4096)) } } }
+            // Read under the lock: the tool can exit in between, and its last words would be missed.
+            let ended = said.withLock { data in
+                let chunk = handle.availableData
+                if data.count < 4096 { data.append(chunk.prefix(4096)) }
+                return chunk.isEmpty
+            }
+            if ended { handle.readabilityHandler = nil }
         }
         do { try process.run() } catch {
             errors.fileHandleForReading.readabilityHandler = nil
@@ -79,7 +84,9 @@ public enum CloudCommand {
         }
         process.waitUntilExit()
         errors.fileHandleForReading.readabilityHandler = nil
-        return Output(status: process.terminationStatus, data: data, message: String(decoding: said.withLock { $0 }, as: UTF8.self))
+        let rest = errors.fileHandleForReading.readDataToEndOfFile()
+        let message = said.withLock { $0 + rest.prefix(4096) }
+        return Output(status: process.terminationStatus, data: data, message: String(decoding: message, as: UTF8.self))
     }
 
     /// Find the tool directly in supported install locations.
