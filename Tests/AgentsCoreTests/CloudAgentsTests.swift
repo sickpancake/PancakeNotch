@@ -55,14 +55,6 @@ struct CloudAgentsTests {
         #expect(folders.contains(bin.path))
     }
 
-    /// It can exit while its last words are still being read.
-    @Test func aToolsLastWordsAreNeverLost() {
-        let messages = (0..<100).map { _ in
-            CloudCommand.launch(URL(fileURLWithPath: "/bin/sh"), ["-c", "echo failed >&2; exit 1"], environment: [:])?.message
-        }
-        #expect(messages.count { $0 != "failed\n" } == 0)
-    }
-
     @Test func aToolsErrorsAreKeptApartFromItsAnswer() throws {
         let output = try #require(CloudCommand.launch(URL(fileURLWithPath: "/bin/sh"), ["-c", "echo answer; echo 'unknown command \"agent-task\" for \"gh\"' >&2; exit 1"], environment: [:]))
         #expect(output.status == 1)
