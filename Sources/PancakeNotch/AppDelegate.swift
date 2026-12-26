@@ -121,7 +121,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var keepAwakeModule: KeepAwakeModule?
     private let notesSettings = NotesSettings()
     private let calendarSettings = CalendarSettings()
-    /// The day's events. Nothing fills it yet: reading the Mac's calendars is still to come (issue #61).
+    /// The live agenda shared by Calendar, Home and the module settings.
     private let calendar = CalendarCenter()
     /// Exists only while Calendar is switched on.
     private var calendarModule: CalendarModule?
@@ -187,6 +187,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             notesSettings: notesSettings,
             notesStore: notesStore,
             calendarSettings: calendarSettings,
+            calendar: calendar,
             githubSettings: githubSettings,
             github: github,
             makeLiveModules: { [weak self] in self?.makeLiveModules() ?? [] },
@@ -543,7 +544,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if calendarOn {
             if calendarModule == nil {
-                calendar.start()
+                calendar.start(settings: calendarSettings)
                 calendarModule = CalendarModule(center: calendar)
             }
         } else if calendarModule != nil {

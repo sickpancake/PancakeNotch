@@ -5,6 +5,7 @@ so write them for people using the app: short, plain, no code talk.
 
 ## Unreleased
 
+- **Connect Apple Calendar.** See today's events in the notch, join calls and add events to your Mac's calendars. The practice preview still uses samples.
 - **Missed peeks wait under the open notch.** When a strip finishes while you're away, a small **While you were away** strip at the bottom of the next open notch loops through up to five recent ones; click one to open its module.
 - **Themes only change the notch.** The PancakeNotch window now stays Monochrome whichever theme you pick, and the Theme box is tidier.
 - **PancakeNotch's data folder is private.** Shelf items, notes and usage history are readable only by your user account, including folders made by older versions.

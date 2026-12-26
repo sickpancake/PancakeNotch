@@ -569,7 +569,7 @@ struct MonochromeDropdown<Value: Hashable>: View {
     }
 
     private var currentLabel: String {
-        sections.lazy.flatMap { $0 }.first { $0.value == selection }?.label ?? ""
+        sections.lazy.flatMap { $0 }.first { $0.value == selection }?.label ?? title
     }
 
     private func choose(_ value: Value) {

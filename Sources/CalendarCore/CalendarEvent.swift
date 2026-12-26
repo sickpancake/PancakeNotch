@@ -1,7 +1,6 @@
 import Foundation
 
-/// One event on the day's agenda, as the notch needs it. Where it comes from (practice data now, the Mac's
-/// calendars later) is up to whoever fills `CalendarCenter`.
+/// One event on the day's agenda, from Apple Calendar or the practice day.
 public struct CalendarEvent: Identifiable, Equatable, Sendable {
     public let id: String
     public var title: String
@@ -47,18 +46,21 @@ public struct MeetingLink: Equatable, Sendable {
     public let provider: Provider
     public let url: URL
 
-    public init(provider: Provider, url: URL) {
+    private init(provider: Provider, url: URL) {
         self.provider = provider
         self.url = url
     }
 
+    private static let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
+
     /// The first video call link in an event's texts (its link, location, notes), in that order. Only
     /// `https` links on the services' own hosts count, so a look-alike host is never offered as Join.
     public static func find(in texts: [String?]) -> MeetingLink? {
-        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return nil }
+        guard let detector else { return nil }
         for text in texts.compactMap(\.self) {
             for match in detector.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
-                guard let url = match.url, url.scheme?.lowercased() == "https", let host = url.host()?.lowercased(),
+                guard let url = match.url, url.scheme?.lowercased() == "https", url.user == nil, url.password == nil,
+                      let host = url.host()?.lowercased(),
                       let provider = provider(host: host, path: url.path()) else { continue }
                 return MeetingLink(provider: provider, url: url)
             }

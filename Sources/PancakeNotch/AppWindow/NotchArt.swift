@@ -1,5 +1,4 @@
 import AgentsCore
-import CalendarCore
 import ModuleAgents
 import ModuleCalendar
 import ModuleGitHub
@@ -188,10 +187,6 @@ struct NotchStage: View {
         .onChange(of: resetExampleRequest) {
             guard isActive else { return }
             own.usage?.showResetExample()
-            if let center = own.calendar?.center {
-                center.setEvents([])
-                center.setEvents(CalendarCenter.practiceEvents(from: center.now))
-            }
         }
         .onDisappear { own.close() }
     }

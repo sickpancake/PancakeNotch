@@ -484,7 +484,7 @@ public struct Lesson: Identifiable, Sendable {
             LessonStep(
                 id: "calendar.open",
                 title: String(localized: "Open your day", comment: "Lesson step title"),
-                detail: String(localized: "A ring beside the notch drains as your next meeting gets close: here, a practice one in two minutes. Hover the notch to see what's left today, side by side.", comment: "Lesson step detail"),
+                detail: String(localized: "A ring beside the notch drains as your next meeting gets close: here, a practice one in two minutes. Hover the notch to see what's left today.", comment: "Lesson step detail"),
                 symbol: "calendar",
                 signal: .notchOpened
             ),

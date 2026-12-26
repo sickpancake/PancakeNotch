@@ -55,7 +55,7 @@ import plistlib, sys
 data = sys.stdin.buffer.read()
 print(" ".join(sorted(plistlib.loads(data))) if data.strip() else "")')"
   if [[ "$part" == "$APP" ]]; then
-    want="com.apple.security.automation.apple-events com.apple.security.cs.disable-library-validation com.apple.security.device.audio-input"
+    want="com.apple.security.automation.apple-events com.apple.security.cs.disable-library-validation com.apple.security.device.audio-input com.apple.security.personal-information.calendars"
     [[ "$entitlements" == "$want" ]] || fail "The app's entitlements are '$entitlements', expected '$want'."
   else
     [[ -z "$entitlements" ]] || fail "${part#"$UNPACK/"} has entitlements ($entitlements); only the app may."

@@ -914,6 +914,7 @@ struct ModuleAbout: View {
     let points: [String]
     let learnTitle: String
     let learnHint: String
+    var primaryAction: (title: String, run: () -> Void)? = nil
     @Binding var isOn: Bool
     let learn: () -> Void
 
@@ -952,11 +953,18 @@ struct ModuleAbout: View {
                 }
             }
             .padding(.top, 14)
-            Button(action: learn) {
-                Label(learnTitle, systemImage: "graduationcap")
+            HStack(spacing: 10) {
+                if let primaryAction {
+                    Button(primaryAction.title, action: primaryAction.run)
+                        .buttonStyle(ProminentPillButtonStyle())
+                        .contentTransition(.opacity)
+                }
+                Button(action: learn) {
+                    Label(learnTitle, systemImage: "graduationcap")
+                }
+                .accessibilityHint(Text(learnHint))
             }
             .padding(.top, 18)
-            .accessibilityHint(Text(learnHint))
         }
     }
 }

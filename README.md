@@ -47,11 +47,12 @@
 | **Timer & Stopwatch** | Runs multiple named countdown timers with color-shifting progress rings beside the notch, plus a stopwatch with laps. Keeps accurate time across sleep and restarts. |
 | **Keep Awake** | Keeps your Mac awake manually or automatically while AI agents work or files convert, with low-battery auto-stop and plug-in reminders. |
 | **Notes** | Quick plain-text notes in the notch with auto-save, pinning, highlighted `⌘F` search, live word/character counts, and drag-and-drop `.txt`/`.md` import. |
+| **Calendar** | Connect Apple Calendar to show today's events, count down to meetings, join calls and add events. Off by default. |
 | **Home & Library** | Arrange small, medium, and large module widgets (plus clock, battery, and stats) across up to three Home pages. Browse, search, and favorite modules from the Library. |
 
 The **PancakeNotch window** provides an overview, the Home layout editor, module settings, local statistics (listening/watching, usage, and app memory), interactive hands-on Learn lessons, and built-in Help.
 
-*Planned: Calendar, AirPods / Bluetooth, and more.*
+*Planned: AirPods / Bluetooth, and more.*
 
 ## Requirements
 

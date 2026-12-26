@@ -27,8 +27,8 @@ enum CalendarText {
         return time(event.start)
     }
 
-    /// A card's top line: "10:00 – 10:30 AM", and for the one that's due "in 2 min · 10:00 AM" or
-    /// "now · until 10:30 AM", short enough for a third of the panel.
+    /// The next event's top line: "10:00 – 10:30 AM", and once it's due "in 2 min · 10:00 AM" or
+    /// "now · until 10:30 AM".
     static func line(_ event: CalendarEvent, _ center: CalendarCenter) -> String {
         if event.isAllDay { return range(event) }
         if center.isNow(event) {
@@ -40,6 +40,11 @@ enum CalendarText {
 
     static func join(_ link: MeetingLink) -> String {
         String(localized: "Join \(link.provider.name)", comment: "Calendar: join the video call, e.g. Join Zoom")
+    }
+
+    static func joined(isPractice: Bool) -> String {
+        isPractice ? String(localized: "Joined", comment: "Calendar practice meeting status")
+            : String(localized: "Link opened", comment: "Calendar: the meeting link opened but attendance is unknown")
     }
 
     /// The strip's words and what VoiceOver says, for an event about to start or one that waits.
@@ -68,12 +73,7 @@ enum CalendarText {
     static func spoken(_ event: CalendarEvent, _ center: CalendarCenter) -> String {
         var parts = [event.title, center.isNow(event) ? String(localized: "now", comment: "Calendar: the event is on now") + ", " + range(event) : range(event)]
         if let location = event.location, !location.isEmpty { parts.append(location) }
-        if center.joined.contains(event.id) { parts.append(String(localized: "Joined", comment: "Calendar: you joined this call")) }
+        if center.joined.contains(event.id) { parts.append(joined(isPractice: center.isPractice)) }
         return parts.joined(separator: ", ")
-    }
-
-    /// "3 left", for the band and the Agenda widget.
-    static func left(_ count: Int) -> String {
-        String(localized: "\(count) left", comment: "Calendar: how many events are left today")
     }
 }

@@ -95,7 +95,7 @@ let package = Package(
             name: "ModuleNotes",
             dependencies: ["NotchCore", "NotesCore", "HotKey"]
         ),
-        // Calendar: the day's events and where the next one stands (issue #61). No UI, and it reads no calendar itself.
+        // Calendar: today's events from EventKit and the next meeting countdown (issue #61).
         .target(name: "CalendarCore"),
         .target(
             name: "ModuleCalendar",
