@@ -221,6 +221,7 @@ public final class NotchWindowController {
         if let panel, let model {
             layout.panelHeight = model.layout.panelHeight
             layout.isPeeking = model.layout.isPeeking
+            layout.showsMissedPeekStrip = model.layout.showsMissedPeekStrip
             model.layout = layout
             container?.contentSize = layout.largestWindowSize
             panel.showsOverflowPopover = model.isShowingOverflowPopover
@@ -238,7 +239,8 @@ public final class NotchWindowController {
         if isShowing {
             panel?.orderFrontRegardless()
         } else {
-            model?.reset()
+            // Hiding after a full-screen alert or a virtual notch peek is temporary.
+            model?.reset(keepingPeekHistory: hasGeometry && isEnabled && !isSuppressed)
             panel?.orderOut(nil)
         }
         model?.isOnScreen = isShowing && panel?.occlusionState.contains(.visible) == true

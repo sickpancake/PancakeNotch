@@ -85,7 +85,7 @@ struct AppSearchTests {
 
     @Test func everyItemIsFindableByTitle() throws {
         try withDefaults { defaults in
-            let search = AppSearch(defaults: defaults)
+            let search = AppSearch(defaults: defaults, items: AppSearchCatalog.items)
             for item in AppSearchCatalog.items {
                 search.query = item.title
                 // Other things with the same name don't count against it.

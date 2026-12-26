@@ -33,6 +33,8 @@ public protocol NotchModule: AnyObject {
     /// A slim strip under the compact notch, shown for a moment by `NotchViewModel.peek(_:for:)`
     /// (the new song's title), laid out at the compact width × `NotchLayout.peekStripHeight`.
     func peekView(layout: NotchLayout) -> AnyView?
+    /// The strip's current one-line text, kept for the missed-peeks foot when the strip ends unseen.
+    var peekSummary: String? { get }
 
     /// Wants a place in the compact ears right now (music playing or paused, the Shelf nearly full).
     /// Call `NotchViewModel.activityChanged()` when it changes.
@@ -115,6 +117,7 @@ public extension NotchModule {
     var earConfiguration: CompactEarConfiguration? { nil }
     func compactEars(layout: NotchLayout) -> CompactEars? { nil }
     func peekView(layout: NotchLayout) -> AnyView? { nil }
+    var peekSummary: String? { nil }
     var isActive: Bool { false }
     var wantsFocus: Bool { false }
     var isIdleForOpening: Bool { false }

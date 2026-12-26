@@ -163,6 +163,11 @@ public final class TimerModule: NotchModule {
         center.timer.isDone ? AnyView(TimerPeek(module: self)) : nil
     }
 
+    public var peekSummary: String? {
+        guard center.timer.isDone else { return nil }
+        return TimerDoneText.title(center) + " · " + TimerDoneText.detail(center)
+    }
+
     public func notchDidOpen() {
         mode = Self.bestMode(center)
         listOrder = center.sortedTimers.map(\.id)
