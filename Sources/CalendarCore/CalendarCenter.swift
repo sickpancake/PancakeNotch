@@ -40,6 +40,7 @@ public final class CalendarCenter {
     public private(set) var minutesLeft: Int?
     /// Events you joined from the notch.
     public private(set) var joined: Set<String> = []
+    @ObservationIgnored private var openedLinks: [String: MeetingLink] = [:]
     /// Goes up each time the Mac woke or the clock changed: the ring starts again from the new time.
     public private(set) var clockEpoch = 0
     /// Something fills it with events. Off, the page says no calendar is connected instead of "nothing today".
@@ -187,6 +188,10 @@ public final class CalendarCenter {
     public func setEvents(_ events: [CalendarEvent]) {
         self.events = events.filter { !$0.isDeclined && $0.end > $0.start }.sorted { ($0.start, $0.id) < ($1.start, $1.id) }
         // Join and Not Now are kept: an event can leave for a while (calendar hidden, module off).
+        // A new link hasn't been opened, so its Join comes back.
+        for event in self.events {
+            if let link = event.link, let opened = openedLinks[event.id], link != opened { joined.remove(event.id) }
+        }
         refresh()
     }
 
@@ -195,6 +200,7 @@ public final class CalendarCenter {
         guard let link = event.link, event.end > now, agenda.contains(event), !joined.contains(event.id) else { return }
         guard isPractice || (settings?.isEnabled == true && source?.access == .fullAccess && openMeeting(link.url)) else { return }
         joined.insert(event.id)
+        openedLinks[event.id] = link
         refresh()
     }
 

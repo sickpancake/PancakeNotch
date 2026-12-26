@@ -202,6 +202,23 @@ struct CalendarCenterTests {
         #expect(center.phase == .idle)
     }
 
+    /// The organizer swaps the call: the new link hasn't been opened, even if the event was hidden meanwhile.
+    @Test func aReplacedLinkBringsJoinBack() throws {
+        let call = event("call", in: -1)
+        let center = center([call])
+        center.join(call)
+        center.setEvents([])
+        center.setEvents([call])
+        #expect(center.joined == ["call"])
+        let moved = CalendarEvent(id: "call", title: "call", start: call.start, end: call.end,
+                                  link: try #require(MeetingLink.find(in: ["https://meet.google.com/new-link-abc"])))
+        center.setEvents([moved])
+        #expect(center.joined.isEmpty && center.phase == .waiting(moved))
+        center.join(moved)
+        center.setEvents([moved])
+        #expect(center.joined == ["call"])
+    }
+
     /// The ring shows its full ten minutes across midnight, and the center wakes itself for it.
     @Test func meetingAfterMidnightCountsDownBeforeIt() async throws {
         var calendar = Calendar(identifier: .gregorian)

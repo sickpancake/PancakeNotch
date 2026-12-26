@@ -93,7 +93,7 @@ struct CalendarModuleCard: View {
 }
 
 /// Title, start, length: the rest of an event is Apple Calendar's job.
-private struct CalendarEventForm: View {
+struct CalendarEventForm: View {
     let center: CalendarCenter
     let settings: CalendarSettings
     @State private var title = ""
@@ -113,16 +113,15 @@ private struct CalendarEventForm: View {
 
     var body: some View {
         let choices = center.calendars.filter(\.writable)
-        if let first = choices.first {
-            // A calendar that went away falls back to one that's still there.
-            let id = choices.first { $0.id == selectedID }?.id ?? choices.first { !settings.hiddenIDs.contains($0.id) }?.id ?? first.id
+        if !choices.isEmpty {
+            let id = Self.target(selected: selectedID, choices: choices, hidden: settings.hiddenIDs)
             VStack(alignment: .leading, spacing: 10) {
                 SettingsRowLabel(title: String(localized: "Add event"))
                 HStack(spacing: 10) {
                     titleField
-                    if choices.count > 1 {
+                    if choices.count > 1 || id == nil {
                         MonochromeDropdown(title: String(localized: "Save to calendar"),
-                                           sections: [choices.map { DropdownOption(value: $0.id, label: $0.name) }],
+                                           sections: [choices.map { DropdownOption(value: String?.some($0.id), label: $0.name) }],
                                            selection: Binding(get: { id }, set: { selectedID = $0 }), width: 200)
                     }
                 }
@@ -136,12 +135,12 @@ private struct CalendarEventForm: View {
                                        sections: [[15, 30, 45, 60, 90, 120].map { DropdownOption(value: $0, label: Self.length($0)) }],
                                        selection: $minutes, width: 120)
                     Spacer(minLength: 0)
-                    Button(String(localized: "Save")) { save(to: id) }
+                    Button(String(localized: "Save")) { if let id { save(to: id) } }
                         .buttonStyle(ProminentPillButtonStyle())
                         .accessibilityLabel(Text("Save Event"))
-                        .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(id == nil || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
-                if let result {
+                if let result = id == nil ? String(localized: "That calendar is no longer available. Choose another one.") : result {
                     Text(result)
                         .font(.app(size: 12.5, weight: .medium))
                         .contentTransition(.opacity)
@@ -149,13 +148,23 @@ private struct CalendarEventForm: View {
                 }
             }
             .disabled(saving)
-            .onChange(of: title) { if !title.isEmpty { result = nil } }
+            .onChange(of: title) {
+                guard !title.isEmpty else { return }
+                result = nil
+                if selectedID == nil { selectedID = id }
+            }
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: result)
             .settingsRowPadding()
         } else {
             SettingsRowLabel(title: String(localized: "Add event"), subtitle: String(localized: "Your calendars are read-only. Create one in Apple Calendar to add events."))
                 .settingsRowPadding()
         }
+    }
+
+    /// Once a draft has a calendar, only the person moves it: if that one goes away there's no target until they choose.
+    static func target(selected: String?, choices: [CalendarChoice], hidden: Set<String>) -> String? {
+        guard let selected else { return (choices.first { !hidden.contains($0.id) } ?? choices.first)?.id }
+        return choices.contains { $0.id == selected } ? selected : nil
     }
 
     private func save(to id: String) {
