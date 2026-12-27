@@ -125,6 +125,13 @@ private struct ThemeSwatch: View {
             }
             .frame(height: 40)
             .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 9, bottomTrailingRadius: 9, style: .continuous))
+            .overlay {
+                if theme == .frosted {
+                    // The thin light edge along the frost.
+                    UnevenRoundedRectangle(bottomLeadingRadius: 9, bottomTrailingRadius: 9, style: .continuous)
+                        .strokeBorder(LinearGradient(colors: [.white.opacity(0), .white.opacity(0.25)], startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                }
+            }
             .padding(.horizontal, 14)
         }
         .accessibilityHidden(true)

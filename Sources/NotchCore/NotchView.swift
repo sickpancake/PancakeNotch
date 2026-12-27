@@ -95,10 +95,11 @@ struct NotchView: View {
         )
         // Only the open notch is themed; closed and compact stay pure black like the camera cutout.
         let isThemed = state == .expanded && theme != .monochrome
+        let isFrosted = isThemed && theme == .frosted
         return ZStack(alignment: .top) {
             if isThemed {
                 ThemeBackdrop(theme: theme, fadeHeight: layout.geometry.notchRect.height * 2,
-                              isSnapshot: model.snapshotClock != nil, shadesPage: model.showsModule,
+                              isSnapshot: model.snapshotClock != nil, shadesPage: !model.showsHome || layout.showsMissedPeekStrip,
                               radii: layout.radii(for: state))
                     .id(theme)
                     // In before the black above has faded away, out after it's back: with both half faded,
@@ -110,7 +111,7 @@ struct NotchView: View {
             Color.black.opacity(isThemed ? 0 : 1)
             content(layout: layout, state: state)
                 .environment(\.hasTranslucentBackdrop, isThemed)
-                .environment(\.hasFrostedSurfaces, isThemed && theme == .frosted)
+                .environment(\.hasFrostedSurfaces, isFrosted)
             if ears.left != nil || ears.right != nil {
                 CompactEarsView(left: ears.left, right: ears.right,
                                 overflow: model.earOverflow,
@@ -146,7 +147,19 @@ struct NotchView: View {
         .frame(width: size.width, height: size.height, alignment: .top)
         .clipShape(shape)
         .contentShape(shape)
-        .shadow(color: .black.opacity(state == .expanded ? 0.5 : 0), radius: 14, y: 6)
+        .shadow(color: .black.opacity(state == .expanded && !isThemed ? 0.5 : 0), radius: 14, y: 6)
+        // Kept while closed and only faded, so they resize with the panel: added on opening, they would
+        // hang around it at full size.
+        .background { if theme != .monochrome { OutlineShadow(shape: shape).opacity(isThemed ? 1 : 0) } }
+        // A thin light edge, stronger toward the bottom, so frost stands out from a dark desktop.
+        .overlay {
+            if theme == .frosted {
+                shape.stroke(LinearGradient(colors: [.white.opacity(0), .white.opacity(0.16)],
+                                            startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                    .opacity(isFrosted ? 1 : 0)
+                    .allowsHitTesting(false)
+            }
+        }
     }
 
     /// Content is laid out at its final size and revealed by the morphing outline,
