@@ -148,12 +148,15 @@ struct NotchView: View {
         .clipShape(shape)
         .contentShape(shape)
         .shadow(color: .black.opacity(state == .expanded && !isThemed ? 0.5 : 0), radius: 14, y: 6)
-        .background { if isThemed { OutlineShadow(shape: shape) } }
+        // Kept while closed and only faded, so they resize with the panel: added on opening, they would
+        // hang around it at full size.
+        .background { if theme != .monochrome { OutlineShadow(shape: shape).opacity(isThemed ? 1 : 0) } }
         // A thin light edge, stronger toward the bottom, so frost stands out from a dark desktop.
         .overlay {
-            if isFrosted {
+            if theme == .frosted {
                 shape.stroke(LinearGradient(colors: [.white.opacity(0), .white.opacity(0.16)],
                                             startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                    .opacity(isFrosted ? 1 : 0)
                     .allowsHitTesting(false)
             }
         }
