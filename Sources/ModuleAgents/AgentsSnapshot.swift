@@ -92,6 +92,12 @@ public enum AgentsSnapshot {
         let everyone = UsageCenter.practice()
         everyone.selection = .all
         row(.expanded, usage(everyone))
+        // The pointer on the model bar's first and last segments.
+        for tip in [0, 3] {
+            let hovering = usage(everyone)
+            hovering.snapshotModelTip = tip
+            row(.expanded, hovering)
+        }
         // Devin cloud: its ACUs, and its line under all accounts.
         let devin = UsageCenter.practiceWithDevin()
         devin.selection = .account(AgentAccount.devinCloud.id)

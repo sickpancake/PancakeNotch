@@ -78,6 +78,20 @@ struct AIUsageTextTests {
         #expect(AIUsageText.share(opus, of: 0) == "Opus 5.5")
     }
 
+    @Test func theModelBarFillsItsWidthAndKeepsTinySharesVisible() {
+        let models = [970, 20, 4, 3, 2, 1, 0].enumerated().map { ModelUsage(name: "M\($0)", tokens: $1, cost: 0) }
+        let segments = ModelBar.segments(models)
+        #expect(segments.map(\.tokens) == [970, 20, 4, 3, 3])
+        #expect(ModelBar.segments(Array(models.prefix(5))).map(\.name) == ["M0", "M1", "M2", "M3", "M4"])
+
+        let widths = ModelBar.widths(segments, in: 208)
+        #expect(abs(widths.reduce(0, +) - 200) < 0.001)
+        #expect(widths.allSatisfy { $0 >= ModelBar.height / 2 })
+        #expect(ModelBar.segment(at: 0, widths: widths) == 0)
+        #expect(ModelBar.segment(at: 207, widths: widths) == 4)
+        #expect(ModelBar.widths([], in: 208).isEmpty)
+    }
+
     @Test func moneyIsAnEstimateOnlyForPlans() {
         #expect(AIUsageText.money(41.2, label: "API value", paysPerToken: false) == "≈ $41.20 API value")
         #expect(AIUsageText.money(41.2, label: "Cost", paysPerToken: true) == "$41.20 Cost")

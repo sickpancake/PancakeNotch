@@ -71,7 +71,7 @@ struct AIUsageView: View {
         return HStack(alignment: .top, spacing: Self.columnGap) {
             AIUsageLimits(module: module)
                 .frame(width: limitsWidth, alignment: .topLeading)
-            AIUsageTotals(center: center)
+            AIUsageTotals(center: center, snapshotModelTip: module.snapshotModelTip)
                 .frame(maxWidth: .infinity, alignment: .topLeading)
         }
         .padding(.horizontal, AgentsLayout.sidePadding)

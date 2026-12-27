@@ -176,7 +176,7 @@ struct NotchModuleBar: View {
                     let rect = proxy[anchor]
                     // Centred under the button, but never closer than 8 pt to the notch's left edge.
                     let left = 8 - Self.leadingInset
-                    NotchBarTip(text: text)
+                    NotchTip(text: text)
                         .frame(minWidth: 2 * max(0, rect.midX - left))
                         // Its own width, even when wider than the bar.
                         .fixedSize()
@@ -356,11 +356,18 @@ private extension View {
     }
 }
 
-/// A bar button's tooltip, drawn in the notch: its name and number key in a small grey capsule.
-private struct NotchBarTip: View {
+/// A tooltip drawn in the notch, for a bar button or a chart segment: a small grey capsule.
+public struct NotchTip: View {
     let text: Text
+    let hasShadow: Bool
 
-    var body: some View {
+    /// - Parameter hasShadow: off near the notch's bottom edge, where it would darken the notch's own shadow.
+    public init(text: Text, hasShadow: Bool = true) {
+        self.text = text
+        self.hasShadow = hasShadow
+    }
+
+    public var body: some View {
         text
             .font(.system(size: 11, weight: .medium))
             .foregroundStyle(.white.opacity(0.75))
@@ -371,9 +378,9 @@ private struct NotchBarTip: View {
             .frame(height: 22)
             .background(Color(white: 0.13), in: Capsule())
             .overlay(Capsule().strokeBorder(.white.opacity(0.12), lineWidth: 1))
-            .shadow(color: .black.opacity(0.5), radius: 8, y: 3)
+            .shadow(color: .black.opacity(hasShadow ? 0.5 : 0), radius: 8, y: 3)
             .allowsHitTesting(false)
-            // VoiceOver reads the same words from the button's label and hint.
+            // VoiceOver reads the same words from the control's own label.
             .accessibilityHidden(true)
     }
 }
