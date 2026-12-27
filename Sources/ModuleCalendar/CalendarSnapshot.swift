@@ -21,7 +21,7 @@ public enum CalendarSnapshot {
         return module
     }
 
-    private static func timeline(busy: Bool, at minute: Double) -> CalendarModule {
+    private static func timeline(busy: Bool = false, at minute: Double, others: Int = 0) -> CalendarModule {
         let day = Calendar.current.startOfDay(for: start)
         let now = day + minute * 60
         func event(_ title: String, _ hour: Double, _ length: Double, allDay: Bool = false, link: MeetingLink? = nil) -> CalendarEvent {
@@ -36,7 +36,7 @@ public enum CalendarSnapshot {
         ] : [
             event("Holiday", 0, 24, allDay: true), event("Winter break", 0, 24, allDay: true),
             event("Language practice", 19, 0.25),
-        ]
+        ] + ["Presentation rehearsal with everyone", "Call"].prefix(others).map { event($0, 19, 0.25) }
         let module = CalendarModule(center: CalendarCenter(events: events, now: { now }), presents: false)
         module.isSnapshot = true
         module.show(.timeline)
@@ -70,7 +70,8 @@ public enum CalendarSnapshot {
             model(.expanded, [module(after: 45)]),
             model(.expanded, [module(events: false)]),
             model(.expanded, [module(events: false, isConnected: false)]),
-            model(.expanded, [timeline(busy: false, at: 1150)]) { $0.openAppPage = { _ in } },
+            model(.expanded, [timeline(at: 1150)]) { $0.openAppPage = { _ in } },
+            model(.expanded, [timeline(at: 1130, others: 2)]) { $0.openAppPage = { _ in } },
             model(.expanded, [timeline(busy: true, at: 620)]) { $0.openAppPage = { _ in } },
             week(0),
             week(1),
