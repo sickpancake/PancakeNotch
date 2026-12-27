@@ -70,7 +70,7 @@ struct GitHubSettingsRows: View {
             .searchTarget("github.issues")
             SettingsRow(
                 title: String(localized: "Show a count beside the notch"),
-                subtitle: String(localized: "An orange ! for reviews, a red × for failing checks or, with Everything chosen above, a green ✓ for a recent merge.")
+                subtitle: String(localized: "An orange ! means someone needs your review. A red × means checks failed. Choose Everything to also see recent merges (green ✓).")
             ) {
                 Toggle(String(localized: "Show a count beside the notch"), isOn: $settings.showEarCount)
                     .labelsHidden()
