@@ -113,12 +113,7 @@ private struct ThemeSwatch: View {
                 if theme == .monochrome {
                     Color.black
                 } else {
-                    ThemeBackdrop(theme: theme, fadeHeight: 16, isSnapshot: true)
-                    if theme == .liquidGlass {
-                        // The bright rim glass catches along its lower edge.
-                        UnevenRoundedRectangle(bottomLeadingRadius: 9, bottomTrailingRadius: 9, style: .continuous)
-                            .strokeBorder(LinearGradient(colors: [.white.opacity(0), .white.opacity(0.45)], startPoint: .top, endPoint: .bottom), lineWidth: 1)
-                    }
+                    ThemeBackdrop(theme: theme, fadeHeight: 16, isSnapshot: true, radii: NotchRadii(top: 0, bottom: 9))
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     Capsule().fill(.white).frame(width: 34, height: 3.5)

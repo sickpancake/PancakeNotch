@@ -40,11 +40,12 @@ the open notch for `ThemeBackdrop`; the app window is Monochrome in every theme,
 | --- | --- |
 | Monochrome | `Color.black` |
 | Frosted | Matte black at the cutout fading evenly, top to bottom, into a pale blur of the desktop; Home cards, notch buttons and module pages carry the same fade (`FrostedFill`) |
-| Liquid Glass | `NSGlassEffectView` (macOS 26); Frosted on older Macs |
+| Liquid Glass | `NSGlassEffectView` (macOS 26) under a light black tint, with a 1 pt bright edge; Frosted on older Macs. Nothing may sit under the glass in the same window (a blur, say): it hides the desktop and leaves flat grey |
 
 - The closed notch, the compact notch and its ears are **pure black in every theme**.
 - Reduce transparency or Increase contrast draws every theme as Monochrome; the choice is kept, and the Theme card says why.
 - The backdrop never moves or animates; changing theme cross-fades.
+- The backdrop fades in under the closed notch's black and leaves only once that black is back, so sharp text behind never flashes through.
 - Off-screen pictures can't draw the blur, so they show the tint alone (`isSnapshot`).
 - Never read `ThemeSettings.theme` to draw: use `resolved(reduceTransparency:increaseContrast:)`.
 
