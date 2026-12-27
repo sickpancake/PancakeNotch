@@ -183,14 +183,16 @@ public final class GitHubCenter {
         // With prompts disabled, gh prints rather than opens the device page. Open it once the code is
         // ready (and normally copied), never before and never twice.
         errors.fileHandleForReading.readabilityHandler = { [weak self] handle in
-            let chunk = handle.availableData
-            if chunk.isEmpty {
-                handle.readabilityHandler = nil
-                return
-            }
-            said.withLock { data in
+            // Read under the lock: the CLI can exit in between, and its last words would be missed.
+            let ended = said.withLock { data in
+                let chunk = handle.availableData
                 let remaining = 4096 - data.count
                 if remaining > 0 { data.append(chunk.prefix(remaining)) }
+                return chunk.isEmpty
+            }
+            if ended {
+                handle.readabilityHandler = nil
+                return
             }
             let text = String(decoding: said.withLock { $0 }, as: UTF8.self)
             guard text.contains("https://github.com/login/device") else { return }
