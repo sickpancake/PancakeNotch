@@ -86,6 +86,8 @@ struct ModulesView: View {
         if context.navigation.focusShowsSettings, context.isEnabled(moduleID) {
             showSettings(moduleID, proxy: proxy)
         } else {
+            // One sheet at a time: open settings would keep the event form from showing.
+            if context.navigation.showsCalendarEventForm { openSettings = [] }
             Task { @MainActor in
                 withAnimation(animation) { proxy.scrollTo(Self.cardAnchor(moduleID), anchor: .top) }
             }

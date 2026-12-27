@@ -35,6 +35,11 @@ final class AppWindowController: NSObject, NSWindowDelegate {
         show()
     }
 
+    func addCalendarEvent() {
+        context.navigation.openCalendarEvent()
+        show()
+    }
+
     /// Opens the window, on `section` when given (otherwise the page it was on).
     func show(section: AppSection? = nil) {
         if let section { context.navigation.section = section }

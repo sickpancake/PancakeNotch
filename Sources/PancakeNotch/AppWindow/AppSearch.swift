@@ -67,6 +67,8 @@ struct AppSearchItem: Identifiable, Hashable, Sendable {
             return inSettings.contains(page) ? [settings, page.title] : [page.title]
         case .module(_, nil):
             return [AppSection.modules.title]
+        case .module("calendar", "calendar.add"):
+            return [AppSection.modules.title, place]
         case .module:
             return [AppSection.modules.title, place, settings]
         case .lesson:
@@ -201,6 +203,9 @@ extension AppNavigation {
         case .page(let page, let row):
             point(at: row)
             section = page
+        case .module("calendar", "calendar.add") where isOn("calendar"):
+            point(at: "calendar.add")
+            openCalendarEvent()
         case .module(let moduleID, let row):
             let showsRow = row != nil && isOn(moduleID)
             point(at: showsRow ? row ?? "" : ModulesView.cardAnchor(moduleID))
