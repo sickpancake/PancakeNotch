@@ -100,6 +100,16 @@ struct NotchThemeTests {
         #expect(blurs == 0)
     }
 
+    /// The shadow is drawn around the panel only: inside, it would darken the see-through surface.
+    @Test func outlineShadowLeavesThePanelClear() throws {
+        let shape = NotchShape(topRadius: 0, bottomRadius: 10)
+        let renderer = ImageRenderer(content: OutlineShadow(shape: shape).frame(width: 100, height: 60).padding(30))
+        renderer.scale = 1
+        let image = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+        #expect(try #require(image.colorAt(x: 80, y: 60)).alphaComponent < 0.01) // the panel's middle
+        #expect(try #require(image.colorAt(x: 80, y: 95)).alphaComponent > 0.1) // 5 pt below it
+    }
+
     @Test func liquidGlassFallsBackToFrostedOnOlderMacs() {
         #expect(NotchTheme.liquidGlass.resolved(reduceTransparency: false, increaseContrast: false, supportsLiquidGlass: false) == .frosted)
         #expect(NotchTheme.liquidGlass.resolved(reduceTransparency: false, increaseContrast: false, supportsLiquidGlass: true) == .liquidGlass)
