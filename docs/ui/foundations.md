@@ -34,7 +34,7 @@ App icons shown in the notch (the playing app, the media apps menu) are drawn **
 
 Monochrome is the default and the look every rule in this guide describes. A theme (`NotchTheme`,
 `Sources/NotchCore/NotchTheme.swift`, picked under Notch › Theme) only swaps the **surface behind**
-the open notch for `ThemeBackdrop`; the app window is Monochrome in every theme, and text and controls stay white on dark. Home cards add a dark backing to keep muted labels readable over white windows.
+the open notch for `ThemeBackdrop`; the app window is Monochrome in every theme, and text and controls stay white on dark. Muted labels stay readable over white windows: Frosted's fade stays dark enough on its own, and under Liquid Glass Home cards add a dark backing.
 
 | Theme | Open notch |
 | --- | --- |
