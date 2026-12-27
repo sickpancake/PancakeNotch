@@ -330,7 +330,8 @@ module, move it into NotchCore and reuse it instead of making another copy:
   0.25 background (`NotesText.highlighted`), the same in the list and in the note.
 - **Segmented bar** (AI Usage's `ModelBar`): a 22 pt pill cut by 2 pt gaps (inner corners 4), white 0.92 → 0.2 from
   biggest to smallest, five segments at most (the rest become "Other models"), none narrower than 6 pt. A segment
-  with room for its whole name shows it centered, 10.5 semibold with 5 pt sides, black on white 0.5 and up, white below. Pointing at
+  with room for its whole name shows it centered, 10.5 semibold with 5 pt sides, black on white 0.5 and up, white below; a name that
+  doesn't fit gives way to the share ("21%"), and a sliver stays blank. Pointing at
   a segment shows its `NotchTip` (no shadow, it sits near the notch's edge) straight away, 6 pt below, and dims
   the others to 0.55. VoiceOver reads every share.
 - **Thin progress bar**: a 4 pt capsule track (white 0.12–0.18) with a white 0.92 fill; times either side at

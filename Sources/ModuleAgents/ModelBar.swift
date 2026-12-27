@@ -3,7 +3,7 @@ import NotchCore
 import SwiftUI
 
 /// Which models the tokens went to: one pill cut into a gray segment per model, biggest first and brightest.
-/// A segment with room carries its model's name; resting the pointer on any segment shows name and share.
+/// A segment carries its model's name, or its share where the name doesn't fit; resting the pointer on any segment shows name and share.
 struct ModelBar: View {
     let segments: [ModelUsage]
     let total: Int64
@@ -34,14 +34,16 @@ struct ModelBar: View {
             HStack(spacing: Self.gap) {
                 ForEach(Array(segments.enumerated()), id: \.element.id) { index, model in
                     ViewThatFits(in: .horizontal) {
-                        Text(model.name)
-                            .font(.system(size: 10.5, weight: .semibold))
-                            // Black on the light grays, white on the dark ones.
-                            .foregroundStyle(Self.shades[index] >= 0.5 ? .black : .white)
-                            .lineLimit(1)
-                            .padding(.horizontal, 5)
+                        ForEach([model.name, AIUsageText.sharePercent(model, of: total)], id: \.self) { label in
+                            Text(label)
+                                .lineLimit(1)
+                                .padding(.horizontal, 5)
+                        }
                         Color.clear
                     }
+                    .font(.system(size: 10.5, weight: .semibold))
+                    // Black on the light grays, white on the dark ones.
+                    .foregroundStyle(Self.shades[index] >= 0.5 ? .black : .white)
                     .frame(width: widths[index], height: Self.height)
                     .background(.white.opacity(Self.shades[index]), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                     .opacity(shown == nil || shown == index ? 1 : 0.55)

@@ -61,9 +61,13 @@ enum AIUsageText {
 
     /// "Opus 5.5 · 62%": the model's share of the tokens.
     static func share(_ model: ModelUsage, of total: Int64) -> String {
-        guard total > 0 else { return model.name }
+        total > 0 ? "\(model.name) · \(sharePercent(model, of: total))" : model.name
+    }
+
+    /// "62%", or "<1%"; `total` is above zero.
+    static func sharePercent(_ model: ModelUsage, of total: Int64) -> String {
         let share = Double(model.tokens) / Double(total) * 100
-        return "\(model.name) · \(share < 1 ? "<1" : String(Int(share.rounded())))%"
+        return "\(share < 1 ? "<1" : String(Int(share.rounded())))%"
     }
 
     /// The All Modules widget's line: the chosen account's tightest limit ("Session 63% left"), its name when it
