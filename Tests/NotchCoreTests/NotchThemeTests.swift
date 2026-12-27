@@ -59,7 +59,7 @@ struct NotchThemeTests {
         }
         let ratio = try (luminance(0.25) + 0.05) / (luminance(0.75) + 0.05)
         // Frosted trades some contrast for its paler panes; Increase Contrast turns it solid.
-        #expect(ratio >= (theme == .frosted ? 3 : 4.5))
+        #expect(ratio >= (theme == .frosted ? 3.4 : 4.5))
     }
 
     /// A module's own card (white at 6%) with a muted label (white at 55%), as Timer and Shelf draw them.
@@ -81,7 +81,7 @@ struct NotchThemeTests {
         }
         let ratio = try (luminance(0.25) + 0.05) / (luminance(0.75) + 0.05)
         // Frosted trades some contrast for its paler panes; Increase Contrast turns it solid.
-        #expect(ratio >= (theme == .frosted ? 3 : 4.5))
+        #expect(ratio >= (theme == .frosted ? 3.4 : 4.5))
     }
 
     /// A blur in the same window hides the desktop from the glass, which then draws flat grey.
