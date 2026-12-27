@@ -38,15 +38,8 @@ struct AIUsageTotals: View {
             .foregroundStyle(.white.opacity(0.7))
             .lineLimit(1)
         if totals.tokens > 0 {
-            Text("Models used")
-                .font(.system(size: 10.5))
-                .foregroundStyle(.white.opacity(0.45))
-                .lineLimit(1)
-                .padding(.top, 4)
-                // The bar says it with its shares.
-                .accessibilityHidden(true)
             ModelBar(totals: totals, snapshotTip: snapshotModelTip)
-                .padding(.bottom, 4)
+                .padding(.vertical, 4)
                 // Its tip hangs over the line below.
                 .zIndex(1)
         }

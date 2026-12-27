@@ -86,7 +86,7 @@ struct AIUsageTextTests {
 
         let widths = ModelBar.widths(segments, in: 208)
         #expect(abs(widths.reduce(0, +) - 200) < 0.001)
-        #expect(widths.allSatisfy { $0 >= ModelBar.height / 2 })
+        #expect(widths.allSatisfy { $0 >= ModelBar.minWidth })
         #expect(ModelBar.segment(at: 0, widths: widths) == 0)
         #expect(ModelBar.segment(at: 207, widths: widths) == 4)
         #expect(ModelBar.widths([], in: 208).isEmpty)

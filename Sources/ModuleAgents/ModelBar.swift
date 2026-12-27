@@ -3,7 +3,7 @@ import NotchCore
 import SwiftUI
 
 /// Which models the tokens went to: one pill cut into a gray segment per model, biggest first and brightest.
-/// Resting the pointer on a segment names it.
+/// A segment with room carries its model's name; resting the pointer on any segment shows name and share.
 struct ModelBar: View {
     let segments: [ModelUsage]
     let total: Int64
@@ -12,12 +12,14 @@ struct ModelBar: View {
     @State private var hovered: Int?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    nonisolated static let height: CGFloat = 8
+    nonisolated static let height: CGFloat = 22
     nonisolated static let gap: CGFloat = 2
+    /// The narrowest a segment gets, however small its share.
+    nonisolated static let minWidth: CGFloat = 6
     /// White opacities by rank. The last also serves "Other models".
-    nonisolated static let shades: [Double] = [0.92, 0.66, 0.46, 0.31, 0.19]
+    nonisolated static let shades: [Double] = [0.92, 0.7, 0.5, 0.32, 0.2]
     /// Extra room above and below that still counts as pointing at the bar.
-    private static let hoverReach: CGFloat = 6
+    private static let hoverReach: CGFloat = 4
 
     init(totals: UsageTotals, snapshotTip: Int? = nil) {
         segments = Self.segments(totals.models)
@@ -30,15 +32,25 @@ struct ModelBar: View {
             let widths = Self.widths(segments, in: proxy.size.width)
             let shown = (hovered ?? snapshotTip).flatMap { segments.indices.contains($0) ? $0 : nil }
             HStack(spacing: Self.gap) {
-                ForEach(Array(segments.enumerated()), id: \.element.id) { index, _ in
-                    Rectangle()
-                        .fill(.white.opacity(Self.shades[index]))
-                        .opacity(shown == nil || shown == index ? 1 : 0.45)
-                        .frame(width: widths[index])
-                        .transition(.opacity)
+                ForEach(Array(segments.enumerated()), id: \.element.id) { index, model in
+                    ViewThatFits(in: .horizontal) {
+                        Text(model.name)
+                            .font(.system(size: 10.5, weight: .semibold))
+                            // Black on the light grays, white on the dark ones.
+                            .foregroundStyle(Self.shades[index] >= 0.5 ? .black : .white)
+                            .lineLimit(1)
+                            .padding(.horizontal, 5)
+                        Color.clear
+                    }
+                    .frame(width: widths[index], height: Self.height)
+                    .background(.white.opacity(Self.shades[index]), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                    .opacity(shown == nil || shown == index ? 1 : 0.55)
+                    .transition(.opacity)
                 }
             }
             .clipShape(Capsule())
+            // One piece, so the notch's shadow isn't cast by each segment onto the next.
+            .compositingGroup()
             .animation(reduceMotion ? nil : .easeOut(duration: 0.3), value: segments)
             .padding(.vertical, Self.hoverReach)
             .contentShape(Rectangle())
@@ -89,7 +101,7 @@ struct ModelBar: View {
         let total = segments.reduce(0.0) { $0 + Double($1.tokens) }
         let room = max(0, width - gap * CGFloat(segments.count - 1))
         guard total > 0 else { return segments.map { _ in 0 } }
-        var widths = segments.map { max(height / 2, room * CGFloat(Double($0.tokens) / total)) }
+        var widths = segments.map { max(minWidth, room * CGFloat(Double($0.tokens) / total)) }
         if let widest = widths.indices.max(by: { widths[$0] < widths[$1] }) {
             widths[widest] = max(0, widths[widest] + room - widths.reduce(0, +))
         }
