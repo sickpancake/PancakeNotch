@@ -235,7 +235,8 @@ The design is flat. Depth comes from opacity, not from shadows or materials.
 - When an icon changes, use `.contentTransition(.symbolEffect(.replace))`.
 - Each module has one symbol, used in its tab, Home and its card in the app window. It's set twice
   (`NotchModule.symbol` and `AppContext.moduleInfo`): keep them the same.
-- Icon-only buttons always get a `.help()` tooltip and an accessibility label.
+- Icon-only buttons always get a `.help()` tooltip and an accessibility label. In the notch tooltips only show because
+  `NotchPanel` allows them while another app is in front; a new panel needs `allowsToolTipsWhenApplicationIsInactive` too.
 
 ## States: hover, press, selected, disabled
 

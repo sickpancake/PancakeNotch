@@ -58,6 +58,8 @@ final class NotchPanel: NSPanel {
         isReleasedWhenClosed = false
         hidesOnDeactivate = false
         animationBehavior = .none
+        // The app is almost never the front one, and macOS then hides every tooltip in the notch.
+        allowsToolTipsWhenApplicationIsInactive = true
         appearance = NSAppearance(named: .darkAqua)
     }
 

@@ -21,9 +21,9 @@ public enum CalendarSnapshot {
         return module
     }
 
-    private static func timeline(busy: Bool) -> CalendarModule {
+    private static func timeline(busy: Bool, at minute: Double) -> CalendarModule {
         let day = Calendar.current.startOfDay(for: start)
-        let now = day + (busy ? 620 : 511) * 60
+        let now = day + minute * 60
         func event(_ title: String, _ hour: Double, _ length: Double, allDay: Bool = false, link: MeetingLink? = nil) -> CalendarEvent {
             CalendarEvent(id: title, title: title, start: day + hour * 3600, end: day + (hour + length) * 3600,
                           isAllDay: allDay, link: link)
@@ -63,8 +63,8 @@ public enum CalendarSnapshot {
             model(.expanded, [module(after: 45)]),
             model(.expanded, [module(events: false)]),
             model(.expanded, [module(events: false, isConnected: false)]),
-            model(.expanded, [timeline(busy: false)]) { $0.openAppPage = { _ in } },
-            model(.expanded, [timeline(busy: true)]) { $0.openAppPage = { _ in } },
+            model(.expanded, [timeline(busy: false, at: 1150)]) { $0.openAppPage = { _ in } },
+            model(.expanded, [timeline(busy: true, at: 620)]) { $0.openAppPage = { _ in } },
         ]
     }
 }
