@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 public enum CalendarPage: String, Sendable {
-    case upNext, timeline
+    case upNext, timeline, week
 }
 
 /// Calendar's options in the app window (Modules page). Stored in `UserDefaults`.

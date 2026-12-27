@@ -33,6 +33,10 @@ struct CalendarLayoutTests {
         practice.show(.upNext)
         #expect(CalendarSettings(defaults: defaults).page == .timeline)
         module.show(module.page.next)
+        #expect(module.page == .week)
+        #expect(CalendarSettings(defaults: defaults).page == .week)
+        #expect(NSImage(systemSymbolName: module.page.symbol, accessibilityDescription: nil) != nil)
+        module.show(module.page.next)
         #expect(module.page == .upNext)
     }
 

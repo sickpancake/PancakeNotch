@@ -2,6 +2,11 @@ import AppKit
 import EventKit
 import Observation
 
+public struct CalendarWeekDay: Identifiable, Sendable {
+    public let id: Date
+    public let events: [CalendarEvent]
+}
+
 /// Where the next event stands, which decides what the notch shows beside itself.
 public enum CalendarPhase: Equatable, Sendable {
     /// Nothing within ten minutes: no ear.
@@ -60,6 +65,9 @@ public final class CalendarCenter {
     private var lastRefresh: Date = .distantPast
 
     private var events: [CalendarEvent] = []
+    // The real notch and the live preview on Overview can both be open.
+    @ObservationIgnored private var weekViewers: Set<ObjectIdentifier> = []
+    private var weekEvents: [CalendarEvent]?
     @ObservationIgnored private var dismissed: Set<String> = []
     @ObservationIgnored private let clock: () -> Date
     @ObservationIgnored private let calendar: Calendar
@@ -81,6 +89,33 @@ public final class CalendarCenter {
     public var todayEvents: [CalendarEvent] {
         guard let day = calendar.dateInterval(of: .day, for: lastRefresh) else { return [] }
         return events.filter { $0.start < day.end && $0.end > day.start }
+    }
+
+    public var week: [CalendarWeekDay]? {
+        guard let weekEvents else { return nil }
+        let today = calendar.startOfDay(for: lastRefresh)
+        return (0..<7).compactMap { offset in
+            guard let start = calendar.date(byAdding: .day, value: offset, to: today),
+                  let day = calendar.dateInterval(of: .day, for: start) else { return nil }
+            let entries = weekEvents.filter { $0.start < day.end && $0.end > max(lastRefresh, day.start) }
+            return CalendarWeekDay(id: day.start, events: entries.filter { !$0.isAllDay } + entries.filter(\.isAllDay))
+        }
+    }
+
+    public func showWeek(for viewer: AnyObject) {
+        weekViewers.insert(ObjectIdentifier(viewer))
+        if source == nil {
+            weekEvents = events + (isPractice ? sampleWeek() : [])
+        } else {
+            reload()
+        }
+    }
+
+    public func hideWeek(for viewer: AnyObject) {
+        guard weekViewers.remove(ObjectIdentifier(viewer)) != nil, weekViewers.isEmpty else { return }
+        weekEvents = nil
+        // A pending store change still needs to refresh today's reminders.
+        if loading != nil { reload() }
     }
 
     /// Only the real notch starts a source. Restoring the module never requests permission.
@@ -119,26 +154,31 @@ public final class CalendarCenter {
     public func reload() {
         guard let source, let settings, settings.isEnabled else { return }
         loading?.cancel()
+        loading = nil
         let status = source.access
         needsSettings = status == .denied || status == .restricted || status == .writeOnly
         guard status == .fullAccess, let today = calendar.dateInterval(of: .day, for: now) else {
             isConnected = false
             calendars = []
+            weekEvents = nil
             setEvents([])
             return
         }
         accessError = nil
         let hidden = settings.hiddenIDs
         // Early tomorrow too, so a meeting just after midnight gets its whole countdown.
-        let span = DateInterval(start: today.start, end: today.end + Self.leadTime)
+        let dayLimit = today.end + Self.leadTime
+        let weekEnd = weekViewers.isEmpty ? nil : calendar.date(byAdding: .day, value: 7, to: today.start)
+        let span = DateInterval(start: today.start, end: weekEnd ?? dayLimit)
         loading = Task { [weak self] in
             guard !Task.isCancelled else { return }
             let day = await source.day(span, excluding: hidden)
             guard let self, !Task.isCancelled, settings.isEnabled else { return }
+            loading = nil
             guard source.access == .fullAccess else { reload(); return }
             isConnected = true
             calendars = day.calendars
-            setEvents(day.events)
+            setEvents(day.events, dayLimit: dayLimit)
         }
     }
 
@@ -174,6 +214,9 @@ public final class CalendarCenter {
         observers = []
         task?.cancel()
         loading?.cancel()
+        loading = nil
+        weekViewers.removeAll()
+        weekEvents = nil
         if source != nil {
             source = nil
             settings = nil
@@ -191,8 +234,11 @@ public final class CalendarCenter {
     }
 
     /// Replaces the events (a new day's, or the calendar changed).
-    public func setEvents(_ events: [CalendarEvent]) {
-        self.events = events.filter { !$0.isDeclined && $0.end > $0.start }.sorted { ($0.start, $0.id) < ($1.start, $1.id) }
+    public func setEvents(_ events: [CalendarEvent], dayLimit: Date = .distantFuture) {
+        let sorted = events.filter { !$0.isDeclined && $0.end > $0.start }.sorted { ($0.start, $0.id) < ($1.start, $1.id) }
+        // The week must never extend the countdown, Up Next or Home's agenda.
+        self.events = Array(sorted.prefix { $0.start < dayLimit })
+        if !weekViewers.isEmpty, isConnected { weekEvents = sorted + (isPractice ? sampleWeek() : []) }
         // Join and Not Now are kept: an event can leave for a while (calendar hidden, module off).
         // A new link hasn't been opened, so its Join comes back.
         for event in self.events {
@@ -201,10 +247,13 @@ public final class CalendarCenter {
         refresh()
     }
 
-    /// Only a current agenda entry can open a link. Practice never leaves the app.
+    /// A future meeting can be joined only while its week is loaded. Practice never leaves the app.
     public func join(_ event: CalendarEvent) {
-        guard let link = event.link, event.end > now, agenda.contains(event), !joined.contains(event.id) else { return }
+        guard let link = event.link, event.end > now, !joined.contains(event.id),
+              agenda.contains(event) || weekEvents?.contains(event) == true else { return }
         guard isPractice || (settings?.isEnabled == true && source?.access == .fullAccess && openMeeting(link.url)) else { return }
+        // Opening a later day's link ahead of time mustn't silence its reminder on the day.
+        guard agenda.contains(event) else { return }
         joined.insert(event.id)
         openedLinks[event.id] = link
         refresh()
@@ -296,6 +345,15 @@ public final class CalendarCenter {
 }
 
 public extension CalendarCenter {
+    private func sampleWeek() -> [CalendarEvent] {
+        [(1, String(localized: "Lunch with friends")), (3, String(localized: "Project review")),
+         (5, String(localized: "Piano lesson"))].compactMap { offset, title in
+            guard let date = calendar.date(byAdding: .day, value: offset, to: now),
+                  let start = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: date) else { return nil }
+            return CalendarEvent(id: "practice.week.\(offset)", title: title, start: start, end: start + 3600)
+        }
+    }
+
     /// Made-up events for the app window (Modules, Learn) and the pictures: a call in two minutes, so the
     /// ring, the strip and the waiting ear all show within a short try, then two more later on.
     static func practiceEvents(from now: Date) -> [CalendarEvent] {

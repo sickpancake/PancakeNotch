@@ -39,6 +39,7 @@ struct CalendarView: View {
                     switch module.page {
                     case .upNext: upNext
                     case .timeline: CalendarTimeline(module: module)
+                    case .week: CalendarWeek(module: module)
                     }
                 }
             }
@@ -67,14 +68,9 @@ struct CalendarView: View {
                         .id(next.id)
                         .transition(.opacity)
                     if !rest.isEmpty {
-                        // Scrolls only when the day is longer than the panel.
-                        ViewThatFits(in: .vertical) {
-                            rows(rest)
-                            ScrollView { rows(rest) }
-                                .scrollIndicators(.never)
-                        }
-                        .frame(width: layout.columnWidth)
-                        .transition(.opacity)
+                        CalendarRows(module: module, events: rest)
+                            .frame(width: layout.columnWidth)
+                            .transition(.opacity)
                     }
                 }
             } else {
@@ -84,12 +80,6 @@ struct CalendarView: View {
         }
         .animation(.easeInOut(duration: 0.25), value: center.agenda.map(\.id))
         .animation(.easeInOut(duration: 0.25), value: next?.id)
-    }
-
-    private func rows(_ events: [CalendarEvent]) -> some View {
-        VStack(spacing: 0) {
-            ForEach(events) { CalendarRow(module: module, event: $0) }
-        }
     }
 
     private var band: some View {
@@ -214,10 +204,29 @@ struct CalendarCall: View {
     }
 }
 
-/// A later event: its title and when. One that's due at the same time as the next keeps its Join.
+struct CalendarRows: View {
+    let module: CalendarModule
+    let events: [CalendarEvent]
+    var inWeek = false
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            rows
+            ScrollView { rows }.scrollIndicators(.never)
+        }
+    }
+
+    private var rows: some View {
+        VStack(spacing: 0) {
+            ForEach(events) { CalendarRow(module: module, event: $0, inWeek: inWeek) }
+        }
+    }
+}
+
 private struct CalendarRow: View {
     let module: CalendarModule
     let event: CalendarEvent
+    let inWeek: Bool
 
     var body: some View {
         let center = module.center
@@ -227,21 +236,23 @@ private struct CalendarRow: View {
                 .lineLimit(1)
                 .accessibilityLabel(Text(CalendarText.spoken(event, center)))
             Spacer(minLength: 4)
-            Text(CalendarText.when(event, center))
+            Text(inWeek ? CalendarText.range(event) : CalendarText.when(event, center))
                 .font(.system(size: 12, weight: .medium))
                 .monospacedDigit()
                 .foregroundStyle(.white.opacity(0.55))
                 .lineLimit(1)
                 .fixedSize()
                 .accessibilityHidden(true)
-            if let link = event.link, center.isDue(event), !center.joined.contains(event.id) {
+            if inWeek {
+                CalendarCall(module: module, event: event)
+            } else if let link = event.link, center.isDue(event), !center.joined.contains(event.id) {
                 NotchRoundButton(symbol: "video.fill", label: CalendarText.join(link), prominent: true, size: 20) {
                     module.user { center.join(event) }
                 }
                 .transition(.opacity)
             }
         }
-        .frame(height: 28) // A longer day ends mid-row, which shows there is more to scroll to.
+        .frame(height: inWeek ? 26 : 28)
         .accessibilityElement(children: .contain)
     }
 }
