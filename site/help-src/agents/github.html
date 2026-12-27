@@ -1,0 +1,71 @@
+<p>The <strong>GitHub</strong> module shows <strong>what's waiting for you on GitHub</strong>: pull requests to review, your own pull requests with their checks and reviews, and issues assigned to you or mentioning you. It starts off.</p>
+
+<p>It reads GitHub through the <strong>GitHub CLI</strong> (<span class="path">gh</span>), a free tool from GitHub, using the CLI's own sign-in. PancakeNotch never sees your token. It works with <strong>github.com</strong>.</p>
+
+<h2>Turn it on</h2>
+<ol class="how">
+  <li><span><strong>Install the GitHub CLI</strong> if you don't have it: get it from <a class="text-link" href="https://cli.github.com">cli.github.com</a>, or run <span class="path">brew install gh</span> if you use Homebrew.</span></li>
+  <li><span>Open the PancakeNotch window, choose <strong>Modules</strong> and switch on <strong>GitHub</strong>. If the GitHub CLI is already signed in, your list appears by itself.</span></li>
+  <li><span>If it isn't, click <strong>Connect</strong> in the module's <strong>Settings</strong> or in the open notch. GitHub's sign-in page opens in your browser and the one-time code is copied: paste it there.</span></li>
+</ol>
+<p>You can sign in from Terminal instead with <span class="path">gh auth login</span>, then click <strong>Use GitHub CLI</strong> in the open notch.</p>
+
+<h2>What you see</h2>
+<ul>
+  <li><strong>Two lists:</strong> switch between <strong>Pull requests</strong> and <strong>Issues</strong> at the top of the open notch.</li>
+  <li><strong>A pull request row</strong> shows its title, repository and number, author, where it stands and when it last changed. <strong>Review</strong> opens the changed files on GitHub; <strong>Open</strong> opens the pull request.</li>
+  <li><strong>An issue row</strong> shows whether you're assigned or mentioned, up to two labels and an <strong>Open</strong> button.</li>
+  <li><strong>How much:</strong> up to 20 each of review requests, your open pull requests, assigned issues and mentions, plus up to five of yours merged in the last day.</li>
+</ul>
+
+<h2 id="github-marks">What the marks mean</h2>
+<ul>
+  <li><strong>Review</strong> (a ! in an orange circle): someone is waiting for your review.</li>
+  <li><strong>Fix</strong> (an x in a red circle): your pull request has failed checks or requested changes.</li>
+  <li><strong>Ready</strong> (an orange merge arrow): checks passed and no review is still required.</li>
+  <li><strong>Waiting</strong> (a blue clock): a review is still required, checks are running, or there are no checks.</li>
+  <li><strong>Draft</strong> (a grey circle) and <strong>Merged</strong> (a green check) rows are dimmed.</li>
+  <li><strong>Issues:</strong> the # is orange when the issue is assigned to you and blue when you're only mentioned.</li>
+</ul>
+
+<h2 id="github-filters">Choose what shows</h2>
+<p>In the module's <strong>Settings</strong>:</p>
+<ul>
+  <li><strong>Show pull requests:</strong> <strong>Needs action</strong> (the default: Review, Fix and Ready), <strong>All open</strong>, or <strong>Everything</strong>, which adds the recently merged ones.</li>
+  <li><strong>Show issues:</strong> <strong>All issues</strong> (the default), <strong>Assigned</strong> or <strong>Mentions</strong>.</li>
+</ul>
+<p>If a list says <strong>Nothing to show</strong>, your filters are hiding what's there.</p>
+
+<h2 id="github-rerun">Re-run failed checks</h2>
+<p>Your open pull request with failed checks has a <strong>Re-run</strong> button. It asks GitHub to run the failed jobs again. <strong>This is the only thing PancakeNotch changes on GitHub</strong>, and only when you click it. It works with GitHub Actions, and your account needs permission to run them in that repository.</p>
+
+<h2 id="github-beside">Beside the closed notch</h2>
+<ul>
+  <li><strong>Reviews waiting</strong> show an orange <strong>!</strong> with the count. If there are none, your pull requests with failed checks show a red <strong>×</strong>.</li>
+  <li><strong>A green ✓</strong> for a merge in the last day shows only when <strong>Show pull requests</strong> is set to <strong>Everything</strong>.</li>
+  <li><strong>Issues don't count.</strong> Turn the count off with <strong>Show a count beside the notch</strong>. See <a class="text-link" href="#beside-the-notch-spots">which spot it gets</a>.</li>
+</ul>
+
+<h2 id="github-strips">Short strips under the notch</h2>
+<ul>
+  <li><strong>They tell you</strong> about a new review request, newly failed checks on your pull request, a merge or a new mention, whatever your filters show.</li>
+  <li><strong>Choose which</strong> under <strong>Tell me when</strong>. All four are on at first.</li>
+  <li><strong>Only changes:</strong> the first check after you start PancakeNotch or turn GitHub on stays quiet.</li>
+</ul>
+
+<h2>On Home</h2>
+<p>Add the <strong>GitHub</strong> widget to <a class="text-link" href="#home">Home</a>. Small shows the count, medium the top item, and large a short list with a button for the first pull request.</p>
+
+<h2 id="github-refresh">How often it checks</h2>
+<p>Only while the module is on: <strong>about every 5 minutes</strong>, and also when your Mac wakes, when you switch to PancakeNotch, when you open the notch (at most once a minute) and when you open GitHub's settings. Switching the module off stops the checks. The GitHub CLI stays signed in.</p>
+
+<h2 id="github-problems">If something's off</h2>
+<ul class="checks">
+  <li><strong>It says to install the GitHub CLI</strong>Install <span class="path">gh</span>, then open GitHub's settings again. PancakeNotch looks in the usual places, including Homebrew, MacPorts, Nix, mise and asdf.</li>
+  <li><strong>Sign-in didn't finish</strong>Click <strong>Cancel</strong> if it's still waiting, then <strong>Connect</strong> again. Or run <span class="path">gh auth login</span> in Terminal.</li>
+  <li><strong>It asks you to connect again</strong>The GitHub CLI's sign-in ran out or was removed. Connect again. <span class="path">gh auth status</span> in Terminal shows what the CLI sees.</li>
+  <li><strong>GitHub couldn't be reached</strong>Check your internet connection, then click <strong>Try Again</strong>. If a list is already showing, the message sits above it and PancakeNotch tries again at the next check.</li>
+  <li><strong>The wrong account</strong>PancakeNotch follows whichever account the GitHub CLI is using (Settings names it). Change it with <span class="path">gh auth switch</span>.</li>
+</ul>
+
+<div class="note"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><p>The practice notch in Modules and the Learn lesson use made-up pull requests and issues. Their buttons never open or change anything.</p></div>
