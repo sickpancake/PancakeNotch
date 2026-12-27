@@ -195,12 +195,11 @@ struct OnboardingView: View {
                     : String(localized: "Move the pointer up to the notch at the top of your screen and rest it there.")
             )
             VStack(spacing: 14) {
-                Image(systemName: realNotchOpened ? "checkmark" : "cursorarrow.rays")
+                ChangingSymbol(realNotchOpened ? "checkmark" : "cursorarrow.rays")
                     .font(.system(size: 22, weight: .bold))
                     .foregroundStyle(realNotchOpened ? Color.black : AppPalette.primaryText)
                     .frame(width: 58, height: 58)
                     .background(realNotchOpened ? Color.white : AppPalette.selection, in: .rect(cornerRadius: 15, style: .continuous))
-                    .motionContentTransition(.symbolEffect(.replace))
                     .accessibilityHidden(true)
                 Text(realNotchOpened ? String(localized: "It works. Nicely done!") : String(localized: "Waiting for the notch to open…"))
                     .font(.app(size: 15, weight: .semibold))

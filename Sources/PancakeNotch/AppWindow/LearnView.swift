@@ -756,9 +756,8 @@ private struct PracticeTray: View {
     private var dropBox: some View {
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         return HStack(spacing: 8) {
-            Image(systemName: received > 0 ? "checkmark" : "tray.and.arrow.up")
+            ChangingSymbol(received > 0 ? "checkmark" : "tray.and.arrow.up")
                 .font(.app(size: 14, weight: .semibold))
-                .motionContentTransition(.symbolEffect(.replace))
             Text(received > 0 ? String(localized: "Got it") : String(localized: "Drag items out to here"))
                 .font(.app(size: 11.5, weight: .medium))
                 .multilineTextAlignment(.leading)

@@ -252,10 +252,9 @@ private struct ModuleListRow: View {
                     AccessibilityNotification.Announcement(String(localized: "\(info.title), now number \(after + 1)")).post()
                 }
             } label: {
-                Image(systemName: isFavorite ? "star.fill" : "star")
+                ChangingSymbol(isFavorite ? "star.fill" : "star")
                     .font(.app(size: 13, weight: .semibold))
                     .foregroundStyle(isFavorite ? AppPalette.primaryText : AppPalette.tertiaryText)
-                    .motionContentTransition(.symbolEffect(.replace))
                     .frame(width: 30, height: 30)
                     .contentShape(Rectangle())
             }

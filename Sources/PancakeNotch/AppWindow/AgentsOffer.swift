@@ -1,4 +1,5 @@
 import AgentsCore
+import NotchCore
 import SwiftUI
 
 /// What to offer when AI tools are on this Mac: Agents, and AI Usage if a tool with usage is among them.
@@ -97,12 +98,11 @@ struct ConnectReminderCard: View {
         let connected = reminder.tool == nil ? reminder.justConnected : nil
         let tool = reminder.tool ?? connected ?? .devin
         HStack(alignment: .top, spacing: 14) {
-            Image(systemName: connected == nil ? tool.symbol : "checkmark")
+            ChangingSymbol(connected == nil ? tool.symbol : "checkmark")
                 .font(.system(size: 16, weight: .bold))
                 .foregroundStyle(connected == nil ? AppPalette.primaryText : Color.black)
                 .frame(width: 42, height: 42)
                 .background(connected == nil ? AppPalette.selection : Color.white, in: .rect(cornerRadius: 11, style: .continuous))
-                .contentTransition(.symbolEffect(.replace))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 4) {

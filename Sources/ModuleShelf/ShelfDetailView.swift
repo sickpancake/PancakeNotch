@@ -359,15 +359,13 @@ private struct ShelfDetailPinButton: View {
     let module: ShelfModule
     let item: ShelfItem
     @State private var isHovered = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let pinned = item.isPinned
         Button { module.togglePin([item]) } label: {
-            Image(systemName: pinned ? "pin.fill" : "pin")
+            ChangingSymbol(pinned ? "pin.fill" : "pin")
                 .font(.system(size: 11, weight: .medium))
                 .rotationEffect(.degrees(45))
-                .contentTransition(reduceMotion ? .opacity : .symbolEffect(.replace))
                 .foregroundStyle(pinned ? .black : .white)
                 .frame(width: 28, height: 22)
                 .background(.white.opacity(pinned ? (isHovered ? 0.88 : 1) : (isHovered ? 0.2 : 0.14)), in: Capsule())
