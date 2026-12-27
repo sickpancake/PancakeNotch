@@ -47,11 +47,10 @@ struct ConnectReminderRow: View {
     var body: some View {
         if let state {
             HStack(spacing: 10) {
-                Image(systemName: state.symbol)
+                ChangingSymbol(state.symbol)
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.white.opacity(state.isDone ? 1 : 0.75))
                     .frame(width: 22, height: 22)
-                    .contentTransition(.symbolEffect(.replace))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(state.title)

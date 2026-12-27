@@ -59,10 +59,9 @@ struct NextEventWidget: View {
                 .frame(maxHeight: .infinity)
             } else {
                 HomeSmallFace(caption: event.map { CalendarText.when($0, center) }) {
-                    Image(systemName: module.waitsForYou ? "video.fill" : "calendar")
+                    ChangingSymbol(module.waitsForYou ? "video.fill" : "calendar")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.white.opacity(event == nil ? 0.6 : 0.9))
-                        .motionContentTransition(.symbolEffect(.replace))
                 } value: {
                     Text(event?.title ?? String(localized: "None", comment: "Calendar widget: no next event"))
                         .font(.system(size: event == nil ? 17 : 13, weight: .semibold))
