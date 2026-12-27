@@ -59,7 +59,7 @@ struct NotchThemeTests {
         }
         let ratio = try (luminance(0.25) + 0.05) / (luminance(0.75) + 0.05)
         // Frosted trades some contrast for its paler panes; Increase Contrast turns it solid.
-        #expect(ratio >= (theme == .frosted ? 3 : 4.5))
+        #expect(ratio >= (theme == .frosted ? 3.4 : 4.5))
     }
 
     /// A module's own card (white at 6%) with a muted label (white at 55%), as Timer and Shelf draw them.
@@ -81,10 +81,10 @@ struct NotchThemeTests {
         }
         let ratio = try (luminance(0.25) + 0.05) / (luminance(0.75) + 0.05)
         // Frosted trades some contrast for its paler panes; Increase Contrast turns it solid.
-        #expect(ratio >= (theme == .frosted ? 3 : 4.5))
+        #expect(ratio >= (theme == .frosted ? 3.4 : 4.5))
     }
 
-    /// A blur in the same window hides the desktop from the glass, which then draws flat grey.
+    /// The glass takes in the desktop by itself; a blur under it would only cover that up again.
     @Test(.enabled(if: NotchTheme.supportsLiquidGlass)) func nothingSitsUnderTheGlass() {
         let host = NSHostingView(rootView: ThemeBackdrop(theme: .liquidGlass, fadeHeight: 20).frame(width: 200, height: 100))
         host.frame = NSRect(x: 0, y: 0, width: 200, height: 100)
@@ -98,6 +98,16 @@ struct NotchThemeTests {
         visit(host)
         #expect(glass == 1)
         #expect(blurs == 0)
+    }
+
+    /// The shadow is drawn around the panel only: inside, it would darken the see-through surface.
+    @Test func outlineShadowLeavesThePanelClear() throws {
+        let shape = NotchShape(topRadius: 0, bottomRadius: 10)
+        let renderer = ImageRenderer(content: OutlineShadow(shape: shape).frame(width: 100, height: 60).padding(30))
+        renderer.scale = 1
+        let image = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+        #expect(try #require(image.colorAt(x: 80, y: 60)).alphaComponent < 0.01) // the panel's middle
+        #expect(try #require(image.colorAt(x: 80, y: 95)).alphaComponent > 0.1) // 5 pt below it
     }
 
     @Test func liquidGlassFallsBackToFrostedOnOlderMacs() {
