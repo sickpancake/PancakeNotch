@@ -2,8 +2,17 @@ import EventKit
 
 public struct CalendarChoice: Identifiable, Equatable, Sendable {
     public let id: String
-    public let name: String
+    public let title: String
+    public let account: String?
     public let writable: Bool
+    public var name: String { [title, account].compactMap { $0 }.joined(separator: " · ") }
+
+    init(id: String, name: String, account: String? = nil, writable: Bool) {
+        self.id = id
+        self.title = name
+        self.account = account
+        self.writable = writable
+    }
 }
 
 struct CalendarDay: Sendable {
@@ -33,7 +42,7 @@ actor AppleCalendarStore: CalendarSource {
         let calendars = store.calendars(for: .event)
         let defaultID = store.defaultCalendarForNewEvents?.calendarIdentifier
         let choices = calendars.map {
-            CalendarChoice(id: $0.calendarIdentifier, name: [$0.title, $0.source?.title].compactMap { $0 }.joined(separator: " · "),
+            CalendarChoice(id: $0.calendarIdentifier, name: $0.title, account: $0.source?.title,
                            writable: $0.allowsContentModifications)
         }.sorted { ($0.id != defaultID ? 1 : 0, $0.name) < ($1.id != defaultID ? 1 : 0, $1.name) }
         let visible = calendars.filter { !hidden.contains($0.calendarIdentifier) }

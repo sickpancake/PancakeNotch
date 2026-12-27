@@ -18,7 +18,7 @@ struct CalendarModuleCard: View {
     private var summary: String {
         if center.isConnected { return String(localized: "Connected to Apple Calendar.") }
         if center.needsSettings { return String(localized: "Allow Full Access for PancakeNotch in System Settings → Privacy & Security → Calendars.") }
-        return center.accessError ?? String(localized: "See today or the next seven days in the notch. Your Mac asks for Full Access so you can see and add events.")
+        return center.accessError ?? String(localized: "See today's events in the notch. Your Mac asks for Full Access, so you can see and add events.")
     }
 
     private func connect() {
@@ -26,18 +26,18 @@ struct CalendarModuleCard: View {
     }
 
     private var primaryAction: (title: String, run: () -> Void)? {
-        if center.isConnected { return (String(localized: "Add Event"), { showsSettings = true }) }
+        if center.isConnected { return (String(localized: "Add Event"), { context.navigation.showsCalendarEventForm = true }) }
         if center.requesting { return nil }
         return (connectTitle, connect)
     }
 
     private let points = [
-        String(localized: "Switch between Up Next, Timeline and Week"),
         String(localized: "Counts down the last 10 minutes to a meeting"),
         String(localized: "Joins video calls in one click"),
     ]
 
     var body: some View {
+        @Bindable var navigation = context.navigation
         ModuleCard(
             context: context,
             moduleID: "calendar",
@@ -51,45 +51,109 @@ struct CalendarModuleCard: View {
             showsSettings: $showsSettings,
             learn: learn
         ) {
-            HairlineRows {
+            Group {
                 if center.isConnected {
-                    CalendarEventForm(center: center, settings: context.calendarSettings)
-                        .searchTarget("calendar.connect")
-                    VStack(alignment: .leading, spacing: 12) {
-                        SettingsRowLabel(title: String(localized: "Calendars in the notch"))
-                        ForEach(center.calendars) { calendar in
-                            HStack(spacing: 24) {
-                                Text(calendar.name)
-                                    .font(.app(size: 13.5))
-                                    .foregroundStyle(AppPalette.secondaryText)
-                                    .lineLimit(1)
-                                    .truncationMode(.middle)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .accessibilityHidden(true)
-                                Toggle(calendar.name, isOn: Binding(
-                                    get: { !context.calendarSettings.hiddenIDs.contains(calendar.id) },
-                                    set: { visible in
-                                        if visible { context.calendarSettings.hiddenIDs.remove(calendar.id) }
-                                        else { context.calendarSettings.hiddenIDs.insert(calendar.id) }
-                                        center.reload()
-                                    }
-                                ))
-                                .labelsHidden()
-                                .accessibilityHint(Text("Show events from this calendar in the notch."))
-                            }
-                        }
-                    }
-                    .settingsRowPadding()
+                    CalendarVisibility(center: center, settings: context.calendarSettings)
                 } else {
-                    SettingsRow(title: String(localized: "Apple Calendar"), subtitle: summary) {
-                        Button(connectTitle, action: connect).disabled(center.requesting)
-                    }
-                    .searchTarget("calendar.connect")
+                    connection.searchTarget("calendar.connect")
                 }
             }
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: center.isConnected)
         }
+        .sheet(isPresented: $navigation.showsCalendarEventForm) {
+            Group {
+                if center.isConnected {
+                    CalendarEventForm(center: center, settings: context.calendarSettings)
+                } else {
+                    ModuleSettingsSheet(title: String(localized: "Calendar"), symbol: "calendar",
+                                        close: { navigation.showsCalendarEventForm = false }) {
+                        connection
+                    }
+                }
+            }
+            .searchTarget("calendar.add")
+            .environment(navigation)
+        }
+        .onDisappear { navigation.showsCalendarEventForm = false }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: summary)
+    }
+
+    private var connection: some View {
+        SettingsRow(title: String(localized: "Apple Calendar"), subtitle: summary) {
+            Button(connectTitle, action: connect).disabled(center.requesting)
+        }
+    }
+}
+
+struct CalendarVisibility: View {
+    let center: CalendarCenter
+    let settings: CalendarSettings
+
+    var body: some View {
+        let calendars = center.calendars
+        let shown = calendars.count { !settings.hiddenIDs.contains($0.id) }
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(String(localized: "Calendars in the notch"))
+                        .foregroundStyle(AppPalette.primaryText)
+                        .font(.app(size: 15, weight: .semibold))
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    if !calendars.isEmpty {
+                        Text(String(localized: "\(shown) of \(calendars.count) shown"))
+                            .monospacedDigit()
+                    }
+                }
+                Text(calendars.isEmpty
+                     ? String(localized: "No calendars found. Add a calendar in Apple Calendar to see its events here.")
+                     : String(localized: "These switches only affect events and reminders in the notch."))
+            }
+            .searchTarget("calendar.connect", inset: -6)
+            if !calendars.isEmpty {
+                Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 0) {
+                    GridRow {
+                        Text(String(localized: "Calendar"))
+                        Text(String(localized: "Account"))
+                        Text(String(localized: "Show"))
+                            .gridColumnAlignment(.center)
+                    }
+                    .font(.app(size: 12, weight: .semibold))
+                    .padding(.bottom, 8)
+                    .accessibilityHidden(true)
+                    ForEach(calendars) { calendar in
+                        AppPalette.hairline.frame(height: 1).gridCellUnsizedAxes(.horizontal)
+                        GridRow {
+                            Text(calendar.title)
+                                .font(.app(size: 13.5, weight: .medium))
+                                .foregroundStyle(AppPalette.primaryText)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .accessibilityHidden(true)
+                            Text(calendar.account ?? "—")
+                                .frame(width: 170, alignment: .leading)
+                                .accessibilityHidden(true)
+                            Toggle(calendar.name, isOn: Binding(
+                                get: { !settings.hiddenIDs.contains(calendar.id) },
+                                set: { visible in
+                                    if visible { settings.hiddenIDs.remove(calendar.id) }
+                                    else { settings.hiddenIDs.insert(calendar.id) }
+                                    center.reload()
+                                }
+                            ))
+                            .labelsHidden()
+                            .accessibilityHint(Text("Show events from this calendar in the notch."))
+                        }
+                        .padding(.vertical, 9)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .help(calendar.name)
+                    }
+                }
+            }
+        }
+        .font(.app(size: 12.5))
+        .foregroundStyle(AppPalette.secondaryText)
+        .settingsRowPadding()
     }
 }
 
@@ -102,69 +166,107 @@ struct CalendarEventForm: View {
     @State private var minutes = 30
     @State private var selectedID: String?
     @State private var saving = false
-    @State private var result: String?
+    @State private var saveError: String?
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(center: CalendarCenter, settings: CalendarSettings) {
         self.center = center
         self.settings = settings
-        _start = State(initialValue: Self.defaultStart(now: center.now))
-    }
-
-    static func defaultStart(now: Date, calendar: Calendar = .current) -> Date {
-        let minute = calendar.dateInterval(of: .minute, for: now)?.start ?? now
-        guard let today = calendar.dateInterval(of: .day, for: now) else { return minute }
-        return min(minute + 600, today.end - 60)
+        let now = center.now
+        _start = State(initialValue: (Calendar.current.dateInterval(of: .minute, for: now)?.start ?? now) + 600)
     }
 
     var body: some View {
         let choices = center.calendars.filter(\.writable)
-        if !choices.isEmpty {
-            let id = Self.target(selected: selectedID, choices: choices, hidden: settings.hiddenIDs)
-            VStack(alignment: .leading, spacing: 10) {
-                SettingsRowLabel(title: String(localized: "Add event"))
-                HStack(spacing: 10) {
-                    titleField
-                    if choices.count > 1 || id == nil {
-                        MonochromeDropdown(title: String(localized: "Save to calendar"),
-                                           sections: [choices.map { DropdownOption(value: String?.some($0.id), label: $0.name) }],
-                                           selection: Binding(get: { id }, set: { selectedID = $0 }), width: 200)
+        let id = Self.target(selected: selectedID, choices: choices, hidden: settings.hiddenIDs)
+        VStack(alignment: .leading, spacing: 18) {
+            Label(String(localized: "Add event"), systemImage: "calendar.badge.plus")
+                .font(.app(size: 18, weight: .bold))
+                .foregroundStyle(AppPalette.primaryText)
+                .frame(minHeight: 26)
+                .accessibilityAddTraits(.isHeader)
+
+            if choices.isEmpty {
+                Text(center.calendars.isEmpty
+                     ? String(localized: "Create a calendar in Apple Calendar before adding an event.")
+                     : String(localized: "Your calendars are read-only. Create a calendar in Apple Calendar to add events."))
+            } else {
+                Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {
+                    GridRow {
+                        // 60 + 16 + 360 fills the sheet, so the fields end where the buttons do.
+                        Text(String(localized: "Title")).frame(width: 60, alignment: .leading)
+                        titleField.frame(width: 360)
+                    }
+                    GridRow {
+                        Text(String(localized: "Starts"))
+                        StartField(date: $start)
+                            .fixedSize()
+                            .padding(EdgeInsets(top: 3, leading: -3, bottom: 0, trailing: -3))
+                            .modifier(FieldBox())
+                    }
+                    GridRow {
+                        Text(String(localized: "Duration"))
+                        MonochromeDropdown(title: String(localized: "Duration"),
+                                           sections: [[15, 30, 45, 60, 90, 120].map { DropdownOption(value: $0, label: Self.length($0)) }],
+                                           selection: $minutes, width: 152)
+                    }
+                    GridRow {
+                        Text(String(localized: "Calendar"))
+                        if choices.count > 1 || id == nil {
+                            MonochromeDropdown(title: String(localized: "Choose a calendar"),
+                                               sections: [choices.map { DropdownOption(value: String?.some($0.id), label: $0.name) }],
+                                               selection: Binding(get: { id }, set: { selectedID = $0 }), width: 360)
+                        } else {
+                            Text(choices[0].name)
+                                .foregroundStyle(AppPalette.primaryText)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 }
-                HStack(spacing: 10) {
-                    StartField(date: $start)
-                        .fixedSize()
-                        // The system draws its text high and inset: line it up with the other fields.
-                        .padding(EdgeInsets(top: 3, leading: -3, bottom: 0, trailing: -3))
-                        .modifier(FieldBox())
-                    MonochromeDropdown(title: String(localized: "Length"),
-                                       sections: [[15, 30, 45, 60, 90, 120].map { DropdownOption(value: $0, label: Self.length($0)) }],
-                                       selection: $minutes, width: 120)
-                    Spacer(minLength: 0)
-                    Button(String(localized: "Save")) { if let id { save(to: id) } }
-                        .buttonStyle(ProminentPillButtonStyle())
-                        .accessibilityLabel(Text("Save Event"))
-                        .disabled(id == nil || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-                if let result = id == nil ? String(localized: "That calendar is no longer available. Choose another one.") : result {
-                    Text(result)
-                        .font(.app(size: 12.5, weight: .medium))
-                        .contentTransition(.opacity)
+                .font(.app(size: 13.5, weight: .medium))
+                if let message = message(for: id) {
+                    Text(message)
+                        .fixedSize(horizontal: false, vertical: true)
                         .transition(.opacity)
                 }
             }
-            .disabled(saving)
-            .onChange(of: title) {
-                guard !title.isEmpty else { return }
-                result = nil
-                if selectedID == nil { selectedID = id }
+            HStack(spacing: 10) {
+                Spacer()
+                Button(choices.isEmpty ? String(localized: "Done") : String(localized: "Cancel")) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                if !choices.isEmpty {
+                    Button(String(localized: "Save event")) { if let id { save(to: id) } }
+                        .buttonStyle(ProminentPillButtonStyle())
+                        .disabled(id == nil || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
             }
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: result)
-            .settingsRowPadding()
-        } else {
-            SettingsRowLabel(title: String(localized: "Add event"), subtitle: String(localized: "Your calendars are read-only. Create one in Apple Calendar to add events."))
-                .settingsRowPadding()
         }
+        .font(.app(size: 12.5))
+        .foregroundStyle(AppPalette.secondaryText)
+        .padding(AppMetrics.cardInset)
+        .frame(width: 476)
+        .background(AppPalette.background)
+        .appControlStyle()
+        .followsMotionSettings()
+        .disabled(saving)
+        .interactiveDismissDisabled(saving)
+        .onChange(of: title) {
+            guard !title.isEmpty else { return }
+            saveError = nil
+            if selectedID == nil { selectedID = id }
+        }
+        .onChange(of: selectedID) { saveError = nil }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: saveError)
+    }
+
+    private func message(for id: String?) -> String? {
+        guard let id else { return String(localized: "That calendar is no longer available. Choose another one.") }
+        if let saveError { return saveError }
+        if settings.hiddenIDs.contains(id) {
+            return String(localized: "This calendar is hidden, so the event won’t appear in the notch.")
+        }
+        return nil
     }
 
     /// Once a draft has a calendar, only the person moves it: if that one goes away there's no target until they choose.
@@ -175,15 +277,14 @@ struct CalendarEventForm: View {
 
     private func save(to id: String) {
         saving = true
-        result = nil
+        saveError = nil
         Task {
             defer { saving = false }
             do {
                 try await center.add(title: title, start: start, end: start + Double(minutes) * 60, calendarID: id)
-                title = ""
-                result = String(localized: "Saved to Apple Calendar.")
+                dismiss()
             } catch {
-                result = String(localized: "Couldn't save the event. Check calendar access and try again.")
+                saveError = String(localized: "Couldn't save the event. Check calendar access and try again.")
             }
         }
     }
@@ -194,8 +295,10 @@ struct CalendarEventForm: View {
     }
 
     private var titleField: some View {
-        TextField(String(localized: "Event title"), text: $title)
+        TextField(String(localized: "Event title"), text: $title,
+                  prompt: Text(String(localized: "e.g. Team meeting")).foregroundStyle(AppPalette.tertiaryText))
             .textFieldStyle(.plain)
+            .foregroundStyle(AppPalette.primaryText)
             .font(.app(size: 13.5, weight: .medium))
             .modifier(FieldBox())
     }

@@ -94,7 +94,8 @@ struct CalendarView: View {
                     }
                     if !module.center.isPractice, let notch = module.notch, notch.openAppPage != nil {
                         NotchRoundButton(symbol: "plus", label: String(localized: "Add Event"), size: 24) {
-                            notch.openModuleCard(module.moduleID)
+                            notch.openAppPage?(.addCalendarEvent)
+                            notch.close()
                         }
                     }
                 }
