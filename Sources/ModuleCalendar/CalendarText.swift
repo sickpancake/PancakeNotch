@@ -24,6 +24,9 @@ enum CalendarText {
         return (event.start..<event.end).formatted(date: .abbreviated, time: .shortened)
     }
 
+    /// An event's tooltip: a narrow Timeline block has no room for its name.
+    static func tip(_ event: CalendarEvent) -> String { event.title + "\n" + range(event) }
+
     /// "9m" beside the notch.
     static func ear(minutes: Int) -> String {
         String(localized: "\(minutes)m", comment: "Calendar ear: minutes until the next event, as short as possible")

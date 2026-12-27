@@ -116,7 +116,7 @@ extension View {
             contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
-        .help(Text("Show details for \(event.title)"))
+        .help(Text(CalendarText.tip(event) + "\n" + String(localized: "Click for details")))
         .accessibilityLabel(Text(CalendarText.spoken(event, module.center)))
         .accessibilityHint(Text("Shows event details"))
     }

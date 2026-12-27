@@ -55,6 +55,20 @@ struct CalendarLayoutTests {
         #expect(abs(560 * (plan.fraction(next.end) - plan.fraction(next.start)) - 10) < 0.001)
     }
 
+    /// Start and end of the only event, then the hours the Timeline should show around it.
+    @Test(arguments: [(19.0, 19.25, 18.125, 20.125), (9, 10, 8, 11), (6, 6.5, 5.25, 7.25),
+                      (0.25, 0.5, 0, 2), (23.5, 24.5, 22, 24), (9, 14, 8, 22)])
+    func theOnlyEventIsZoomedInAndCentred(_ start: Double, _ end: Double, _ from: Double, _ to: Double) {
+        let only = event("only", start, end)
+        let holiday = event("holiday", 0, 24, allDay: true)
+        let plan = TimelinePlan(events: [holiday, only], now: day + 12 * 3600, calendar: calendar)
+        #expect(plan.span == DateInterval(start: day + from * 3600, end: day + to * 3600))
+        #expect(plan.isZoomed == (to - from < 14))
+        let ticks = plan.ticks(width: 530)
+        #expect((3...8).contains(ticks.count) && ticks.allSatisfy(plan.span.contains))
+        #expect(ticks.allSatisfy { calendar.component(.minute, from: $0) % 30 == 0 })
+    }
+
     @Test func overlapSplitsOnlyTheBusyBlocksAndReusesRowsAtExactBoundaries() {
         let events = [event("a", 7.5, 9), event("b", 9, 11), event("c", 10, 12),
                       event("d", 10, 11), event("e", 10, 10.25), event("f", 11, 12), event("g", 12, 22.1)]
