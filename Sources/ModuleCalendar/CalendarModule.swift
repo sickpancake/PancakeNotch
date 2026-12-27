@@ -211,7 +211,8 @@ public final class CalendarModule: NotchModule {
         }
         loadingDetails = Task { [weak self, center] in
             let result = await center.details(for: event)
-            guard let self, !Task.isCancelled else { return }
+            // After another sync, keep the notes on screen: `observe()` looks them up again.
+            guard let self, !Task.isCancelled, detailRevision == center.eventsRevision else { return }
             details = result
             loadingDetails = nil
         }

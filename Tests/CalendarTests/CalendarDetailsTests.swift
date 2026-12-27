@@ -196,8 +196,19 @@ extension CalendarLayoutTests {
         let refresh = try #require(delayed)
         #expect(module.details?.notes == AttributedString("New notes"))
         #expect(!module.openLink(link)) // The sync may have removed it.
+        // Another sync lands just as the lookup finishes: the notes must not blink away.
+        source.beforeDetails = nil
+        source.afterDetails = {
+            source.afterDetails = nil
+            center.setEvents([first, second])
+        }
         refresh.resume()
-        for _ in 0..<500 where module.details?.notes != AttributedString("Edited") { await Task.yield() }
+        var blinked = false
+        for _ in 0..<500 where module.details?.notes != AttributedString("Edited") {
+            blinked = blinked || module.details == nil
+            await Task.yield()
+        }
+        #expect(!blinked)
         #expect(module.details?.notes == AttributedString("Edited") && module.openLink(link))
         source.saved = [first]
         center.reload()

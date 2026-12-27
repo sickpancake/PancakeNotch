@@ -83,6 +83,7 @@ struct CalendarCenterTests {
         var notes: String?
         var url: URL?
         var beforeDetails: (() async -> Void)?
+        var afterDetails: (() -> Void)?
 
         func requestAccess() async throws {
             requests += 1
@@ -100,6 +101,7 @@ struct CalendarCenterTests {
             detailRequests.append(event.id)
             let result = CalendarDetails(event: event, calendarName: "Work", notes: notes, url: url)
             await beforeDetails?()
+            afterDetails?()
             return result
         }
 
