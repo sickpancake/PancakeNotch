@@ -22,10 +22,9 @@ struct KeepAwakeWidget: View {
         switch size {
         case .small, .large:
             HomeSmallFace(caption: Self.smallCaption(center)) {
-                Image(systemName: KeepAwakeDial.symbol(center))
+                ChangingSymbol(KeepAwakeDial.symbol(center))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.white.opacity(center.isHolding ? 0.9 : 0.6))
-                    .motionContentTransition(.symbolEffect(.replace))
             } value: {
                 Text(center.isHolding ? String(localized: "On", comment: "Keep Awake widget") : String(localized: "Off", comment: "Keep Awake widget"))
                     .font(.system(size: 17, weight: .semibold))
