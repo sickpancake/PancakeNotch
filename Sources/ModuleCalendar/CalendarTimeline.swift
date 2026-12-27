@@ -11,6 +11,9 @@ struct TimelinePlan {
 
     let span: DateInterval
     let allDay: [CalendarEvent]
+    /// The day's only event fills the view, instead of being a sliver in an empty day.
+    let isZoomed: Bool
+    private let firstHour: Date
     private(set) var blocks: [Block] = []
     private(set) var overflow = 0
 
@@ -39,7 +42,19 @@ struct TimelinePlan {
             blocks.append(Block(event: event, row: split ? row : nil))
             free[row] = event.end
         }
-        span = DateInterval(start: start, end: end)
+        var span = DateInterval(start: start, end: end)
+        if blocks.count == 1 {
+            // Centred, with at least as much time on either side as the event lasts, but never past midnight.
+            let from = max(blocks[0].event.start, day.start), to = min(blocks[0].event.end, day.end)
+            let length = max(2 * 3600, to.timeIntervalSince(from) * 3)
+            if length < span.duration {
+                let centred = from - (length - to.timeIntervalSince(from)) / 2
+                span = DateInterval(start: min(max(centred, day.start), day.end - length), duration: length)
+            }
+        }
+        isZoomed = span.duration < end.timeIntervalSince(start)
+        firstHour = calendar.dateInterval(of: .hour, for: span.start)?.start ?? span.start
+        self.span = span
     }
 
     func fraction(_ date: Date) -> Double {
@@ -47,7 +62,15 @@ struct TimelinePlan {
     }
 
     func ticks(width: CGFloat) -> [Date] {
-        let spacing = max(2, ceil(span.duration / 3600 / max(1, floor(width / 72)))) * 3600
+        let hours = span.duration / 3600 / max(1, floor(width / 72))
+        if isZoomed {
+            // Whole and half hours, leaving out one whose label would stick out at the side.
+            let margin = 12 / width * span.duration
+            return stride(from: 0, through: span.duration + 3600, by: hours <= 0.5 ? 1800 : ceil(hours) * 3600)
+                .map { firstHour + $0 }
+                .filter { $0 >= span.start + margin && $0 <= span.end - margin }
+        }
+        let spacing = max(2, ceil(hours)) * 3600
         var result = [span.start]
         while let last = result.last, span.end.timeIntervalSince(last) >= spacing * 1.75 {
             result.append(last + spacing)
@@ -59,6 +82,7 @@ struct TimelinePlan {
 struct CalendarTimeline: View {
     let module: CalendarModule
     @State private var pointed: String?
+    private static let inset: CGFloat = 15
 
     var body: some View {
         let center = module.center
@@ -83,10 +107,11 @@ struct CalendarTimeline: View {
                 }
                 Spacer(minLength: 0)
                 if plan.overflow > 0 {
-                    more(String(localized: "+\(plan.overflow) more"))
+                    more(String(localized: "+\(plan.overflow) more"), tip: String(localized: "Show in Up Next"))
                 }
                 if plan.allDay.count > 1 {
-                    more(String(localized: "\(plan.allDay.count) all day"))
+                    more(String(localized: "\(plan.allDay.count) all day"),
+                         tip: plan.allDay.map(\.title).joined(separator: "\n") + "\n" + String(localized: "Click to show in Up Next"))
                 } else if let holiday = plan.allDay.first {
                     Text(holiday.title)
                         .foregroundStyle(.white.opacity(0.6))
@@ -100,7 +125,9 @@ struct CalendarTimeline: View {
             .animation(.easeInOut(duration: 0.15), value: event?.id)
             .frame(height: 24)
             GeometryReader { proxy in
-                chart(plan, width: proxy.size.width, height: max(0, proxy.size.height - 25))
+                // Room for the first and last label to sit centred under their ticks.
+                chart(plan, width: max(1, proxy.size.width - 2 * Self.inset), height: max(0, proxy.size.height - 25))
+                    .offset(x: Self.inset)
             }
         }
         .padding(.vertical, 4)
@@ -109,36 +136,38 @@ struct CalendarTimeline: View {
         .onHover { if !$0 { pointed = nil } }
     }
 
-    private func more(_ title: String) -> some View {
+    private func more(_ title: String, tip: String) -> some View {
         Button(title) { module.show(.upNext) }
             .buttonStyle(PressableStyle())
             .fixedSize()
-            .help(Text("Show in Up Next"))
+            .help(Text(tip))
             .accessibilityHint(Text("Show in Up Next"))
     }
 
     private func chart(_ plan: TimelinePlan, width: CGFloat, height: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
             let baseline = height + 5
-            Rectangle().fill(.white.opacity(0.25)).frame(width: width, height: 1).offset(y: baseline)
+            Rectangle().fill(.white.opacity(0.25)).frame(width: width + 2 * Self.inset, height: 1).offset(x: -Self.inset, y: baseline)
             ForEach(plan.ticks(width: width), id: \.self) { date in
                 let x = plan.fraction(date) * width
-                Rectangle().fill(.white.opacity(0.45)).frame(width: 1, height: 4).offset(x: x, y: baseline)
-                Text(date, format: .dateTime.hour())
+                Rectangle().fill(.white.opacity(0.45)).frame(width: 1, height: 4).offset(x: x - 0.5, y: baseline)
+                Text(date, format: plan.isZoomed ? .dateTime.hour().minute() : .dateTime.hour())
                     .font(.system(size: 10.5, weight: .medium))
                     .monospacedDigit()
                     .foregroundStyle(.white.opacity(0.6))
-                    .frame(width: 54, alignment: date == plan.span.start ? .leading : date == plan.span.end ? .trailing : .center)
-                    .offset(x: min(width - 54, max(0, x - 27)), y: baseline + 7)
+                    .frame(width: 54)
+                    .offset(x: x - 27, y: baseline + 7)
             }
+            // Under an event that's on, just the dot: with its line it looked like a part of the block.
+            let isFree = !plan.blocks.contains { module.center.isNow($0.event) }
             if module.isSnapshot {
                 if plan.span.contains(module.center.now) {
                     let x = plan.fraction(module.center.now) * width
-                    Rectangle().frame(width: 2, height: baseline).offset(x: x - 1)
+                    if isFree { Rectangle().frame(width: 2, height: baseline).offset(x: x - 1) }
                     Circle().frame(width: 7, height: 7).offset(x: x - 3.5, y: baseline - 3.5)
                 }
             } else if module.notch?.isOnScreen != false {
-                TimelineMarker(span: plan.span, width: width, height: baseline, now: module.center.now)
+                TimelineMarker(span: plan.span, width: width, height: baseline, now: module.center.now, hasLine: isFree)
                     .id(module.center.clockEpoch)
                     .frame(width: width, height: baseline + 4)
                     .allowsHitTesting(false)
@@ -151,7 +180,15 @@ struct CalendarTimeline: View {
                 blockView(block, width: length, height: h)
                     .offset(x: min(width - length, start + 1), y: block.row == 1 ? h + 4 : 0)
             }
+            if plan.span.contains(module.center.now) {
+                Color.clear.frame(width: 20, height: 12)
+                    .contentShape(Rectangle())
+                    .help(Text("Now", comment: "Calendar Timeline: the marker at the current time"))
+                    .offset(x: plan.fraction(module.center.now) * width - 10, y: baseline - 4)
+                    .accessibilityHidden(true)
+            }
         }
+        .animation(.easeInOut(duration: 0.25), value: plan.span)
     }
 
     private func blockView(_ block: TimelinePlan.Block, width: CGFloat, height: CGFloat) -> some View {
@@ -177,6 +214,7 @@ struct CalendarTimeline: View {
             .opacity(past && pointed != event.id ? 0.45 : 1)
             .contentShape(Rectangle())
             .onHover { if $0 { pointed = event.id } }
+            .help(Text(CalendarText.tip(event)))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(CalendarText.spoken(event, module.center)))
     }
@@ -188,12 +226,15 @@ private struct TimelineMarker: NSViewRepresentable {
     let width: CGFloat
     let height: CGFloat
     let now: Date
+    let hasLine: Bool
 
     func makeCoordinator() -> CAShapeLayer { CAShapeLayer() }
 
     func makeNSView(context: Context) -> NSView {
         let view = NSView()
         view.wantsLayer = true
+        // Keep the parked marker outside the chart until its first moment.
+        view.layer?.masksToBounds = true
         view.layer?.addSublayer(context.coordinator)
         return view
     }
@@ -203,7 +244,7 @@ private struct TimelineMarker: NSViewRepresentable {
         marker.removeAllAnimations()
         guard now < span.end else { return }
         let path = CGMutablePath()
-        path.addRect(CGRect(x: -1, y: 4, width: 2, height: height))
+        if hasLine { path.addRect(CGRect(x: -1, y: 4, width: 2, height: height)) }
         path.addEllipse(in: CGRect(x: -3.5, y: 0.5, width: 7, height: 7))
         marker.path = path
         marker.fillColor = NSColor.white.cgColor

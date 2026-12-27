@@ -6,6 +6,7 @@ so write them for people using the app: short, plain, no code talk.
 ## Unreleased
 
 - **Connect Apple Calendar.** Switch between Up Next, Timeline and Week right in the notch. Join calls and add events to your Mac's calendars. The practice preview still uses samples.
+- **Tooltips show in the notch.** Rest your pointer on a button or a Calendar event to see what it is.
 - **Missed peeks wait under the open notch.** When a strip finishes while you're away, a small **While you were away** strip at the bottom of the next open notch loops through up to five recent ones; click one to open its module.
 - **Liquid Glass is real glass now.** The open notch shows and bends what's behind it, with a bright edge, instead of looking like plain dark gray. Opening and closing a see-through notch no longer flashes sharp text through it.
 - **Themes only change the notch.** The PancakeNotch window now stays Monochrome whichever theme you pick, and the Theme box is tidier.
@@ -18,6 +19,7 @@ so write them for people using the app: short, plain, no code talk.
 - **Focus GitHub on what needs you.** Choose which pull requests and issues appear, with clearer colors for review, fix, ready, waiting, draft and merged rows.
 - **Clipboard on Home.** Add a Clipboard widget to Home to copy a recent text, link or image again in one click, pin it, or keep it on the Shelf.
 - **Turn Home pages with ←/→.** On a multi-page Home, the left and right arrow keys move between pages before continuing on to the Library or modules.
+- **Frosted looks cleaner.** One even fade on every page, clear card and panel edges, no more dark smudges around cards and text (Liquid Glass too), and grey labels are easier to read over bright windows, also in the Library with Liquid Glass.
 
 ## 0.8.0
 
