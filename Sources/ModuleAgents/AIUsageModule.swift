@@ -36,6 +36,8 @@ public final class AIUsageModule: NotchModule {
     @ObservationIgnored private let peeks: Bool
     /// Rendering off-screen: plain lists instead of scroll views.
     @ObservationIgnored public var isSnapshot = false
+    /// Rendering off-screen: the model bar's segment whose tip shows, as if hovered.
+    @ObservationIgnored var snapshotModelTip: Int?
     /// `viewShown()` was called and `viewHidden()` hasn't been yet (the center counts them).
     @ObservationIgnored private var isShowingHistory = false
     @ObservationIgnored private var clickAwayMonitor: Any?

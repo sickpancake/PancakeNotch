@@ -2,9 +2,10 @@ import AgentsCore
 import NotchCore
 import SwiftUI
 
-/// The right column: the range switch, then the tokens, what they're worth and the top models.
+/// The right column: the range switch, then the tokens, what they're worth and the models they went to.
 struct AIUsageTotals: View {
     let center: UsageCenter
+    var snapshotModelTip: Int?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -36,15 +37,12 @@ struct AIUsageTotals: View {
             .font(.system(size: 12))
             .foregroundStyle(.white.opacity(0.7))
             .lineLimit(1)
-        VStack(alignment: .leading, spacing: 1) {
-            ForEach(totals.models.prefix(3)) { model in
-                Text(AIUsageText.share(model, of: totals.tokens))
-                    .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.6))
-                    .lineLimit(1)
-            }
+        if totals.tokens > 0 {
+            ModelBar(totals: totals, snapshotTip: snapshotModelTip)
+                .padding(.vertical, 4)
+                // Its tip hangs over the line below.
+                .zIndex(1)
         }
-        .padding(.top, 2)
         if totals.unpricedTokens > 0 {
             Text("Some models have no known price")
                 .font(.system(size: 10.5))

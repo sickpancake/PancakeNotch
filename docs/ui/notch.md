@@ -163,7 +163,7 @@ the Library button. Tabs never shrink below 22 pt: favorites past the room stay 
 adding one is refused with "The bar is full. Remove a favorite first." (`favoriteCapacity`).
 
 The bar's buttons don't use `.help`: resting the pointer on one for half a second shows a tip in the notch
-(`NotchBarTip`, `.barTip(_:onHover:)`), a 22 pt capsule filled opaque grey (`Color(white: 0.13)`, so the page never shows through) with a white 0.12 hairline, 11
+(`NotchTip`, `.barTip(_:onHover:)`), a 22 pt capsule filled opaque grey (`Color(white: 0.13)`, so the page never shows through) with a white 0.12 hairline, 11
 medium text at white 0.75. It's centred 6 pt under the button and never closer than 8 pt to the notch's left
 edge. Tabs and Home show their number key in bold white ("Shelf — press **2**", "Home — press **0**", from
 `NotchViewModel.numberKey(for:)`, the same rule the keys use; nothing past the ninth). The tip fades in 3 pt
@@ -328,6 +328,12 @@ module, move it into NotchCore and reuse it instead of making another copy:
   keyboard. Placeholder white 0.4. Typing uses an AppKit view that takes no drags (`NotesTextView`,
   `NotesSearchField`), so dropped text still reaches the module. Search matches are highlighted with a white
   0.25 background (`NotesText.highlighted`), the same in the list and in the note.
+- **Segmented bar** (AI Usage's `ModelBar`): a 22 pt pill cut by 2 pt gaps (inner corners 4), white 0.92 → 0.2 from
+  biggest to smallest, five segments at most (the rest become "Other models"), none narrower than 6 pt. A segment
+  with room for its whole name shows it centered, 10.5 semibold with 5 pt sides, black on white 0.5 and up, white below; a name that
+  doesn't fit gives way to the share ("21%"), and a sliver stays blank. Pointing at
+  a segment shows its `NotchTip` (no shadow, it sits near the notch's edge) straight away, 6 pt below, and dims
+  the others to 0.55. VoiceOver reads every share.
 - **Thin progress bar**: a 4 pt capsule track (white 0.12–0.18) with a white 0.92 fill; times either side at
   10.5 medium monospaced digits, white 0.55.
 
