@@ -55,6 +55,14 @@ struct CloudAgentsTests {
         #expect(folders.contains(bin.path))
     }
 
+    /// Something it left running still holds its error output open.
+    @Test func aToolThatExitedIsNotWaitedFor() throws {
+        let started = ContinuousClock.now
+        let output = try #require(CloudCommand.launch(URL(fileURLWithPath: "/bin/sh"), ["-c", "/bin/sleep 30 >/dev/null & echo failed >&2; exit 1"], environment: [:]))
+        #expect(output.message == "failed\n")
+        #expect(ContinuousClock.now - started < .seconds(20))
+    }
+
     @Test func aToolsErrorsAreKeptApartFromItsAnswer() throws {
         let output = try #require(CloudCommand.launch(URL(fileURLWithPath: "/bin/sh"), ["-c", "echo answer; echo 'unknown command \"agent-task\" for \"gh\"' >&2; exit 1"], environment: [:]))
         #expect(output.status == 1)
