@@ -87,6 +87,9 @@ jobs:
       - name: Test
         # Fails with every thread's stack if the tests hang, rather than at the six-hour cutoff.
         run: ./scripts/test-ci.sh 15
+      - name: Icon memory after eight clicks
+        timeout-minutes: 2
+        run: PANCAKENOTCH_ICON_PROBE=1 ./scripts/swift.sh test --skip-build --filter iconMemory
       - name: Adapter session lifecycle regressions
         run: ./scripts/test-adapter-stream.sh
       - name: Build app bundle
