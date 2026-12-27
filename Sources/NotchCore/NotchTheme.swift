@@ -92,8 +92,12 @@ public struct ThemeBackdrop: View {
     /// A module's page has no cards of its own to darken (Home's do): the area below the cutout is
     /// shaded so its grey labels stay readable over a white window.
     let shadesPage: Bool
+    /// The panel's corners, for the glass and its bright edge.
+    let radii: NotchRadii
 
-    public init(theme: NotchTheme, fadeHeight: CGFloat = 0, isSnapshot: Bool = false, shadesPage: Bool = false) {
+    public init(theme: NotchTheme, fadeHeight: CGFloat = 0, isSnapshot: Bool = false, shadesPage: Bool = false,
+                radii: NotchRadii = NotchRadii(top: 0, bottom: 0)) {
+        self.radii = radii
         self.shadesPage = shadesPage
         self.theme = theme
         self.fadeHeight = fadeHeight
@@ -102,7 +106,18 @@ public struct ThemeBackdrop: View {
 
     public var body: some View {
         ZStack(alignment: .top) {
-            if !isSnapshot { BackdropEffect(isGlass: theme == .liquidGlass) }
+            if theme == .liquidGlass {
+                if isSnapshot {
+                    Color.black.opacity(0.45) // how much the real glass darkens a white window
+                } else {
+                    // The notch's sides start inside its top curves; the glass's top corners hide above the screen.
+                    GlassEffect(cornerRadius: radii.bottom)
+                        .padding(.horizontal, radii.top)
+                        .padding(.top, -2 * radii.bottom)
+                }
+            } else if !isSnapshot {
+                BackdropEffect()
+            }
             if theme == .frosted, fadeHeight > 0 {
                 // One even fade under the cutout: matte black down to a pale, lightly tinted blur.
                 LinearGradient(colors: [.black, Color(white: 0.33).opacity(0.55)], startPoint: .top, endPoint: .bottom)
@@ -113,16 +128,9 @@ public struct ThemeBackdrop: View {
                     .opacity(shadesPage ? 1 : 0)
                     .padding(.top, fadeHeight / 2)
             } else {
-                // Darkens whatever is behind, so white text keeps its contrast over a bright desktop.
-                Color.black.opacity(0.68)
-                LinearGradient(
-                    stops: [
-                        .init(color: .white.opacity(0), location: 0),
-                        .init(color: .white.opacity(theme == .liquidGlass ? 0.02 : 0.09), location: 1),
-                    ],
-                    startPoint: .top, endPoint: .bottom
-                )
-                Color.black.opacity(shadesPage ? 0.6 : 0).padding(.top, fadeHeight / 2)
+                // Darkens the glass just enough for white text to keep its contrast over a white window.
+                Color.black.opacity(0.3)
+                Color.black.opacity(shadesPage ? 0.5 : 0).padding(.top, fadeHeight / 2)
                 if fadeHeight > 0 {
                     LinearGradient(
                         stops: [
@@ -134,32 +142,43 @@ public struct ThemeBackdrop: View {
                     )
                     .frame(height: fadeHeight)
                 }
+                // The bright edge glass catches, so the panel stands out from a dark desktop. The notch's
+                // own outline clips the outer half.
+                NotchShape(radii)
+                    .stroke(LinearGradient(colors: [.white.opacity(0), .white.opacity(0.35)], startPoint: .top, endPoint: .bottom), lineWidth: 2)
             }
         }
         .accessibilityHidden(true)
     }
 }
 
-/// The desktop behind the window, blurred (or through Liquid Glass on macOS 26). The window server
-/// draws it, so it costs nothing while the picture behind stays still.
+/// The desktop behind the window, blurred. The window server draws it, so it costs nothing while the
+/// picture behind stays still.
 private struct BackdropEffect: NSViewRepresentable {
-    let isGlass: Bool
-
     func makeNSView(context: Context) -> NSView {
         let blur = NSVisualEffectView()
         blur.material = .hudWindow
         blur.blendingMode = .behindWindow
         blur.state = .active // the notch's panel never becomes the active window
-        // Glass only bends what its own window draws, and the app window is solid black: it sits
-        // on the blurred desktop so it has something to show.
-        // Release builds use the macOS 15 SDK, which doesn't declare this macOS 26 class.
-        if isGlass, #available(macOS 26, *), let glass = NSClassFromString("NSGlassEffectView") as? NSView.Type {
-            let glass = glass.init(frame: blur.bounds)
-            glass.autoresizingMask = [.width, .height]
-            blur.addSubview(glass)
-        }
         return blur
     }
 
     func updateNSView(_ view: NSView, context: Context) {}
+}
+
+/// The Mac's Liquid Glass. It bends what is behind the window by itself: any view under it in the same
+/// window (a blur, say) hides the desktop from it and leaves flat grey.
+private struct GlassEffect: NSViewRepresentable {
+    let cornerRadius: CGFloat
+
+    func makeNSView(context: Context) -> NSView {
+        // Release builds use the macOS 15 SDK, which doesn't declare this macOS 26 class.
+        guard let glass = NSClassFromString("NSGlassEffectView") as? NSView.Type else { return NSView() }
+        return glass.init()
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        guard view.responds(to: NSSelectorFromString("setCornerRadius:")) else { return }
+        view.setValue(cornerRadius, forKey: "cornerRadius")
+    }
 }
