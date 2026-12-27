@@ -82,14 +82,13 @@ struct CalendarTimeline: View {
                     HStack(spacing: Self.near) {
                         Text(event.title)
                             .font(.system(size: 14, weight: .semibold))
-                            .help(Text(CalendarText.tip(event)))
-                            .accessibilityLabel(Text(CalendarText.spoken(event, center)))
                         Text(CalendarText.range(event))
                             .monospacedDigit()
                             .foregroundStyle(.white.opacity(0.6))
                             .fixedSize()
-                            .accessibilityHidden(true)
                     }
+                    .frame(height: 24)
+                    .calendarDetails(event, in: module)
                     CalendarCall(module: module, event: event)
                 } else {
                     Text(events.isEmpty ? String(localized: "Nothing planned today") : String(localized: "No more timed events"))
@@ -105,8 +104,8 @@ struct CalendarTimeline: View {
                 } else if let holiday = plan.allDay.first {
                     Text(holiday.title)
                         .foregroundStyle(.white.opacity(0.6))
-                        .help(Text(holiday.title))
-                        .accessibilityLabel(Text(CalendarText.spoken(holiday, center)))
+                        .frame(height: 24)
+                        .calendarDetails(holiday, in: module)
                 }
             }
             .font(.system(size: 12, weight: .medium))
@@ -215,11 +214,8 @@ struct CalendarTimeline: View {
             .overlay { shape.strokeBorder(.white.opacity(pointed == event.id ? 0.85 : 0.25)) }
             .frame(width: width, height: height)
             .opacity(past && pointed != event.id ? 0.45 : 1)
-            .contentShape(Rectangle())
+            .calendarDetails(event, in: module)
             .onHover { if $0 { pointed = event.id } }
-            .help(Text(CalendarText.tip(event)))
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(CalendarText.spoken(event, module.center)))
     }
 
     /// The part of an event that has already passed, as a shade growing from the left.

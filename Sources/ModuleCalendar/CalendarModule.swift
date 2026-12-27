@@ -39,6 +39,11 @@ public final class CalendarModule: NotchModule {
     public let center: CalendarCenter
     private(set) var page: CalendarPage
     var selectedDay: Date?
+    private var selectedID: String?
+    var selectedEvent: CalendarEvent? { selectedID.flatMap { center.event(id: $0) } }
+    private(set) var details: CalendarDetails?
+    private(set) var loadingDetails: Task<Void, Never>?
+    @ObservationIgnored private var detailRevision = 0
     private let settings: CalendarSettings?
 
     @ObservationIgnored public private(set) weak var notch: NotchViewModel?
@@ -110,8 +115,15 @@ public final class CalendarModule: NotchModule {
     }
 
     public func notchDidClose() {
+        select(nil)
         if page == .week { center.hideWeek(for: self) }
         selectedDay = nil
+    }
+
+    public func handleKey(_ event: NSEvent) -> Bool {
+        guard event.keyCode == 53, selectedEvent != nil else { return false }
+        back()
+        return true
     }
 
     // MARK: Following the center
@@ -121,10 +133,14 @@ public final class CalendarModule: NotchModule {
         let generation = observationGeneration
         withObservationTracking {
             _ = center.phase
+            _ = center.eventsRevision
             _ = notch?.state
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self, self.notch != nil, self.observationGeneration == generation else { return }
+                if self.selectedID != nil, self.detailRevision != self.center.eventsRevision {
+                    self.select(self.selectedEvent)
+                }
                 self.notch?.activityChanged()
                 self.tell()
                 self.observe()
@@ -162,12 +178,52 @@ public final class CalendarModule: NotchModule {
 
     func show(_ page: CalendarPage) {
         user {
+            select(nil)
             if self.page == .week { center.hideWeek(for: self) }
             self.page = page
             settings?.page = page
             selectedDay = nil
             if page == .week { center.showWeek(for: self) }
         }
+    }
+
+    func openDetails(_ event: CalendarEvent) {
+        guard center.event(id: event.id) == event else { return }
+        user {
+            select(event)
+            notch?.requestKeyFocus?()
+        }
+    }
+
+    func back() { user { select(nil) } }
+
+    private func select(_ event: CalendarEvent?) {
+        loadingDetails?.cancel()
+        loadingDetails = nil
+        // Refreshing the open event keeps its notes on screen, and your place in them, until the new ones are ready.
+        if event?.id != selectedID { details = nil }
+        selectedID = event?.id
+        guard let event else { return }
+        detailRevision = center.eventsRevision
+        if center.isPractice {
+            details = .practice(for: event)
+            return
+        }
+        loadingDetails = Task { [weak self, center] in
+            let result = await center.details(for: event)
+            // After another sync, keep the notes on screen: `observe()` looks them up again.
+            guard let self, !Task.isCancelled, detailRevision == center.eventsRevision else { return }
+            details = result
+            loadingDetails = nil
+        }
+    }
+
+    func openLink(_ url: URL) -> Bool {
+        // While a sync refreshes the notes on screen, their links may already be gone.
+        guard let event = selectedEvent, let details, loadingDetails == nil,
+              detailRevision == center.eventsRevision else { return false }
+        notch?.userInteracted()
+        return center.open(url, in: details, for: event)
     }
 
     /// Runs a control's action: using the notch keeps an alert's close from shutting it.

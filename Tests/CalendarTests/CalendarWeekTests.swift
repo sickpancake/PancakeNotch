@@ -67,6 +67,7 @@ extension CalendarLayoutTests {
         var call = event("call", 35, 36)
         call.link = MeetingLink.find(in: ["https://meet.google.com/abc-defg-hij"])
         source.saved = [call, today]
+        center.notifications = NotificationCenter()
         center.start(settings: settings, source: source)
         defer { center.stop() }
         await center.loading?.value
@@ -81,7 +82,7 @@ extension CalendarLayoutTests {
         module.show(.upNext)
         #expect(center.week == nil)
         var opened: [URL] = []
-        center.openMeeting = { opened.append($0); return true }
+        center.openURL = { opened.append($0); return true }
         center.join(call)
         #expect(opened.isEmpty)
         module.show(.week)

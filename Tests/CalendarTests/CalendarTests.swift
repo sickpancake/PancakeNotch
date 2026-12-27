@@ -79,17 +79,30 @@ struct CalendarCenterTests {
         var requests = 0
         var dates: [DateInterval] = []
         var saved: [CalendarEvent] = []
+        var detailRequests: [String] = []
+        var notes: String?
+        var url: URL?
+        var beforeDetails: (() async -> Void)?
+        var afterDetails: (() -> Void)?
 
         func requestAccess() async throws {
             requests += 1
             access = .fullAccess
         }
 
-        func day(_ interval: DateInterval, excluding hidden: Set<String>) async -> CalendarDay {
+        func day(_ interval: DateInterval, excluding hidden: Set<String>, reminderLimit: Date) async -> CalendarDay {
             dates.append(interval)
             return CalendarDay(calendars: [CalendarChoice(id: "work", name: "Work", writable: true),
                                            CalendarChoice(id: "other", name: "Read only", writable: false)],
                                events: hidden.contains("work") ? [] : saved)
+        }
+
+        func details(for event: CalendarEvent) async -> CalendarDetails? {
+            detailRequests.append(event.id)
+            let result = CalendarDetails(event: event, calendarName: "Work", notes: notes, url: url)
+            await beforeDetails?()
+            afterDetails?()
+            return result
         }
 
         func add(title: String, start: Date, end: Date, calendarID: String) async throws {
@@ -105,6 +118,7 @@ struct CalendarCenterTests {
         let source = Source()
         let center = CalendarCenter(now: { [clock] in clock.now })
         settings.isEnabled = true
+        center.notifications = NotificationCenter()
         center.start(settings: settings, source: source)
         defer { center.stop() }
         #expect(source.requests == 0 && source.dates.isEmpty && !center.isConnected)
@@ -120,10 +134,10 @@ struct CalendarCenterTests {
         await center.loading?.value
         #expect(center.phase == .soon(call))
         var opened: [URL] = []
-        center.openMeeting = { opened.append($0); return false }
+        center.openURL = { opened.append($0); return false }
         center.join(call)
         #expect(center.joined.isEmpty)
-        center.openMeeting = { opened.append($0); return true }
+        center.openURL = { opened.append($0); return true }
         center.join(call)
         center.join(call)
         #expect(opened == [call.link?.url, call.link?.url].compactMap { $0 })
@@ -134,7 +148,7 @@ struct CalendarCenterTests {
         await center.loading?.value
         #expect(center.agenda.isEmpty)
         settings.hiddenIDs = []
-        NotificationCenter.default.post(name: .EKEventStoreChanged, object: nil)
+        try #require(center.notifications).post(name: .EKEventStoreChanged, object: nil)
         await center.loading?.value
         #expect(center.agenda == [call])
         source.access = .denied
@@ -153,6 +167,7 @@ struct CalendarCenterTests {
         let source = Source()
         source.access = .fullAccess
         let center = CalendarCenter(now: { [clock] in clock.now })
+        center.notifications = NotificationCenter()
         center.start(settings: settings, source: source)
         await center.loading?.value
         #expect(source.requests == 0)
@@ -184,9 +199,10 @@ struct CalendarCenterTests {
         defer { defaults.removePersistentDomain(forName: suite) }
         let settings = CalendarSettings(defaults: defaults)
         settings.isEnabled = true
+        center.notifications = NotificationCenter()
         center.start(settings: settings, source: source)
         await center.connect()
-        center.openMeeting = { _ in Issue.record("Practice opened a link"); return true }
+        center.openURL = { _ in Issue.record("Practice opened a link"); return true }
         center.join(try #require(center.agenda.first))
         #expect(source.requests == 0 && source.dates.isEmpty && center.joined == ["practice.sync"])
         center.stop()

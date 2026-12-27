@@ -43,6 +43,8 @@ struct NotesBurstTypingTests {
             try? FileManager.default.removeItem(at: directory)
         }
         try await Task.sleep(for: .milliseconds(150))
+        // The parallel suite can hold up the first layout.
+        for _ in 0..<500 where editorTextView(in: hosting) == nil { try await Task.sleep(for: .milliseconds(20)) }
 
         let textView = try #require(editorTextView(in: hosting))
         let typed = "Burst typed sentence here"

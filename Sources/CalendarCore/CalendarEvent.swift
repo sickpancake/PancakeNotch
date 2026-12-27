@@ -3,6 +3,7 @@ import Foundation
 /// One event on the day's agenda, from Apple Calendar or the practice day.
 public struct CalendarEvent: Identifiable, Equatable, Sendable {
     public let id: String
+    let calendarID: String?
     public var title: String
     public var start: Date
     public var end: Date
@@ -14,8 +15,9 @@ public struct CalendarEvent: Identifiable, Equatable, Sendable {
     public var isDeclined: Bool
 
     public init(id: String, title: String, start: Date, end: Date, isAllDay: Bool = false, location: String? = nil,
-                link: MeetingLink? = nil, isDeclined: Bool = false) {
+                link: MeetingLink? = nil, isDeclined: Bool = false, calendarID: String? = nil) {
         self.id = id
+        self.calendarID = calendarID
         self.title = title
         self.start = start
         self.end = end
@@ -23,6 +25,63 @@ public struct CalendarEvent: Identifiable, Equatable, Sendable {
         self.location = location
         self.link = link
         self.isDeclined = isDeclined
+    }
+}
+
+/// Fetched for one open occurrence. The agenda never keeps the notes.
+public struct CalendarDetails: Sendable {
+    public let calendarName: String
+    public let location: AttributedString
+    public let notes: AttributedString
+    public let url: URL?
+    let meeting: MeetingLink?
+
+    public static func practice(for event: CalendarEvent) -> CalendarDetails {
+        let sync = event.id == "practice.sync"
+        return CalendarDetails(event: event, calendarName: String(localized: "Practice calendar"),
+                               notes: sync ? String(localized: "Review the new designs and pick a direction for the next round.") : nil,
+                               url: sync ? URL(string: "https://example.com/designs") : nil)
+    }
+
+    init(event: CalendarEvent, calendarName: String, notes: String?, url: URL?) {
+        self.calendarName = calendarName
+        let call = event.link ?? MeetingLink.find(in: [notes])
+        meeting = call
+        self.url = url.flatMap { Self.isWebLink($0) && $0 != call?.url ? $0 : nil }
+        location = Self.linked(event.location, excluding: call)
+        self.notes = Self.linked(notes, excluding: call)
+    }
+
+    func contains(_ link: URL) -> Bool {
+        url == link || notes.runs.contains { $0.link == link } || location.runs.contains { $0.link == link }
+    }
+
+    private static func isWebLink(_ url: URL) -> Bool {
+        guard let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" else { return false }
+        return url.host()?.isEmpty == false && url.user == nil && url.password == nil
+    }
+
+    private static func linked(_ value: String?, excluding call: MeetingLink?) -> AttributedString {
+        let text = value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !text.isEmpty, let detector = MeetingLink.detector else { return AttributedString(text) }
+        var result = AttributedString()
+        var start = text.startIndex
+        for match in detector.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+            guard let url = match.url, isWebLink(url), let range = Range(match.range, in: text) else { continue }
+            result += AttributedString(text[start..<range.lowerBound])
+            if let call, url == call.url {
+                // Join already shows the service. Keep the meeting token out of the text.
+                if range == text.startIndex..<text.endIndex { return AttributedString() }
+                result += AttributedString(call.provider.name)
+            } else {
+                var link = AttributedString(text[range])
+                link.link = url
+                result += link
+            }
+            start = range.upperBound
+        }
+        result += AttributedString(text[start...])
+        return result
     }
 }
 
@@ -51,7 +110,7 @@ public struct MeetingLink: Equatable, Sendable {
         self.url = url
     }
 
-    private static let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
+    fileprivate static let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
 
     /// The first video call link in an event's texts (its link, location, notes), in that order. Only
     /// `https` links on the services' own hosts count, so a look-alike host is never offered as Join.

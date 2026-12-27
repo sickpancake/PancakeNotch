@@ -59,6 +59,12 @@ public enum CalendarSnapshot {
             calendar.selectedDay = calendar.center.week?[offset].id
             return result
         }
+        func details(_ index: Int) -> NotchViewModel {
+            let calendar = module()
+            let result = model(.expanded, [calendar])
+            calendar.openDetails(calendar.center.agenda[index])
+            return result
+        }
         return [
             model(.compact, [module()]),
             model(.compact, others() + [module()]),
@@ -76,6 +82,8 @@ public enum CalendarSnapshot {
             week(0),
             week(1),
             week(2),
+            details(0),
+            details(2),
         ]
     }
 }
