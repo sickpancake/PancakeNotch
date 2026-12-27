@@ -7,7 +7,7 @@ import SwiftUI
 public enum NotchTheme: String, CaseIterable, Sendable {
     /// Solid black: the look PancakeNotch has always had, and the default.
     case monochrome
-    /// Matte black at the cutout, fading down into a blurred, see-through white.
+    /// Matte black at the cutout, fading down into a soft, see-through blur.
     case frosted
     /// The Mac's Liquid Glass (macOS 26); on older Macs it draws as `frosted`.
     case liquidGlass
@@ -57,27 +57,24 @@ extension EnvironmentValues {
         get { self[TranslucentBackdropKey.self] }
         set { self[TranslucentBackdropKey.self] = newValue }
     }
-    /// The Frosted theme is drawn: cards and buttons take its top-to-bottom fade.
+    /// The Frosted theme is drawn: cards and buttons get its panes and edges.
     var hasFrostedSurfaces: Bool {
         get { self[FrostedSurfacesKey.self] }
         set { self[FrostedSurfacesKey.self] = newValue }
     }
 }
 
-/// A frosted pane's fill: the theme's own fade in small, darker at the top and paler at the bottom.
-struct FrostedFill: ShapeStyle {
-    /// A card holds grey labels, so it stays darker than a button, which holds white ones.
-    var isCard = false
-    var isHovered = false
+/// Frosted's drop shadow: one, cast by the panel's outline with the inside cut out. A shadow on the
+/// panel itself falls from every layer, which shows through the see-through surface as smudges.
+struct OutlineShadow: View {
+    let shape: NotchShape
 
-    func resolve(in environment: EnvironmentValues) -> some ShapeStyle {
-        let lift = isHovered ? 0.07 : 0
-        return LinearGradient(
-            colors: isCard
-                ? [Color(white: 0.04 + lift).opacity(0.88), Color(white: 0.14 + lift).opacity(0.66)]
-                : [.white.opacity(0.09 + lift), .white.opacity(0.24 + lift)],
-            startPoint: .top, endPoint: .bottom
-        )
+    var body: some View {
+        shape.fill(.black)
+            .shadow(color: .black.opacity(0.5), radius: 14, y: 6)
+            .overlay { shape.fill(.black).blendMode(.destinationOut) }
+            .compositingGroup()
+            .allowsHitTesting(false)
     }
 }
 
@@ -119,14 +116,18 @@ public struct ThemeBackdrop: View {
                 BackdropEffect()
             }
             if theme == .frosted, fadeHeight > 0 {
-                // One even fade under the cutout: matte black down to a pale, lightly tinted blur.
-                LinearGradient(colors: [.black, Color(white: 0.33).opacity(0.55)], startPoint: .top, endPoint: .bottom)
-                    .padding(.top, fadeHeight / 2)
-                    .background(alignment: .top) { Color.black.frame(height: fadeHeight / 2) }
-                // A module's page keeps the fade, held dark enough for its grey labels.
-                LinearGradient(colors: [.black.opacity(0.7), .black.opacity(0.46)], startPoint: .top, endPoint: .bottom)
-                    .opacity(shadesPage ? 1 : 0)
-                    .padding(.top, fadeHeight / 2)
+                // One fade under the cutout, the same on every page so nothing jumps between them: matte
+                // black easing into a grey blur, still dark enough for grey labels over a white window.
+                LinearGradient(
+                    stops: [
+                        .init(color: .black, location: 0),
+                        .init(color: Color(white: 0.06).opacity(0.86), location: 0.5),
+                        .init(color: Color(white: 0.12).opacity(0.78), location: 1),
+                    ],
+                    startPoint: .top, endPoint: .bottom
+                )
+                .padding(.top, fadeHeight / 2)
+                .background(alignment: .top) { Color.black.frame(height: fadeHeight / 2) }
             } else {
                 // Darkens the glass just enough for white text to keep its contrast over a white window.
                 Color.black.opacity(0.3)

@@ -55,7 +55,6 @@ public struct NotchPill: View {
             .padding(.horizontal, 11)
             .frame(height: 24)
             .background(prominent ? AnyShapeStyle(.white.opacity(isHovered ? 0.88 : 1))
-                        : frosted ? AnyShapeStyle(FrostedFill(isHovered: isHovered))
                         : AnyShapeStyle(.white.opacity(isHovered ? 0.2 : 0.13)), in: Capsule())
             .overlay { if frosted, !prominent { Capsule().strokeBorder(.white.opacity(0.12)) } }
             .contentShape(Capsule())
@@ -92,7 +91,6 @@ public struct NotchRoundButton: View {
                 .foregroundStyle(prominent ? .black : .white)
                 .frame(width: size, height: size)
                 .background(prominent ? AnyShapeStyle(.white.opacity(isHovered ? 0.88 : 1))
-                        : frosted ? AnyShapeStyle(FrostedFill(isHovered: isHovered))
                         : AnyShapeStyle(.white.opacity(isHovered ? 0.2 : 0.13)), in: Circle())
             .overlay { if frosted, !prominent { Circle().strokeBorder(.white.opacity(0.12)) } }
                 .contentShape(Circle())

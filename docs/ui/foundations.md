@@ -39,7 +39,7 @@ the open notch for `ThemeBackdrop`; the app window is Monochrome in every theme,
 | Theme | Open notch |
 | --- | --- |
 | Monochrome | `Color.black` |
-| Frosted | Matte black at the cutout fading evenly, top to bottom, into a pale blur of the desktop; Home cards, notch buttons and module pages carry the same fade (`FrostedFill`) |
+| Frosted | Matte black at the cutout easing into a see-through grey blur, the same on every page, with a thin light edge. Home cards are flat panes; cards and notch buttons take a hairline. Its drop shadow is `OutlineShadow`: a shadow on the panel itself would fall from every layer and smudge the frost |
 | Liquid Glass | `NSGlassEffectView` (macOS 26) under a light black tint, with a 1 pt bright edge; Frosted on older Macs. Nothing may sit under the glass in the same window (a blur, say): it hides the desktop and leaves flat grey |
 
 - The closed notch, the compact notch and its ears are **pure black in every theme**.
