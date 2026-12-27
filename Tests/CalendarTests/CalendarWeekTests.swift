@@ -35,6 +35,23 @@ extension CalendarLayoutTests {
         #expect(center.week?.first?.id == day)
     }
 
+    @Test func openingALaterCallAheadOfTimeKeepsItsReminder() throws {
+        let clock = CalendarCenterTests.Clock()
+        clock.now = day + 12 * 3600
+        var call = event("call", 35, 36)
+        call.link = MeetingLink.find(in: ["https://meet.google.com/abc-defg-hij"])
+        let center = CalendarCenter(isPractice: true, calendar: calendar, now: { clock.now })
+        center.showWeek(for: center)
+        center.setEvents([call], dayLimit: day + 86400)
+        center.join(call)
+        #expect(center.joined.isEmpty)
+        clock.now = call.start - 300
+        center.setEvents([call], dayLimit: day + 2 * 86400)
+        #expect(center.phase == .soon(call))
+        center.join(call)
+        #expect(center.joined == [call.id] && center.phase == .idle)
+    }
+
     @Test func weekIsFetchedOnlyWhileVisibleAndCannotLeakIntoToday() async throws {
         let suite = UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
@@ -77,7 +94,7 @@ extension CalendarLayoutTests {
         await center.loading?.value
         center.join(call)
         let link = try #require(call.link)
-        #expect(opened == [link.url])
+        #expect(opened == [link.url] && center.joined.isEmpty)
         settings.hiddenIDs = ["work"]
         center.reload()
         await center.loading?.value

@@ -98,9 +98,13 @@ struct NotchView: View {
         return ZStack(alignment: .top) {
             if isThemed {
                 ThemeBackdrop(theme: theme, fadeHeight: layout.geometry.notchRect.height * 2,
-                              isSnapshot: model.snapshotClock != nil, shadesPage: model.showsModule)
+                              isSnapshot: model.snapshotClock != nil, shadesPage: model.showsModule,
+                              radii: layout.radii(for: state))
                     .id(theme)
-                    .transition(.opacity)
+                    // In before the black above has faded away, out after it's back: with both half faded,
+                    // sharp text behind the notch would flash through.
+                    .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.08)),
+                                            removal: .opacity.animation(.easeIn(duration: 0.1).delay(0.2))))
             }
             // Fades away over the backdrop as the notch opens, and back before it closes.
             Color.black.opacity(isThemed ? 0 : 1)

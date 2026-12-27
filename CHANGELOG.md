@@ -7,6 +7,7 @@ so write them for people using the app: short, plain, no code talk.
 
 - **Connect Apple Calendar.** Switch between Up Next, Timeline and Week right in the notch. Click an event to read its notes, open links or join a call. Add events to your Mac's calendars. The practice preview still uses samples.
 - **Missed peeks wait under the open notch.** When a strip finishes while you're away, a small **While you were away** strip at the bottom of the next open notch loops through up to five recent ones; click one to open its module.
+- **Liquid Glass is real glass now.** The open notch shows and bends what's behind it, with a bright edge, instead of looking like plain dark gray. Opening and closing a see-through notch no longer flashes sharp text through it.
 - **Themes only change the notch.** The PancakeNotch window now stays Monochrome whichever theme you pick, and the Theme box is tidier.
 - **PancakeNotch's data folder is private.** Shelf items, notes and usage history are readable only by your user account, including folders made by older versions.
 - **Safer updates.** The update system includes Sparkle's latest security fixes.

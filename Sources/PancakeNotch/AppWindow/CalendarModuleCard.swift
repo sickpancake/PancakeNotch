@@ -154,7 +154,6 @@ struct CalendarEventForm: View {
                 }
             }
             .disabled(saving)
-            .onAppear { if title.isEmpty { start = Self.defaultStart(now: center.now) } }
             .onChange(of: title) {
                 guard !title.isEmpty else { return }
                 result = nil

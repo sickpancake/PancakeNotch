@@ -247,7 +247,7 @@ public final class CalendarCenter {
         if !weekViewers.isEmpty, isConnected { weekEvents = sorted + (isPractice ? sampleWeek() : []) }
         // Join and Not Now are kept: an event can leave for a while (calendar hidden, module off).
         // A new link hasn't been opened, so its Join comes back.
-        for event in sorted {
+        for event in self.events {
             if let link = event.link, let opened = openedLinks[event.id], link != opened { joined.remove(event.id) }
         }
         refresh()
@@ -272,7 +272,6 @@ public final class CalendarCenter {
         // A future call may have its only link in the notes. Keep just the link for its Week row.
         if event.link == nil, let meeting = details.meeting, let index = weekEvents?.firstIndex(of: event) {
             weekEvents?[index].link = meeting
-            if let opened = openedLinks[event.id], opened != meeting { joined.remove(event.id) }
         }
         return details
     }
@@ -287,6 +286,8 @@ public final class CalendarCenter {
         guard let link = event.link, event.end > now, !joined.contains(event.id),
               agenda.contains(event) || weekEvents?.contains(event) == true else { return }
         guard isPractice || (hasAccess && self.event(id: event.id) == event && openURL(link.url)) else { return }
+        // Opening a later day's link ahead of time mustn't silence its reminder on the day.
+        guard agenda.contains(event) else { return }
         joined.insert(event.id)
         openedLinks[event.id] = link
         refresh()

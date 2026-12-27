@@ -53,7 +53,8 @@ struct NotchThemeTests {
         // Sampled by fraction of the picture, so its pixel size doesn't matter.
         func luminance(_ fraction: Double) throws -> CGFloat {
             let x = Int(Double(image.pixelsWide) * fraction), y = image.pixelsHigh * 7 / 8
-            let color = try #require(image.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
+            // The pixels are already sRGB, but labeled "Generic RGB": converting them would brighten every grey.
+            let color = try #require(image.colorAt(x: x, y: y))
             return pow((color.redComponent + 0.055) / 1.055, 2.4)
         }
         let ratio = try (luminance(0.25) + 0.05) / (luminance(0.75) + 0.05)
@@ -74,12 +75,29 @@ struct NotchThemeTests {
         let image = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
         func luminance(_ fraction: Double) throws -> CGFloat {
             let x = Int(Double(image.pixelsWide) * fraction), y = image.pixelsHigh * 9 / 10
-            let color = try #require(image.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
+            // The pixels are already sRGB, but labeled "Generic RGB": converting them would brighten every grey.
+            let color = try #require(image.colorAt(x: x, y: y))
             return pow((color.redComponent + 0.055) / 1.055, 2.4)
         }
         let ratio = try (luminance(0.25) + 0.05) / (luminance(0.75) + 0.05)
         // Frosted trades some contrast for its paler panes; Increase Contrast turns it solid.
         #expect(ratio >= (theme == .frosted ? 3 : 4.5))
+    }
+
+    /// A blur in the same window hides the desktop from the glass, which then draws flat grey.
+    @Test(.enabled(if: NotchTheme.supportsLiquidGlass)) func nothingSitsUnderTheGlass() {
+        let host = NSHostingView(rootView: ThemeBackdrop(theme: .liquidGlass, fadeHeight: 20).frame(width: 200, height: 100))
+        host.frame = NSRect(x: 0, y: 0, width: 200, height: 100)
+        host.layoutSubtreeIfNeeded()
+        var glass = 0, blurs = 0
+        func visit(_ view: NSView) {
+            if view.className == "NSGlassEffectView" { glass += 1; return } // its own insides don't count
+            if view is NSVisualEffectView { blurs += 1 }
+            view.subviews.forEach(visit)
+        }
+        visit(host)
+        #expect(glass == 1)
+        #expect(blurs == 0)
     }
 
     @Test func liquidGlassFallsBackToFrostedOnOlderMacs() {
