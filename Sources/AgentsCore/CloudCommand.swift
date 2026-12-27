@@ -84,8 +84,14 @@ public enum CloudCommand {
         }
         process.waitUntilExit()
         errors.fileHandleForReading.readabilityHandler = nil
-        let rest = errors.fileHandleForReading.readDataToEndOfFile()
-        let message = said.withLock { $0 + rest.prefix(4096) }
+        // What's left, without waiting: something it started can hold the pipe open after it exits.
+        let message = said.withLock { data in
+            var pipe = pollfd(fd: errors.fileHandleForReading.fileDescriptor, events: Int16(POLLIN), revents: 0)
+            guard poll(&pipe, 1, 0) > 0 else { return data }
+            var rest = [UInt8](repeating: 0, count: 4096)
+            let count = read(pipe.fd, &rest, rest.count)
+            return count > 0 ? data + rest[..<count] : data
+        }
         return Output(status: process.terminationStatus, data: data, message: String(decoding: message, as: UTF8.self))
     }
 
