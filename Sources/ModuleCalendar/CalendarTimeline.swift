@@ -11,27 +11,16 @@ struct TimelinePlan {
 
     let span: DateInterval
     let allDay: [CalendarEvent]
-    /// The day's only event fills the view, instead of being a sliver in an empty day.
-    let isZoomed: Bool
-    private let firstHour: Date
+    private let midnight: Date
     private(set) var blocks: [Block] = []
     private(set) var overflow = 0
 
     // CalendarCenter supplies today's events in start order, including ones that have ended.
     init(events: [CalendarEvent], now: Date, calendar: Calendar = .autoupdatingCurrent) {
         let day = calendar.dateInterval(of: .day, for: now) ?? DateInterval(start: calendar.startOfDay(for: now), duration: 86400)
-        var start = calendar.date(bySettingHour: 8, minute: 0, second: 0, of: now) ?? day.start
-        var end = calendar.date(bySettingHour: 22, minute: 0, second: 0, of: now) ?? day.end
         allDay = events.filter(\.isAllDay)
         var free = [Date.distantPast, Date.distantPast]
         for event in events where !event.isAllDay {
-            if event.start < start {
-                start = max(day.start, calendar.dateInterval(of: .hour, for: event.start)?.start ?? event.start)
-            }
-            if event.end > end {
-                let hour = calendar.dateInterval(of: .hour, for: event.end)
-                end = min(day.end, hour?.start == event.end ? event.end : hour?.end ?? event.end)
-            }
             guard let row = free.firstIndex(where: { $0 <= event.start }) else {
                 // The count opens Up Next, which only has events that haven't finished.
                 if event.end > now { overflow += 1 }
@@ -42,40 +31,36 @@ struct TimelinePlan {
             blocks.append(Block(event: event, row: split ? row : nil))
             free[row] = event.end
         }
-        var span = DateInterval(start: start, end: end)
-        if blocks.count == 1 {
-            // Centred, with at least as much time on either side as the event lasts, but never past midnight.
-            let from = max(blocks[0].event.start, day.start), to = min(blocks[0].event.end, day.end)
-            let length = max(2 * 3600, to.timeIntervalSince(from) * 3)
-            if length < span.duration {
-                let centred = from - (length - to.timeIntervalSince(from)) / 2
-                span = DateInterval(start: min(max(centred, day.start), day.end - length), duration: length)
-            }
+        midnight = day.start
+        let timed = events.filter { !$0.isAllDay }
+        guard let first = timed.first, let last = timed.map(\.end).max() else {
+            span = DateInterval(start: calendar.date(bySettingHour: 8, minute: 0, second: 0, of: now) ?? day.start,
+                                end: calendar.date(bySettingHour: 22, minute: 0, second: 0, of: now) ?? day.end)
+            return
         }
-        isZoomed = span.duration < end.timeIntervalSince(start)
-        firstHour = calendar.dateInterval(of: .hour, for: span.start)?.start ?? span.start
-        self.span = span
+        // Fit the events, so a short one isn't a sliver: half an hour on each side, two hours or more, never past midnight.
+        let start = max(first.start, day.start)
+        let busy = min(last, day.end).timeIntervalSince(start)
+        let length = min(day.duration, max(2 * 3600, busy + 3600))
+        span = DateInterval(start: min(max(start - (length - busy) / 2, day.start), day.end - length), duration: length)
     }
 
     func fraction(_ date: Date) -> Double {
         min(1, max(0, date.timeIntervalSince(span.start) / span.duration))
     }
 
-    func ticks(width: CGFloat) -> [Date] {
+    /// Hours between two labels, with at least 72 pt for each.
+    func step(width: CGFloat) -> Double {
         let hours = span.duration / 3600 / max(1, floor(width / 72))
-        if isZoomed {
-            // Whole and half hours, leaving out one whose label would stick out at the side.
-            let margin = 12 / width * span.duration
-            return stride(from: 0, through: span.duration + 3600, by: hours <= 0.5 ? 1800 : ceil(hours) * 3600)
-                .map { firstHour + $0 }
-                .filter { $0 >= span.start + margin && $0 <= span.end - margin }
-        }
-        let spacing = max(2, ceil(hours)) * 3600
-        var result = [span.start]
-        while let last = result.last, span.end.timeIntervalSince(last) >= spacing * 1.75 {
-            result.append(last + spacing)
-        }
-        return result + [span.end]
+        return [0.5, 1, 2, 3, 4].first { $0 >= hours } ?? 6
+    }
+
+    func ticks(width: CGFloat) -> [Date] {
+        // Leave out a label that would stick out at the side.
+        let margin = 12 / width * span.duration
+        return stride(from: 0, to: span.end.timeIntervalSince(midnight), by: step(width: width) * 3600)
+            .map { midnight + $0 }
+            .filter { $0 >= span.start + margin && $0 <= span.end - margin }
     }
 }
 
@@ -94,6 +79,7 @@ struct CalendarTimeline: View {
                 if let event {
                     Text(event.title)
                         .font(.system(size: 14, weight: .semibold))
+                        .help(Text(CalendarText.tip(event)))
                         .accessibilityLabel(Text(CalendarText.spoken(event, center)))
                     Text(CalendarText.range(event))
                         .monospacedDigit()
@@ -151,23 +137,25 @@ struct CalendarTimeline: View {
             ForEach(plan.ticks(width: width), id: \.self) { date in
                 let x = plan.fraction(date) * width
                 Rectangle().fill(.white.opacity(0.45)).frame(width: 1, height: 4).offset(x: x - 0.5, y: baseline)
-                Text(date, format: plan.isZoomed ? .dateTime.hour().minute() : .dateTime.hour())
+                Text(date, format: plan.step(width: width) < 1 ? .dateTime.hour().minute() : .dateTime.hour())
                     .font(.system(size: 10.5, weight: .medium))
                     .monospacedDigit()
                     .foregroundStyle(.white.opacity(0.6))
                     .frame(width: 54)
                     .offset(x: x - 27, y: baseline + 7)
             }
-            // Under an event that's on, just the dot: with its line it looked like a part of the block.
+            // An event that's on shows the time by filling up instead.
             let isFree = !plan.blocks.contains { module.center.isNow($0.event) }
-            if module.isSnapshot {
+            if !isFree {
+                EmptyView()
+            } else if module.isSnapshot {
                 if plan.span.contains(module.center.now) {
                     let x = plan.fraction(module.center.now) * width
-                    if isFree { Rectangle().frame(width: 2, height: baseline).offset(x: x - 1) }
+                    Rectangle().frame(width: 2, height: baseline).offset(x: x - 1)
                     Circle().frame(width: 7, height: 7).offset(x: x - 3.5, y: baseline - 3.5)
                 }
             } else if module.notch?.isOnScreen != false {
-                TimelineMarker(span: plan.span, width: width, height: baseline, now: module.center.now, hasLine: isFree)
+                TimelineMarker(span: plan.span, width: width, height: baseline, now: module.center.now)
                     .id(module.center.clockEpoch)
                     .frame(width: width, height: baseline + 4)
                     .allowsHitTesting(false)
@@ -177,10 +165,10 @@ struct CalendarTimeline: View {
                 let start = plan.fraction(block.event.start) * width
                 let length = max(2, plan.fraction(block.event.end) * width - start - 2)
                 let h = block.row == nil ? height : (height - 4) / 2
-                blockView(block, width: length, height: h)
+                blockView(block, in: plan, width: length, height: h)
                     .offset(x: min(width - length, start + 1), y: block.row == 1 ? h + 4 : 0)
             }
-            if plan.span.contains(module.center.now) {
+            if isFree, plan.span.contains(module.center.now) {
                 Color.clear.frame(width: 20, height: 12)
                     .contentShape(Rectangle())
                     .help(Text("Now", comment: "Calendar Timeline: the marker at the current time"))
@@ -191,7 +179,7 @@ struct CalendarTimeline: View {
         .animation(.easeInOut(duration: 0.25), value: plan.span)
     }
 
-    private func blockView(_ block: TimelinePlan.Block, width: CGFloat, height: CGFloat) -> some View {
+    private func blockView(_ block: TimelinePlan.Block, in plan: TimelinePlan, width: CGFloat, height: CGFloat) -> some View {
         let event = block.event
         let current = module.center.isNow(event)
         let past = event.end <= module.center.now
@@ -199,14 +187,24 @@ struct CalendarTimeline: View {
         return shape
             .fill(.white.opacity(current ? 1 : 0.16))
             .overlay {
-                if width >= 32 {
+                if current, let span = plan.span.intersection(with: DateInterval(start: event.start, end: event.end)) {
+                    elapsed(span, width: width, height: height).clipShape(shape)
+                }
+            }
+            .overlay {
+                if width >= 14 {
+                    let padding: CGFloat = width < 32 ? 1 : 4
+                    let font = NSFont.systemFont(ofSize: 10.5, weight: .semibold)
+                    // A word that doesn't fit is cut with "…" rather than broken over two lines.
+                    let wraps = event.title.split(separator: " ").allSatisfy {
+                        String($0).size(withAttributes: [.font: font]).width <= width - 2 * padding
+                    }
                     Text(event.title)
                         .foregroundStyle(current ? .black : .white)
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .lineLimit(block.row == nil && width >= 50 ? 2 : 1)
-                        .minimumScaleFactor(0.85)
+                        .font(Font(font))
+                        .lineLimit(block.row == nil && wraps ? 2 : 1)
                         .multilineTextAlignment(.center)
-                        .padding(.horizontal, 4)
+                        .padding(.horizontal, padding)
                 }
             }
             .overlay { shape.strokeBorder(.white.opacity(pointed == event.id ? 0.85 : 0.25)) }
@@ -218,6 +216,20 @@ struct CalendarTimeline: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(CalendarText.spoken(event, module.center)))
     }
+
+    /// The part of an event that has already passed, as a shade growing from the left.
+    @ViewBuilder private func elapsed(_ span: DateInterval, width: CGFloat, height: CGFloat) -> some View {
+        let now = module.center.now
+        if module.isSnapshot {
+            Rectangle().fill(.black.opacity(TimelineMarker.shade))
+                .frame(width: width * now.timeIntervalSince(span.start) / span.duration)
+                .frame(width: width, alignment: .leading)
+        } else if module.notch?.isOnScreen != false {
+            TimelineMarker(span: span, width: width, height: height, now: now, isShade: true)
+                .id(module.center.clockEpoch)
+                .allowsHitTesting(false)
+        }
+    }
 }
 
 // Like the countdown ring, move a pixel at a time on the render server, with no app timer.
@@ -226,7 +238,9 @@ private struct TimelineMarker: NSViewRepresentable {
     let width: CGFloat
     let height: CGFloat
     let now: Date
-    let hasLine: Bool
+    /// Shade everything up to the time, instead of marking it with a line and a dot.
+    var isShade = false
+    static let shade = 0.35
 
     func makeCoordinator() -> CAShapeLayer { CAShapeLayer() }
 
@@ -244,10 +258,14 @@ private struct TimelineMarker: NSViewRepresentable {
         marker.removeAllAnimations()
         guard now < span.end else { return }
         let path = CGMutablePath()
-        if hasLine { path.addRect(CGRect(x: -1, y: 4, width: 2, height: height)) }
-        path.addEllipse(in: CGRect(x: -3.5, y: 0.5, width: 7, height: 7))
+        if isShade {
+            path.addRect(CGRect(x: -width, y: 0, width: width, height: height))
+        } else {
+            path.addRect(CGRect(x: -1, y: 4, width: 2, height: height))
+            path.addEllipse(in: CGRect(x: -3.5, y: 0.5, width: 7, height: 7))
+        }
         marker.path = path
-        marker.fillColor = NSColor.white.cgColor
+        marker.fillColor = isShade ? NSColor.black.withAlphaComponent(Self.shade).cgColor : NSColor.white.cgColor
         marker.position.x = -10
         let seconds = span.end.timeIntervalSince(max(now, span.start))
         let fraction = seconds / span.duration
