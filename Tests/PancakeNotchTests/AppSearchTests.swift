@@ -428,6 +428,26 @@ struct AppSearchTests {
         }
     }
 
+    @Test func calendarSearchSeparatesVisibilityFromAddingAnEvent() throws {
+        try withDefaults { defaults in
+            let navigation = AppNavigation(defaults: defaults)
+            let add = try #require(AppSearchCatalog.items.first { $0.id == "calendar.add" })
+            let shown = try #require(AppSearchCatalog.items.first { $0.id == "calendar.shown" })
+
+            navigation.go(to: shown.destination, isOn: { _ in true })
+            #expect(navigation.focusShowsSettings && !navigation.showsCalendarEventForm)
+            navigation.go(to: add.destination, isOn: { _ in false })
+            #expect(!navigation.focusShowsSettings && !navigation.showsCalendarEventForm)
+            #expect(navigation.target == ModulesView.cardAnchor("calendar"))
+            navigation.go(to: add.destination, isOn: { _ in true })
+            #expect(navigation.focusedModule == "calendar")
+            #expect(navigation.showsCalendarEventForm && !navigation.focusShowsSettings)
+            #expect(navigation.target == "calendar.add")
+            navigation.openModule("timer")
+            #expect(!navigation.showsCalendarEventForm)
+        }
+    }
+
     @Test func navigationOpensTheRequestedLesson() throws {
         try withDefaults { defaults in
             let navigation = AppNavigation(defaults: defaults)
