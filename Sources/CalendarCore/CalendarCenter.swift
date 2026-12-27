@@ -59,7 +59,7 @@ public final class CalendarCenter {
     /// A joined event changes from upcoming to current without changing the countdown phase.
     private var lastRefresh: Date = .distantPast
 
-    @ObservationIgnored private var events: [CalendarEvent] = []
+    private var events: [CalendarEvent] = []
     @ObservationIgnored private var dismissed: Set<String> = []
     @ObservationIgnored private let clock: () -> Date
     @ObservationIgnored private let calendar: Calendar
@@ -76,6 +76,12 @@ public final class CalendarCenter {
     }
 
     public var now: Date { clock() }
+
+    /// The countdown can include early tomorrow. The timeline stays on today's calendar day.
+    public var todayEvents: [CalendarEvent] {
+        guard let day = calendar.dateInterval(of: .day, for: lastRefresh) else { return [] }
+        return events.filter { $0.start < day.end && $0.end > day.start }
+    }
 
     /// Only the real notch starts a source. Restoring the module never requests permission.
     public func start(settings: CalendarSettings) {

@@ -4,6 +4,19 @@ import NotchCore
 import Observation
 import SwiftUI
 
+extension CalendarPage {
+    var next: Self { self == .upNext ? .timeline : .upNext }
+
+    var symbol: String { self == .upNext ? "list.bullet.rectangle" : "chart.bar.fill" }
+
+    var switchLabel: String {
+        switch next {
+        case .upNext: String(localized: "Switch to Up Next")
+        case .timeline: String(localized: "Switch to Timeline")
+        }
+    }
+}
+
 /// Calendar in the notch (issue #61): from ten minutes before the next event a countdown ring sits beside
 /// the notch, a strip says so a minute before, and a call that started without you waits there until you
 /// join or dismiss it. Its page shows the next event with Join, and what's left today.
@@ -11,6 +24,8 @@ import SwiftUI
 @Observable
 public final class CalendarModule: NotchModule {
     public let center: CalendarCenter
+    private(set) var page: CalendarPage
+    private let settings: CalendarSettings?
 
     @ObservationIgnored public private(set) weak var notch: NotchViewModel?
     /// Rendering off-screen: plain rings.
@@ -25,8 +40,10 @@ public final class CalendarModule: NotchModule {
     /// How long the strip stays under the notch.
     @ObservationIgnored var stripTime: Duration = .seconds(6)
 
-    public init(center: CalendarCenter, presents: Bool = true) {
+    public init(center: CalendarCenter, settings: CalendarSettings? = nil, presents: Bool = true) {
         self.center = center
+        self.settings = settings
+        page = settings?.page ?? .upNext
         self.presents = presents
     }
 
@@ -123,6 +140,13 @@ public final class CalendarModule: NotchModule {
     }
 
     // MARK: Actions
+
+    func show(_ page: CalendarPage) {
+        user {
+            self.page = page
+            settings?.page = page
+        }
+    }
 
     /// Runs a control's action: using the notch keeps an alert's close from shutting it.
     func user(_ action: () -> Void) {

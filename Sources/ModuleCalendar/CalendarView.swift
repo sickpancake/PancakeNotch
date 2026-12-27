@@ -2,8 +2,7 @@ import CalendarCore
 import NotchCore
 import SwiftUI
 
-/// Where things sit in the open Calendar panel: a band beside the hardware notch, then the next event
-/// with the rest of the day beside it.
+/// The band clears the camera and the module tabs in every layout.
 struct CalendarLayout: Equatable {
     static let sidePadding: CGFloat = 20
     static let bottomPadding: CGFloat = 14
@@ -24,54 +23,67 @@ struct CalendarLayout: Equatable {
     var columnWidth: CGFloat { (body.width - 2 * Self.sidePadding - Self.columnSpacing) / 2 }
 }
 
-/// The open Calendar page: the next event large, with its Join, and what follows as a plain list.
 struct CalendarView: View {
     let module: CalendarModule
     let layout: CalendarLayout
 
     var body: some View {
-        let center = module.center
-        let next = center.nextEvent ?? center.agenda.first
-        let later = center.agenda.filter { $0.id != next?.id }
-        // Whole-day ones last: they aren't what comes next.
-        let rest = later.filter { !$0.isAllDay } + later.filter(\.isAllDay)
         VStack(spacing: 0) {
             band
                 .frame(height: layout.bandHeight)
                 .padding(.horizontal, CalendarLayout.sidePadding)
-            Group {
-                if let next {
-                    HStack(spacing: CalendarLayout.columnSpacing) {
-                        CalendarNext(module: module, event: next)
-                            .id(next.id)
-                            .transition(.opacity)
-                        if !rest.isEmpty {
-                            // Scrolls only when the day is longer than the panel.
-                            ViewThatFits(in: .vertical) {
-                                rows(rest)
-                                ScrollView { rows(rest) }
-                                    .scrollIndicators(.never)
-                            }
-                            .frame(width: layout.columnWidth)
-                            .transition(.opacity)
-                        }
-                    }
-                } else {
+            ZStack {
+                if !module.center.isConnected {
                     CalendarEmpty(module: module)
-                        .transition(.opacity)
+                } else {
+                    switch module.page {
+                    case .upNext: upNext
+                    case .timeline: CalendarTimeline(module: module)
+                    }
                 }
             }
+            .animation(.easeInOut(duration: 0.2), value: module.page)
             .padding(.top, 6)
             .padding(.horizontal, CalendarLayout.sidePadding)
             .padding(.bottom, CalendarLayout.bottomPadding)
             .frame(maxHeight: .infinity)
         }
-        .animation(.easeInOut(duration: 0.25), value: center.agenda.map(\.id))
-        .animation(.easeInOut(duration: 0.25), value: next?.id)
         .frame(width: layout.body.width, height: layout.body.height, alignment: .top)
         .foregroundStyle(.white)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Calendar"))
+    }
+
+    private var upNext: some View {
+        let center = module.center
+        let next = center.nextEvent ?? center.agenda.first
+        let later = center.agenda.filter { $0.id != next?.id }
+        // Whole-day ones last: they aren't what comes next.
+        let rest = later.filter { !$0.isAllDay } + later.filter(\.isAllDay)
+        return Group {
+            if let next {
+                HStack(spacing: CalendarLayout.columnSpacing) {
+                    CalendarNext(module: module, event: next)
+                        .id(next.id)
+                        .transition(.opacity)
+                    if !rest.isEmpty {
+                        // Scrolls only when the day is longer than the panel.
+                        ViewThatFits(in: .vertical) {
+                            rows(rest)
+                            ScrollView { rows(rest) }
+                                .scrollIndicators(.never)
+                        }
+                        .frame(width: layout.columnWidth)
+                        .transition(.opacity)
+                    }
+                }
+            } else {
+                CalendarEmpty(module: module)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.25), value: center.agenda.map(\.id))
+        .animation(.easeInOut(duration: 0.25), value: next?.id)
     }
 
     private func rows(_ events: [CalendarEvent]) -> some View {
@@ -80,17 +92,21 @@ struct CalendarView: View {
         }
     }
 
-    /// Beside the notch: nothing on the left (the module tabs live there), Add Event on the right.
     private var band: some View {
         HStack(spacing: 0) {
             Spacer(minLength: 0)
             Color.clear.frame(width: layout.notchWidth)
-            HStack(spacing: 0) {
+            HStack(spacing: 6) {
                 Spacer(minLength: 0)
-                if module.center.isConnected, !module.center.isPractice, let notch = module.notch, notch.openAppPage != nil {
-                    NotchRoundButton(symbol: "plus", label: String(localized: "Add Event"), size: 24) {
-                        notch.openAppPage?(.addCalendarEvent)
-                        notch.close()
+                if module.center.isConnected {
+                    NotchRoundButton(symbol: module.page.symbol, label: module.page.switchLabel, size: 24) {
+                        module.show(module.page.next)
+                    }
+                    if !module.center.isPractice, let notch = module.notch, notch.openAppPage != nil {
+                        NotchRoundButton(symbol: "plus", label: String(localized: "Add Event"), size: 24) {
+                            notch.openAppPage?(.addCalendarEvent)
+                            notch.close()
+                        }
                     }
                 }
             }
@@ -133,7 +149,6 @@ private struct CalendarNext: View {
     var body: some View {
         let center = module.center
         let isDue = center.isDue(event)
-        let waits = module.waitsForYou && center.phase.event?.id == event.id
         VStack(alignment: .leading, spacing: 3) {
             Text(CalendarText.line(event, center))
                 .font(.system(size: 12, weight: .medium))
@@ -148,30 +163,9 @@ private struct CalendarNext: View {
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityLabel(Text(CalendarText.spoken(event, center)))
-            if let link = event.link {
-                HStack(spacing: 6) {
-                    if center.joined.contains(event.id) {
-                        Label(CalendarText.joined(isPractice: center.isPractice), systemImage: "checkmark")
-                            .font(.system(size: 11.5, weight: .semibold))
-                            .frame(height: 24)
-                            .accessibilityHidden(true) // The event's spoken title includes this status.
-                            .transition(.opacity)
-                    } else {
-                        NotchPill(title: CalendarText.join(link), symbol: "video.fill", prominent: isDue) {
-                            module.user { center.join(event) }
-                        }
-                        .fixedSize()
-                        .accessibilityHint(center.isPractice ? Text("A practice call: nothing opens") : Text("Opens the meeting link"))
-                        .transition(.opacity)
-                    }
-                    if waits {
-                        NotchRoundButton(symbol: "xmark", label: String(localized: "Not Now", comment: "Calendar: stop asking about this call"), size: 24) {
-                            module.user { center.dismiss(event) }
-                        }
-                        .transition(.opacity)
-                    }
-                }
-                .padding(.top, 8)
+            if event.link != nil {
+                CalendarCall(module: module, event: event)
+                    .padding(.top, 8)
             } else if let location = event.location, !location.isEmpty {
                 Text(location)
                     .font(.system(size: 12, weight: .medium))
@@ -184,6 +178,39 @@ private struct CalendarNext: View {
         .animation(.easeInOut(duration: 0.2), value: center.phase)
         .animation(.easeInOut(duration: 0.2), value: center.joined)
         .accessibilityElement(children: .contain)
+    }
+}
+
+struct CalendarCall: View {
+    let module: CalendarModule
+    let event: CalendarEvent
+
+    var body: some View {
+        let center = module.center
+        if let link = event.link, event.end > center.now {
+            HStack(spacing: 6) {
+                if center.joined.contains(event.id) {
+                    Label(CalendarText.joined(isPractice: center.isPractice), systemImage: "checkmark")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .frame(height: 24)
+                        .accessibilityHidden(true) // The event's spoken title includes this status.
+                        .transition(.opacity)
+                } else {
+                    NotchPill(title: CalendarText.join(link), symbol: "video.fill", prominent: center.isDue(event)) {
+                        module.user { center.join(event) }
+                    }
+                    .fixedSize()
+                    .accessibilityHint(center.isPractice ? Text("A practice call: nothing opens") : Text("Opens the meeting link"))
+                    .transition(.opacity)
+                }
+                if module.waitsForYou, center.phase.event?.id == event.id {
+                    NotchRoundButton(symbol: "xmark", label: String(localized: "Not Now", comment: "Calendar: stop asking about this call"), size: 24) {
+                        module.user { center.dismiss(event) }
+                    }
+                    .transition(.opacity)
+                }
+            }
+        }
     }
 }
 
