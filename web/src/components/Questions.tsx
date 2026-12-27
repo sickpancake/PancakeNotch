@@ -31,7 +31,7 @@ const QUESTIONS: { question: string; answer: ReactNode }[] = [
   {
     question: 'Which Macs does it run on?',
     answer:
-      'Any Mac on macOS 15 or later. On a MacBook with a notch it uses the camera cutout; on other Macs it draws a slim virtual notch at the top center of the screen.',
+      'Any Apple Silicon Mac on macOS 15 or later. On a MacBook with a notch it uses the camera cutout. On other Macs it draws a slim virtual notch at the top center of the screen, always there or only when you touch the top edge.',
   },
   {
     question: 'Is it like the iPhone’s Dynamic Island?',
