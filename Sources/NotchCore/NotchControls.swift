@@ -85,9 +85,8 @@ public struct NotchRoundButton: View {
 
     public var body: some View {
         Button(action: action) {
-            Image(systemName: symbol)
+            ChangingSymbol(symbol)
                 .font(.system(size: size * 0.36, weight: .bold))
-                .motionContentTransition(.symbolEffect(.replace))
                 .foregroundStyle(prominent ? .black : .white)
                 .frame(width: size, height: size)
                 .background(prominent ? AnyShapeStyle(.white.opacity(isHovered ? 0.88 : 1))
@@ -100,5 +99,24 @@ public struct NotchRoundButton: View {
         .onHover { isHovered = $0 }
         .help(Text(label))
         .accessibilityLabel(Text(label))
+    }
+}
+
+/// Swaps the glyph without starting the symbol effect's graphics renderer (#310).
+public struct ChangingSymbol: View {
+    private let name: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    public init(_ name: String) {
+        self.name = name
+    }
+
+    public var body: some View {
+        ZStack {
+            Image(systemName: name)
+                .id(name)
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.75)))
+        }
+        .animation(.easeInOut(duration: 0.18), value: name)
     }
 }

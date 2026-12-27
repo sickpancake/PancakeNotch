@@ -301,10 +301,9 @@ struct KeepAwakeDial: View {
         let plan = Self.plan(center)
         ZStack {
             DrainingRing(plan: isLive ? plan : .still(plan.fraction(at: center.now)), epoch: center.clockEpoch, lineWidth: lineWidth, isSnapshot: module.isSnapshot, now: { center.now })
-            Image(systemName: Self.symbol(center))
+            ChangingSymbol(Self.symbol(center))
                 .font(.system(size: size * cupScale, weight: .semibold))
                 .foregroundStyle(.white.opacity(center.isHolding ? 0.9 : 0.45))
-                .motionContentTransition(.symbolEffect(.replace))
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)

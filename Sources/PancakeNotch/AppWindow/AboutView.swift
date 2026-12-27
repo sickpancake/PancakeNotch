@@ -1,5 +1,6 @@
 import AppKit
 import Learn
+import NotchCore
 import SwiftUI
 
 struct AboutView: View {
@@ -38,8 +39,7 @@ struct AboutView: View {
                         copyCount += 1
                         AccessibilityNotification.Announcement(String(localized: "Copied", comment: "VoiceOver; the app and macOS versions were copied")).post()
                     } label: {
-                        Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                            .contentTransition(.symbolEffect(.replace))
+                        ChangingSymbol(copied ? "checkmark" : "doc.on.doc")
                             .frame(width: 16, height: 16)
                             // A 24 pt target around the 16 pt icon, without moving the line.
                             .padding(4)

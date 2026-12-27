@@ -381,10 +381,9 @@ private struct TimerRunning: View {
             HStack(spacing: isCompact ? 10 : 18) {
                 ZStack {
                     TimerRing(module: module, size: ringSize, lineWidth: isCompact ? 3 : 4, tint: tint)
-                    Image(systemName: timer.isPaused ? "pause.fill" : module.symbol)
+                    ChangingSymbol(timer.isPaused ? "pause.fill" : module.symbol)
                         .font(.system(size: ringSize * 0.3, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.7))
-                        .motionContentTransition(.symbolEffect(.replace))
                 }
                 .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
