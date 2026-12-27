@@ -275,7 +275,8 @@ public struct HomeWidgetCard<Content: View>: View {
                 let shade = opens && isHovered ? 0.1 : 0.06
                 let card = RoundedRectangle(cornerRadius: HomeWidgetMetrics.cornerRadius, style: .continuous)
                 if frosted {
-                    card.fill(FrostedFill(isCard: true, isHovered: opens && isHovered))
+                    // A flat pane: the page's one fade shows through it, lit a little under the pointer.
+                    card.fill(Color(white: opens && isHovered ? 0.55 : 0.25).opacity(0.22))
                 } else {
                     card.fill(translucent ? Color(white: shade).opacity(0.85) : .white.opacity(shade))
                 }
