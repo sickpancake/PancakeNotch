@@ -19,7 +19,7 @@ struct GitHubModuleCard: View {
             context: context,
             moduleID: "github",
             practice: .github,
-            summary: String(localized: "Try a few sample pull requests and issues here or in Learn. Nothing real is read until you connect GitHub."),
+            summary: String(localized: "Try a few sample pull requests and issues here or in Learn. Your real GitHub is only read while this module is on."),
             points: points,
             inactiveHint: String(localized: "Turn on GitHub to try it here."),
             activeHint: String(localized: "These pull requests are pretend. Hover the notch and switch to Issues."),
@@ -70,7 +70,7 @@ struct GitHubSettingsRows: View {
             .searchTarget("github.issues")
             SettingsRow(
                 title: String(localized: "Show a count beside the notch"),
-                subtitle: String(localized: "An orange ! for reviews, a red × for failing checks, or a green ✓ for a recent merge.")
+                subtitle: String(localized: "An orange ! for reviews, a red × for failing checks or, with Everything chosen above, a green ✓ for a recent merge.")
             ) {
                 Toggle(String(localized: "Show a count beside the notch"), isOn: $settings.showEarCount)
                     .labelsHidden()
