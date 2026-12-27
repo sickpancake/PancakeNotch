@@ -64,7 +64,7 @@ extension EnvironmentValues {
     }
 }
 
-/// Frosted's drop shadow: one, cast by the panel's outline with the inside cut out. A shadow on the
+/// A see-through panel's drop shadow: one, cast by the panel's outline with the inside cut out. A shadow on the
 /// panel itself falls from every layer, which shows through the see-through surface as smudges.
 struct OutlineShadow: View {
     let shape: NotchShape
@@ -86,8 +86,8 @@ public struct ThemeBackdrop: View {
     let fadeHeight: CGFloat
     /// Off-screen pictures can't draw AppKit views: the tint alone stands in for the blur.
     let isSnapshot: Bool
-    /// A module's page has no cards of its own to darken (Home's do): the area below the cutout is
-    /// shaded so its grey labels stay readable over a white window.
+    /// Only Home's cards are dark enough for grey labels over a white window. Under the glass, every other
+    /// page (and the missed-peeks strip) has the area below the cutout shaded instead.
     let shadesPage: Bool
     /// The panel's corners, for the glass and its bright edge.
     let radii: NotchRadii
@@ -112,7 +112,9 @@ public struct ThemeBackdrop: View {
                         .padding(.horizontal, radii.top)
                         .padding(.top, -2 * radii.bottom)
                 }
-            } else if !isSnapshot {
+            } else if isSnapshot {
+                Color.black.opacity(0.34) // how much the real blur darkens a white window
+            } else {
                 BackdropEffect()
             }
             if theme == .frosted, fadeHeight > 0 {
@@ -121,8 +123,8 @@ public struct ThemeBackdrop: View {
                 LinearGradient(
                     stops: [
                         .init(color: .black, location: 0),
-                        .init(color: Color(white: 0.06).opacity(0.86), location: 0.5),
-                        .init(color: Color(white: 0.12).opacity(0.78), location: 1),
+                        .init(color: Color(white: 0.06).opacity(0.78), location: 0.5),
+                        .init(color: Color(white: 0.12).opacity(0.64), location: 1),
                     ],
                     startPoint: .top, endPoint: .bottom
                 )
@@ -167,8 +169,7 @@ private struct BackdropEffect: NSViewRepresentable {
     func updateNSView(_ view: NSView, context: Context) {}
 }
 
-/// The Mac's Liquid Glass. It bends what is behind the window by itself: any view under it in the same
-/// window (a blur, say) hides the desktop from it and leaves flat grey.
+/// The Mac's Liquid Glass. It bends what is behind the window by itself, so it needs no blur under it.
 private struct GlassEffect: NSViewRepresentable {
     let cornerRadius: CGFloat
 

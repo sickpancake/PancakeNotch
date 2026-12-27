@@ -84,7 +84,7 @@ struct NotchThemeTests {
         #expect(ratio >= (theme == .frosted ? 3.4 : 4.5))
     }
 
-    /// A blur in the same window hides the desktop from the glass, which then draws flat grey.
+    /// The glass takes in the desktop by itself; a blur under it would only cover that up again.
     @Test(.enabled(if: NotchTheme.supportsLiquidGlass)) func nothingSitsUnderTheGlass() {
         let host = NSHostingView(rootView: ThemeBackdrop(theme: .liquidGlass, fadeHeight: 20).frame(width: 200, height: 100))
         host.frame = NSRect(x: 0, y: 0, width: 200, height: 100)

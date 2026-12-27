@@ -99,7 +99,7 @@ struct NotchView: View {
         return ZStack(alignment: .top) {
             if isThemed {
                 ThemeBackdrop(theme: theme, fadeHeight: layout.geometry.notchRect.height * 2,
-                              isSnapshot: model.snapshotClock != nil, shadesPage: model.showsModule,
+                              isSnapshot: model.snapshotClock != nil, shadesPage: !model.showsHome || layout.showsMissedPeekStrip,
                               radii: layout.radii(for: state))
                     .id(theme)
                     // In before the black above has faded away, out after it's back: with both half faded,
@@ -147,8 +147,8 @@ struct NotchView: View {
         .frame(width: size.width, height: size.height, alignment: .top)
         .clipShape(shape)
         .contentShape(shape)
-        .shadow(color: .black.opacity(state == .expanded && !isFrosted ? 0.5 : 0), radius: 14, y: 6)
-        .background { if isFrosted { OutlineShadow(shape: shape) } }
+        .shadow(color: .black.opacity(state == .expanded && !isThemed ? 0.5 : 0), radius: 14, y: 6)
+        .background { if isThemed { OutlineShadow(shape: shape) } }
         // A thin light edge, stronger toward the bottom, so frost stands out from a dark desktop.
         .overlay {
             if isFrosted {
