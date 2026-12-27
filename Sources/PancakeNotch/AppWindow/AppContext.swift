@@ -56,9 +56,19 @@ final class AppNavigation {
     /// Opens Modules on one module's card, with its settings while it's on unless `showingSettings` is false.
     func openModule(_ moduleID: String, showingSettings: Bool = true) {
         focusedModule = moduleID
+        showsCalendarEventForm = false
         focusShowsSettings = showingSettings
         moduleFocusRequest &+= 1
         section = .modules
+    }
+
+    /// Whether Calendar's Add event sheet is open.
+    var showsCalendarEventForm = false
+
+    /// Opens Modules on Calendar's card with the Add event sheet over it.
+    func openCalendarEvent() {
+        openModule("calendar", showingSettings: false)
+        showsCalendarEventForm = true
     }
 
     /// Points at a row, or at none (`nil`) so a row picked earlier that never showed can't light up later.

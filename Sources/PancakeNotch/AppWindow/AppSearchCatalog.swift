@@ -327,7 +327,7 @@ enum AppSearchCatalog {
             moduleSetting("calendar.connect", String(localized: "Apple Calendar"),
                           String(localized: "connect calendar, full access", comment: "Search words")),
             moduleSetting("calendar.add", String(localized: "Add event"),
-                          String(localized: "save event, new meeting", comment: "Search words"), landsOn: "calendar.connect"),
+                          String(localized: "save event, new meeting", comment: "Search words")),
             moduleSetting("calendar.shown", String(localized: "Calendars in the notch"),
                           String(localized: "choose calendars, hide calendar", comment: "Search words"), landsOn: "calendar.connect"),
 
