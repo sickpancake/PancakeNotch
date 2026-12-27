@@ -5,40 +5,28 @@ so write them for people using the app: short, plain, no code talk.
 
 ## Unreleased
 
-- **Models at a glance in AI Usage.** One segmented bar replaces the list of models, with each model's name on its segment, or its share when the name doesn't fit. Point at any segment to see its model and share of your tokens.
-- **Connect Apple Calendar.** Switch between Up Next, Timeline and Week right in the notch. Click an event to read its notes, open links or join a call. Add events to your Mac's calendars. The practice preview still uses samples.
-- **Tooltips show in the notch.** Rest your pointer on a button or a Calendar event to see what it is.
-- **Missed peeks wait under the open notch.** When a strip finishes while you're away, a small **While you were away** strip at the bottom of the next open notch loops through up to five recent ones; click one to open its module.
-- **Liquid Glass is real glass now.** The open notch shows and bends what's behind it, with a bright edge, instead of looking like plain dark gray. Opening and closing a see-through notch no longer flashes sharp text through it.
-- **Themes only change the notch.** The PancakeNotch window now stays Monochrome whichever theme you pick, and the Theme box is tidier.
-- **PancakeNotch's data folder is private.** Shelf items, notes and usage history are readable only by your user account, including folders made by older versions.
-- **Safer updates.** The update system includes Sparkle's latest security fixes.
-- **Macs without a notch are in.** On an older MacBook or desktop Mac, PancakeNotch draws a slim virtual notch at the top center of the screen. Keep it there always, or choose On hover in Notch settings so it appears only when you touch the top edge.
-- **Module right-click menus match the notch.** Right-click a module tab or Library tile for the same black PancakeNotch menu style as the Shelf, with arrow-key and VoiceOver support.
-- **Track GitHub in the notch.** See pull requests waiting for your review, your own pull requests with checks and review state, and assigned or mentioned issues. GitHub uses the GitHub CLI's sign-in, starts off, and has Home widgets, settings, practice rows and a Learn lesson.
-- **Find Homebrew's gh in a custom home folder.** The GitHub CLI is now found when Homebrew lives in `~/.homebrew`.
-- **Focus GitHub on what needs you.** Choose which pull requests and issues appear, with clearer colors for review, fix, ready, waiting, draft and merged rows.
-- **Clipboard on Home.** Add a Clipboard widget to Home to copy a recent text, link or image again in one click, pin it, or keep it on the Shelf.
-- **Turn Home pages with ←/→.** On a multi-page Home, the left and right arrow keys move between pages before continuing on to the Library or modules.
-- **Frosted looks cleaner.** One even fade on every page, clear card and panel edges, no more dark smudges around cards and text (Liquid Glass too), and grey labels are easier to read over bright windows, also in the Library with Liquid Glass.
-
 ## 0.8.0
 
 **This is a beta.** PancakeNotch is still being tested, so expect bugs: some things may not work as they should yet. If something goes wrong, please report it on GitHub.
 
-- **Themes: Frosted and Liquid Glass.** Under Notch › Theme, pick Frosted (matte black fading into a soft blur of what's behind) or Liquid Glass (macOS 26 or later; older Macs get Frosted) for the open notch and the PancakeNotch window. Monochrome stays the default, the closed notch stays black, and Reduce transparency or Increase contrast keeps everything solid.
-- **Jump straight to a module.** Set a global shortcut for any active module under Keyboard settings. It opens the notch on that module, switches to it when another page is open, or closes the notch when you're already there.
-- **Calendar (practice preview).** Try a countdown, meeting reminders and a sample agenda under **Modules** or **Learn**. Join marks a sample meeting as joined without opening a call. Calendar starts off and doesn't read your calendars.
-- **Battery warnings in full screen.** Keep Awake's 20% and 10% plug-in strips can now appear briefly over full-screen apps, with a toggle under Keep Awake settings.
-- **More at a glance beside the notch.** The timer ending soonest shows its name when it has one, timed Keep Awake sessions show rounded time left, and the **+n** count lists the hidden active modules so you can open one directly.
-- **Long song titles scroll in Now Playing.** Overflowing track titles gently glide across the open player, Home widgets, and song peek strip instead of cutting off; Reduce Motion keeps them static.
-- **Clipboard history is easier to reuse.** Search recent copies with ⌘F, move through matches with ↑/↓, press Return to copy, and Esc to clear. Right-click a copy to copy it again, pin it, keep it on the Shelf, AirDrop it, or open a copied link. Pinned copies stay after you quit; unpinned ones are still forgotten, and turning off Remember what I copy forgets pinned ones too.
-- **Copy Shelf file paths with ⌥⌘C.** Select files in the Shelf and press ⌥⌘C to copy their paths, one per line.
-- **See when Shelf items will auto-clear.** With auto-clear turned on, unpinned tiles show a small countdown badge in the corner (`2d`, `12h`, or `soon`); pinned items keep their pin mark instead.
-- **Send a note to the Shelf.** In Notes, click Send to Shelf above a note, or right-click it in the list, to put a copy on the Shelf as a Markdown file named after its first line. Drag it into an email or chat, AirDrop it or convert it like any file, and click Undo to take it back off.
-- **Home editing is quicker.** While editing Home, hold a dragged widget near the top or bottom edge of the notch (or the left or right edge in the Home editor) to turn pages. In the Home editor, double-click any widget tile to step through its sizes, with Undo support.
-- **Open Settings from the menu bar.** Click the PancakeNotch menu bar icon and choose Settings… to jump straight to General settings.
-- **Disconnecting asks once more.** Removing a usage hub or cloud account's key now takes a second click, and VoiceOver announces the confirmation. Linked CLIProxyAPI accounts in AI Usage have a two-click Disconnect too.
+- **Calendar in the notch.** Turn it on under **Modules** and connect Apple Calendar to see what's next, today's timeline or the coming week, add events, and put **Next Event** or **Agenda** widgets on Home. Click an event to read its notes and links; before a meeting, a countdown and a short reminder lead to one-click **Join** for Zoom, Meet, Teams, FaceTime or Webex. It starts off, and you choose which calendars show.
+- **GitHub in the notch.** Keep an eye on pull requests and issues that need you, on their own page or on Home, and re-run failed checks on your own pull requests. It uses the GitHub CLI's (`gh`) sign-in, so PancakeNotch never sees a token. It starts off.
+- **Themes: Frosted and Liquid Glass.** Under **Notch › Theme**, pick Frosted (matte black fading into a soft blur) or Liquid Glass (real see-through glass on macOS 26 or later; older Macs get Frosted) for the open notch. Monochrome stays the default, the closed notch stays black, and Reduce transparency or Increase contrast keeps everything solid.
+- **Works on Macs without a notch.** On an older MacBook, a desktop Mac, or a MacBook with its lid closed, PancakeNotch draws a slim virtual notch at the top center of the screen. It stays there unless you choose **On hover** in Notch settings, which shows it when you touch the top edge.
+- **Jump straight to a module.** Set a shortcut for any module you've turned on under Keyboard settings. It opens the notch on that module, or closes the notch if you're already there.
+- **While you were away.** Short strips that slide under the notch and go unopened now wait at the bottom of the next open notch. Up to five take turns; click one to open its module.
+- **Clipboard history does more.** Search recent copies with ⌘F, right-click one to copy, pin, AirDrop or keep it on the Shelf, or add the new **Clipboard** widget to Home. Pinned copies now stay after you quit, and turning off **Remember what I copy** forgets them too.
+- **More at a glance beside the notch.** The timer ending soonest shows its name when there's room, and timed Keep Awake sessions show the time left. Rest your pointer on the **+n** count to see the hidden modules and open one.
+- **Models at a glance in AI Usage.** One segmented bar replaces the list of models. Point at a segment to see the model and its share of your tokens.
+- **Home is easier to use and edit.** ←/→ now turn Home's pages before moving on to other modules. While editing, hold a dragged widget at the edge to turn the page, and in the Home editor double-click a widget to change its size.
+- **More from the Shelf.** Press ⌥⌘C to copy the paths of selected files, and with auto-clear on, unpinned items show how long they have left. In Notes, **Send to Shelf** puts a copy of a note there as a file you can drag out, AirDrop or convert.
+- **Long song titles scroll.** Titles that don't fit now glide across Now Playing, its Home widgets and the song strip. With Reduce Motion on, they stay still.
+- **Battery warnings in full screen.** Keep Awake's 20% and 10% plug-in strips can now appear briefly over full-screen apps. You can turn this off in Keep Awake settings.
+- **Tooltips now show in the notch.** Rest your pointer on a button in the open notch to see what it does.
+- **Tidier menus.** The menu bar icon has a new **Settings…** item, and right-clicking a module tab or Library tile now opens a menu that matches the notch.
+- **Safer disconnecting.** Removing a usage hub or cloud account now takes a second click. Accounts from a CLIProxyAPI hub also get a **Disconnect** button in AI Usage, which removes that account from the hub.
+- **More private and secure.** Only your user account can now open PancakeNotch's data folder, where your Shelf items, notes and usage history are kept. The updater has new security fixes too.
+- **Fixes and polish.** Buttons that swap icons, like Play and Pause, no longer make memory use jump, titles no longer cover buttons in the practice notch, and Esc in the usage hub form closes only the form. **Copy Version** includes your macOS version, **Search…** is dimmed while a settings sheet is open, VoiceOver reads search results once you stop typing, and the GitHub CLI is also found in `~/.homebrew`.
 
 ## 0.7.0
 
