@@ -117,9 +117,16 @@ extension CalendarLayoutTests {
         module.show(.week)
         await center.loading?.value
         #expect(source.detailRequests.isEmpty)
+        // The notch and Overview's preview can open the same event at once. The first one's call link must not fail the other.
+        let preview = CalendarModule(center: center, presents: false)
+        source.beforeDetails = { await Task.yield() }
         module.openDetails(second)
+        preview.openDetails(second)
         await module.loadingDetails?.value
-        #expect(source.detailRequests == [second.id] && module.details?.calendarName == "Work")
+        await preview.loadingDetails?.value
+        #expect(source.detailRequests == [second.id, second.id])
+        #expect(module.details?.calendarName == "Work" && preview.details?.calendarName == "Work")
+        #expect(await center.details(for: second) != nil)
         #expect(opened.isEmpty)
         let call = try #require(module.selectedEvent)
         #expect(call.link?.provider == .zoom && center.week?[1].events.first == call)
@@ -162,6 +169,9 @@ extension CalendarLayoutTests {
         center.start(settings: settings, source: source)
         await center.loading?.value
         source.notes = "Old notes"
+        let link = try #require(URL(string: "https://example.com/agenda"))
+        source.url = link
+        center.openURL = { _ in true }
         var delayed: CheckedContinuation<Void, Never>?
         source.beforeDetails = { await withCheckedContinuation { delayed = $0 } }
         module.openDetails(first)
@@ -185,9 +195,10 @@ extension CalendarLayoutTests {
         for _ in 0..<500 where delayed == nil { await Task.yield() }
         let refresh = try #require(delayed)
         #expect(module.details?.notes == AttributedString("New notes"))
+        #expect(!module.openLink(link)) // The sync may have removed it.
         refresh.resume()
         for _ in 0..<500 where module.details?.notes != AttributedString("Edited") { await Task.yield() }
-        #expect(module.details?.notes == AttributedString("Edited"))
+        #expect(module.details?.notes == AttributedString("Edited") && module.openLink(link))
         source.saved = [first]
         center.reload()
         await center.loading?.value

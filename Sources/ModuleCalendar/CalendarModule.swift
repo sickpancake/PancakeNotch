@@ -218,7 +218,9 @@ public final class CalendarModule: NotchModule {
     }
 
     func openLink(_ url: URL) -> Bool {
-        guard let event = selectedEvent, let details, detailRevision == center.eventsRevision else { return false }
+        // While a sync refreshes the notes on screen, their links may already be gone.
+        guard let event = selectedEvent, let details, loadingDetails == nil,
+              detailRevision == center.eventsRevision else { return false }
         notch?.userInteracted()
         return center.open(url, in: details, for: event)
     }

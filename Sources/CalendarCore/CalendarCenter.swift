@@ -264,10 +264,11 @@ public final class CalendarCenter {
     }
 
     public func details(for event: CalendarEvent) async -> CalendarDetails? {
-        guard !Task.isCancelled, let source, hasAccess, self.event(id: event.id) == event else { return nil }
+        // Another view's lookup can add the link below meanwhile. A real change moves the revision.
+        guard !Task.isCancelled, let source, hasAccess, self.event(id: event.id) != nil else { return nil }
         let revision = eventsRevision
         guard let details = await source.details(for: event), !Task.isCancelled, hasAccess,
-              revision == eventsRevision, self.event(id: event.id) == event else { return nil }
+              revision == eventsRevision, self.event(id: event.id) != nil else { return nil }
         // A future call may have its only link in the notes. Keep just the link for its Week row.
         if event.link == nil, let meeting = details.meeting, let index = weekEvents?.firstIndex(of: event) {
             weekEvents?[index].link = meeting
