@@ -258,6 +258,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case .modules: self?.appWindow.show(section: .modules)
             case .statistics: self?.appWindow.show(section: .statistics)
             case .module(let moduleID): self?.appWindow.show(module: moduleID)
+            case .addCalendarEvent: self?.appWindow.addCalendarEvent()
             }
         }
         notchController.homeExtras = HomeExtras.live(statistics: statistics, home: home, readPower: Self.readPower)

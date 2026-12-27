@@ -88,6 +88,7 @@ public enum NotchAppPage: Sendable {
     case statistics
     /// Modules, on one module's card, with its settings open when it's switched on (the Library's Settings…).
     case module(String)
+    case addCalendarEvent
 }
 
 /// Turns a scroll on Home into one page step per gesture: a trackpad swipe counts once it has gone far
