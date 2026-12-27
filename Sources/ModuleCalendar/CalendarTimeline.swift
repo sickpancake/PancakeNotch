@@ -68,24 +68,28 @@ struct CalendarTimeline: View {
     let module: CalendarModule
     @State private var pointed: String?
     private static let inset: CGFloat = 15
+    /// Between blocks, then within a group, then between groups.
+    private static let tight: CGFloat = 4, near: CGFloat = 8, apart: CGFloat = 12
 
     var body: some View {
         let center = module.center
         let events = center.todayEvents
         let plan = TimelinePlan(events: events, now: center.now)
         let event = events.first { $0.id == pointed } ?? events.first { !$0.isAllDay && $0.end > center.now }
-        VStack(spacing: 10) {
-            HStack(spacing: 10) {
+        VStack(spacing: Self.apart) {
+            HStack(spacing: Self.apart) {
                 if let event {
-                    Text(event.title)
-                        .font(.system(size: 14, weight: .semibold))
-                        .help(Text(CalendarText.tip(event)))
-                        .accessibilityLabel(Text(CalendarText.spoken(event, center)))
-                    Text(CalendarText.range(event))
-                        .monospacedDigit()
-                        .foregroundStyle(.white.opacity(0.6))
-                        .fixedSize()
-                        .accessibilityHidden(true)
+                    HStack(spacing: Self.near) {
+                        Text(event.title)
+                            .font(.system(size: 14, weight: .semibold))
+                            .help(Text(CalendarText.tip(event)))
+                            .accessibilityLabel(Text(CalendarText.spoken(event, center)))
+                        Text(CalendarText.range(event))
+                            .monospacedDigit()
+                            .foregroundStyle(.white.opacity(0.6))
+                            .fixedSize()
+                            .accessibilityHidden(true)
+                    }
                     CalendarCall(module: module, event: event)
                 } else {
                     Text(events.isEmpty ? String(localized: "Nothing planned today") : String(localized: "No more timed events"))
@@ -112,7 +116,7 @@ struct CalendarTimeline: View {
             .frame(height: 24)
             GeometryReader { proxy in
                 // Room for the first and last label to sit centred under their ticks.
-                chart(plan, width: max(1, proxy.size.width - 2 * Self.inset), height: max(0, proxy.size.height - 25))
+                chart(plan, width: max(1, proxy.size.width - 2 * Self.inset), height: max(0, proxy.size.height - 2 * Self.near - 13))
                     .offset(x: Self.inset)
             }
         }
@@ -132,7 +136,7 @@ struct CalendarTimeline: View {
 
     private func chart(_ plan: TimelinePlan, width: CGFloat, height: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
-            let baseline = height + 5
+            let baseline = height + Self.near
             Rectangle().fill(.white.opacity(0.25)).frame(width: width + 2 * Self.inset, height: 1).offset(x: -Self.inset, y: baseline)
             ForEach(plan.ticks(width: width), id: \.self) { date in
                 let x = plan.fraction(date) * width
@@ -142,7 +146,7 @@ struct CalendarTimeline: View {
                     .monospacedDigit()
                     .foregroundStyle(.white.opacity(0.6))
                     .frame(width: 54)
-                    .offset(x: x - 27, y: baseline + 7)
+                    .offset(x: x - 27, y: baseline + Self.near)
             }
             // An event that's on shows the time by filling up instead.
             let isFree = !plan.blocks.contains { module.center.isNow($0.event) }
@@ -163,10 +167,10 @@ struct CalendarTimeline: View {
             }
             ForEach(plan.blocks) { block in
                 let start = plan.fraction(block.event.start) * width
-                let length = max(2, plan.fraction(block.event.end) * width - start - 2)
-                let h = block.row == nil ? height : (height - 4) / 2
+                let length = max(2, plan.fraction(block.event.end) * width - start - Self.tight)
+                let h = block.row == nil ? height : (height - Self.tight) / 2
                 blockView(block, in: plan, width: length, height: h)
-                    .offset(x: min(width - length, start + 1), y: block.row == 1 ? h + 4 : 0)
+                    .offset(x: min(width - length, start + Self.tight / 2), y: block.row == 1 ? h + Self.tight : 0)
             }
             if isFree, plan.span.contains(module.center.now) {
                 Color.clear.frame(width: 20, height: 12)
@@ -192,19 +196,20 @@ struct CalendarTimeline: View {
                 }
             }
             .overlay {
-                if width >= 14 {
-                    let padding: CGFloat = width < 32 ? 1 : 4
+                if width >= 16 {
                     let font = NSFont.systemFont(ofSize: 10.5, weight: .semibold)
-                    // A word that doesn't fit is cut with "…" rather than broken over two lines.
-                    let wraps = event.title.split(separator: " ").allSatisfy {
-                        String($0).size(withAttributes: [.font: font]).width <= width - 2 * padding
+                    // A word that doesn't fit, even a little smaller, is cut with "…" rather than broken over two lines.
+                    let wraps = block.row == nil && event.title.split(separator: " ").allSatisfy {
+                        String($0).size(withAttributes: [.font: font]).width * 0.9 <= width - 2 * Self.tight
                     }
-                    Text(event.title)
+                    // Too thin for a letter and its "…": SwiftUI would chop the letter instead.
+                    Text(width < 28 ? "…" : event.title)
                         .foregroundStyle(current ? .black : .white)
                         .font(Font(font))
-                        .lineLimit(block.row == nil && wraps ? 2 : 1)
+                        .lineLimit(wraps ? 2 : 1)
+                        .minimumScaleFactor(wraps ? 0.9 : 1)
                         .multilineTextAlignment(.center)
-                        .padding(.horizontal, padding)
+                        .padding(.horizontal, Self.tight)
                 }
             }
             .overlay { shape.strokeBorder(.white.opacity(pointed == event.id ? 0.85 : 0.25)) }
