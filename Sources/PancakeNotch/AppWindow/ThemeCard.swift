@@ -39,7 +39,7 @@ struct ThemeCard: View {
             } else if themes.theme == .liquidGlass, NotchTheme.supportsLiquidGlass {
                 SliderRow(
                     title: String(localized: "Transparency"),
-                    subtitle: String(localized: "How much of what's behind shows through. Clearer glass makes text harder to read over bright or busy windows."),
+                    subtitle: String(localized: "How much of what's behind shows through the blur. Clearer glass makes small grey text harder to read over white windows."),
                     value: $themes.glassTransparency,
                     range: 0...100,
                     recommended: ThemeSettings.defaultGlassTransparency,

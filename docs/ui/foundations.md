@@ -40,12 +40,12 @@ the open notch for `ThemeBackdrop`; the app window is Monochrome in every theme,
 | --- | --- |
 | Monochrome | `Color.black` |
 | Frosted | Matte black at the cutout easing into a see-through grey blur, the same on every page, with a thin light edge. Home cards are flat panes; cards and notch buttons take a hairline. |
-| Liquid Glass | `NSGlassEffectView` (macOS 26) up to the top of the screen, with only the cutout black, and a 1 pt bright edge; Frosted on older Macs. Modeled on Control Center: the tint is a `.plusDarker` blend, which takes light off without mixing grey into the desktop's colors. Home cards are smoked tiles; cards and notch buttons take a rim that catches light at two corners. The glass takes in the desktop by itself, so nothing (a blur, say) goes under it in the same window |
+| Liquid Glass | `NSGlassEffectView` (macOS 26) up to the top of the screen, with only the cutout black, and a 1 pt bright edge; Frosted on older Macs. The tint is a dark grey, as in macOS's own tinted glass; the glass lifts a black desktop by itself, so the panel still shows there. Home cards are smoked tiles; cards and notch buttons take a rim that catches light at two corners. The glass takes in the desktop by itself, so nothing (a blur, say) goes under it in the same window |
 
 - The closed notch, the compact notch and its ears are **pure black in every theme**.
 - Reduce transparency or Increase contrast draws every theme as Monochrome; the choice is kept, and the Theme card says why.
 - A card or button gets its themed edge from `SurfaceEdge`; read `\.surfaceTheme` for its fill. Blend modes work only in `ThemeBackdrop`: page content is drawn as its own layer, with no desktop to blend with, so tiles there use plain fills.
-- Liquid Glass has a Transparency slider (`ThemeSettings.glassTransparency`, shown only while that theme is drawn). It scales every shade over the glass through `glassShade`; the 3:1 floor holds at its default, 50%. From 75% to 100% the glass also thins out, so the desktop shows sharp, not only brighter.
+- Liquid Glass has a Transparency slider (`ThemeSettings.glassTransparency`, shown only while that theme is drawn). It scales every shade over the glass through `glassShade`; the 3:1 floor holds at its default, 50%. It works like macOS 27's own slider: the blur never changes, only the dark grey tint over it, and 100% is the Mac's glass with no tint added. Never thin out the glass itself: sharp text behind makes ours unreadable, worst over dark apps.
 - The backdrop never moves or animates; changing theme cross-fades.
 - A see-through panel's drop shadow is `OutlineShadow`: a shadow on the panel itself would fall from every layer and show through as smudges.
 - The backdrop fades in under the closed notch's black and leaves only once that black is back, so sharp text behind never flashes through.

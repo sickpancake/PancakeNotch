@@ -173,27 +173,17 @@ public struct ThemeBackdrop: View {
     }
 
     @ViewBuilder private var glass: some View {
-        // Apple's glass always blurs. Past 75% transparency it thins out over the desktop itself, so the
-        // last stretch of the slider gets sharp instead of only brighter.
-        let clearness = max(0, 1 - 2 * glassShade)
-        ZStack {
-            if isSnapshot {
-                Color.black.opacity(0.45) // how much the real glass darkens a white window
-            } else {
-                // As wide as the notch's top curves: the glass draws a dark hairline around itself, which would
-                // cut through them if it started at the notch's sides. Its top corners hide above the screen.
-                GlassEffect(cornerRadius: radii.bottom)
-                    .padding(.top, -2 * radii.bottom)
-            }
-            // Takes the same amount of light off every color. A black tint would mix grey into the desktop's
-            // colors; this darkens a white window as much and leaves them vivid, as Control Center does.
-            Color(white: 1 - (shadesPage ? 0.23 : 0.14) * glassShade).blendMode(.plusDarker)
-            // Lifts only what is nearly black, so the glass still shows over a dark desktop.
-            Color(white: 0.06).blendMode(.lighten)
+        if isSnapshot {
+            Color.black.opacity(0.45) // how much the real glass darkens a white window
+        } else {
+            // As wide as the notch's top curves: the glass draws a dark hairline around itself, which would
+            // cut through them if it started at the notch's sides. Its top corners hide above the screen.
+            GlassEffect(cornerRadius: radii.bottom)
+                .padding(.top, -2 * radii.bottom)
         }
-        .opacity(1 - 0.65 * clearness)
-        // The thinned glass dims less by itself: this keeps white text visible.
-        Color.black.opacity(0.15 * clearness)
+        // How macOS 27's own Liquid Glass slider works, measured: the glass and its blur stay the same, and
+        // only this dark grey over them changes, from nothing (clear) to just under two thirds (tinted).
+        Color(white: 0.13).opacity(0.32 * glassShade + (shadesPage ? 0.15 : 0))
         // Shades the row of tabs, where the glass meets the screen's black edge and the cutout.
         LinearGradient(colors: [.black.opacity(0.25 + 0.25 * glassShade), .black.opacity(0)], startPoint: .top, endPoint: .bottom)
             .frame(height: cutout.height * 2)
