@@ -15,8 +15,9 @@ const FEATURES: Feature[] = [
   { title: 'Now Playing', line: 'Music from any app: cover, sound bars and controls. Long titles gently scroll.', art: <NowPlayingArt />, top: true },
   { title: 'Library', line: 'Every module in one place, a swipe from Home. Search, star favorites, open any one.', art: <LibraryArt /> },
   { title: 'Notes', line: 'Jot things down right in the notch. Pin, search with ⌘F, or send one to the Shelf.', art: <NotesArt /> },
-  { title: 'Shelf', line: 'Drop files at the top edge, paste them, search clipboard history, and see when items clear.', art: <ShelfArt />, fresh: true },
-  { title: 'Calendar', line: 'Connect Apple Calendar to see your day, add events and join meetings from the notch.', art: <CalendarArt />, fresh: true },
+  { title: 'Shelf', line: 'Drop or paste files, search your clipboard history or put it on Home, and see when items clear.', art: <ShelfArt />, fresh: true },
+  { title: 'Calendar', line: 'Your Apple Calendar as Up Next, Timeline or Week. Add events and join meetings from the notch.', art: <CalendarArt />, fresh: true },
+  { title: 'GitHub', line: 'Reviews waiting for you, your pull requests and checks, and your issues. Starts off.', art: <GitHubArt />, fresh: true },
   { title: 'Convert', line: 'Turn pictures, PDFs, sound and video into another format in one click.', art: <ConvertArt /> },
   { title: 'Timers and Stopwatch', line: 'Name several timers or keep laps. The one ending soonest shows its name beside the notch.', art: <TimerArt />, top: true },
   { title: 'Keep Awake', line: 'Keep your Mac and its screen awake while your agents work. Battery warnings can appear in full screen.', art: <KeepAwakeArt />, fresh: true },
@@ -381,6 +382,39 @@ function ShortcutArt() {
         </kbd>
       ))}
       <kbd className="grid h-12 w-24 place-items-center rounded-xl bg-[#1f1f1f] font-sans text-sm text-ink ring-1 ring-white/10">Space</kbd>
+    </div>
+  )
+}
+
+/** GitHub's open notch: the two lists' switch, then rows waiting for review, failing and merged. */
+function GitHubArt() {
+  const rows: { mark: ThreadState; width: string; action?: string }[] = [
+    { mark: 'needs', width: 'w-24', action: 'Review' },
+    { mark: 'error', width: 'w-20', action: 'Re-run' },
+    { mark: 'done', width: 'w-28' },
+  ]
+  return (
+    <div aria-hidden="true" className={cn('w-[14.5rem] rounded-2xl p-3.5', SURFACE)}>
+      <div className="mx-auto flex w-max gap-0.5 rounded-full bg-[#1f1f1f] p-0.5 text-[10px] leading-none font-semibold">
+        <span className="grid h-5 place-items-center rounded-full bg-white/18 px-2.5 text-ink">Pull requests</span>
+        <span className="grid h-5 place-items-center px-2.5 text-soft">Issues</span>
+      </div>
+      <div className="mt-3 space-y-2">
+        {rows.map(({ mark, width, action }) => (
+          <div key={mark} className="flex h-6 items-center gap-2.5">
+            <StatusMark state={mark} className="text-lg" />
+            <span className="space-y-1.5">
+              <span className={cn('block h-1.5 rounded-full bg-white/65', width)} />
+              <span className="block h-1 w-14 rounded-full bg-white/18" />
+            </span>
+            {action && (
+              <span className={cn('ml-auto grid h-5 w-14 place-items-center rounded-full text-[11px] leading-none font-semibold', mark === 'needs' ? 'bg-white text-black' : 'bg-[#1f1f1f] text-ink')}>
+                {action}
+              </span>
+            )}
+          </div>
+        ))}
+      </div>
     </div>
   )
 }

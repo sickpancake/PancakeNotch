@@ -48,7 +48,8 @@
 | **Keep Awake** | Keeps your Mac awake manually or automatically while AI agents work or files convert, with low-battery auto-stop and plug-in reminders. |
 | **Notes** | Quick plain-text notes in the notch with auto-save, pinning, highlighted `⌘F` search, live word/character counts, and drag-and-drop `.txt`/`.md` import. |
 | **Calendar** | Connect Apple Calendar, switch between Up Next, Timeline and Week, read event details, count down to meetings, join calls and add events. Off by default. |
-| **Home & Library** | Arrange small, medium, and large module widgets (plus clock, battery, and stats) across up to three Home pages. Browse, search, and favorite modules from the Library. |
+| **GitHub** | Shows review requests, your pull requests with checks and review state, and assigned or mentioned issues, using the GitHub CLI's sign-in. Re-run failed checks from the notch. Off by default. |
+| **Home & Library** | Arrange small, medium, and large module widgets (plus clipboard, clock, battery, and stats) across up to three Home pages. Browse, search, and favorite modules from the Library. |
 
 The **PancakeNotch window** provides an overview, the Home layout editor, module settings, local statistics (listening/watching, usage, and app memory), interactive hands-on Learn lessons, and built-in Help.
 
@@ -56,7 +57,7 @@ The **PancakeNotch window** provides an overview, the Home layout editor, module
 
 ## Requirements
 
-- A Mac running macOS 15 Sequoia or later
+- An Apple Silicon Mac running macOS 15 Sequoia or later
 
 On a MacBook with a hardware notch, PancakeNotch uses the camera cutout. On other Macs it draws a slim virtual notch at the top center of the screen.
 
@@ -121,6 +122,7 @@ PancakeNotch is structured as a modular Swift Package (`Package.swift`):
 - **Update checks:** PancakeNotch checks its signed Sparkle feed once a day (can be disabled in **General**).
 - **Local AI tools:** Claude limits are read from local files. When you open **AI Usage**, PancakeNotch asks your installed Codex CLI for current plan limits (Codex contacts OpenAI using its own sign-in) and reads Codex's sign-in metadata (email, plan, sign-in type). PancakeNotch never stores or transmits third-party tokens.
 - **Optional cloud accounts:** PancakeNotch has no server of its own. If you connect **Devin cloud**, **Grok Build cloud agents** (formerly Cursor's), or **GitHub Copilot** with a key, that key is stored only in your Mac's Keychain and sent directly to that provider. Requests are read-only, except stopping (sleeping) or archiving a Devin cloud session when you click **Stop** or **Archive**.
+- **GitHub module (off by default):** While it's on, PancakeNotch asks your installed GitHub CLI for your pull requests and issues about every 5 minutes, and when your Mac wakes, you switch to PancakeNotch, or you open the notch or GitHub's settings. The CLI uses its own sign-in and PancakeNotch never sees its token. The only change it can make is re-running failed checks when you click **Re-run**.
 - **CLI-backed cloud agents:** If you enable **GitHub Copilot** without a key, PancakeNotch invokes your installed `gh agent-task list` and `gh pr checks`; the GitHub CLI uses its own sign-in and PancakeNotch never sees its token.
 - **AI Usage hubs:** If you connect a usage hub, PancakeNotch queries only that configured endpoint for linked accounts and quotas; any hub key is stored in Keychain and sent only to that endpoint.
 

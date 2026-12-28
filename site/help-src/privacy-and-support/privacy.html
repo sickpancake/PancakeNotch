@@ -5,17 +5,21 @@
   <li><strong>One by default:</strong> the once-a-day update check, which only asks GitHub for the latest version. You can turn it off (see <a class="text-link" href="#updates">Updates</a>).</li>
   <li><strong>Cloud accounts, only if you connect them:</strong> PancakeNotch has no server of its own. When you connect Devin cloud, Grok Build cloud agents (formerly Cursor's) or GitHub Copilot, the key you paste is kept only in your Mac's Keychain, and your Mac asks that service directly how your agents are doing. Those requests only read. The one thing PancakeNotch can change is a Devin cloud session, and only when you click <strong>Stop</strong> or <strong>Archive</strong> on it (see <a class="text-link" href="#agents-devin-cloud">Devin cloud sessions</a>).</li>
   <li><strong>GitHub Copilot through the GitHub CLI, only if you turn it on:</strong> PancakeNotch runs the GitHub CLI already on your Mac, which asks GitHub with its own sign-in. PancakeNotch never sees its token.</li>
+  <li><strong>The GitHub module, only if you turn it on:</strong> PancakeNotch runs the GitHub CLI, which asks GitHub with its own sign-in (PancakeNotch never sees the token) for your review requests, your pull requests and recent merges, and issues assigned to you or mentioning you. It asks about every 5 minutes, and when your Mac wakes, you switch to PancakeNotch, or you open the notch or GitHub's settings. It only reads, except when you click <strong>Re-run</strong>, which asks GitHub to run your failed checks again (see <a class="text-link" href="#github">GitHub</a>).</li>
   <li><strong>AI Usage hubs, only if you connect one:</strong> PancakeNotch asks the configured endpoint for linked accounts and their quotas. A management key or bearer token stays in the Mac's Keychain and is sent only to that endpoint. OAuth credentials stay with the hub. See <a class="text-link" href="#ai-usage-hubs">Usage hubs</a>.</li>
 </ul>
 
 <h2>What's kept on your Mac</h2>
 <ul>
+  <li><strong>Only your account can read it.</strong> PancakeNotch's data folder, with Shelf items, notes, statistics and usage history, is closed to other users of your Mac.</li>
+  <li><strong>GitHub lists aren't saved.</strong> Titles and numbers stay in memory and are gone when PancakeNotch quits.</li>
   <li><strong>Statistics are a file on your Mac.</strong> What you listen to, what you watch and how you use the notch are counted locally and kept for 90 days. Delete them any time with <strong>Clear Statistics</strong> on the <strong>Statistics</strong> page.</li>
   <li><strong>Agents and AI Usage keep their history on your Mac.</strong> Codex checks with OpenAI for fresh limits when AI Usage opens. PancakeNotch reads no tool's sign-in tokens, and saves only token counts and model names for 90 days, never conversation text (see <a class="text-link" href="#ai-usage">AI Usage</a>).</li>
 </ul>
 
 <h2>Permissions, only when needed</h2>
 <ul>
+  <li><strong>Calendars:</strong> only if you connect <a class="text-link" href="#calendar">Apple Calendar</a>, to show your events and save the ones you add.</li>
   <li><strong>Automation:</strong> controlling Music and Spotify in limited mode (see <a class="text-link" href="#music-controls">Controlling Music and Spotify</a>).</li>
   <li><strong>System Audio Recording:</strong> only for the optional "Follow the music" bars (see <a class="text-link" href="#sound-bars">Sound bars</a>).</li>
   <li><strong>Login Items:</strong> only if you turn on <a class="text-link" href="#launch-at-login">launch at login</a>.</li>
