@@ -9,6 +9,7 @@ struct HomeWidgetPicker: View {
     let add: (HomeWidgetKind) -> Void
     let close: () -> Void
     @Environment(\.homeWidgetPickerSnapshot) private var isSnapshot
+    @Environment(\.surfaceTheme) private var theme
 
     static func addable(layout: HomeLayout, resolver: HomeWidgetResolver) -> [HomeWidgetKind] {
         HomeWidgetKind.allCases.filter { !layout.contains($0) && !resolver.isTurnedOff($0) && resolver.offers($0) }
@@ -39,7 +40,7 @@ struct HomeWidgetPicker: View {
             NotchRoundButton(symbol: "xmark", label: String(localized: "Back to Home"), size: 24, action: close)
         }
         .frame(width: area.width, height: area.height)
-        .background(.black)
+        .background(theme == .monochrome ? .black : .clear)
         .foregroundStyle(.white)
     }
 
@@ -72,6 +73,7 @@ private struct HomeWidgetPickerChoice: View {
     let area: CGSize
     let add: () -> Void
     @State private var isHovered = false
+    @Environment(\.surfaceTheme) private var theme
 
     var body: some View {
         let size = HomeWidgetMetrics.frame(column: 0, row: 0, size: kind.defaultSize,
@@ -87,7 +89,7 @@ private struct HomeWidgetPickerChoice: View {
                                                                 isPractice: true,
                                                                 fixedNow: Date(timeIntervalSince1970: 1_794_390_060)))
                 } open: {}
-                .background(.black, in: .rect(cornerRadius: HomeWidgetMetrics.cornerRadius, style: .continuous))
+                .background(theme == .monochrome ? .black : .clear, in: .rect(cornerRadius: HomeWidgetMetrics.cornerRadius, style: .continuous))
                 .scaleEffect(scale)
                 .frame(width: width - 16, height: previewHeight)
                 .allowsHitTesting(false)

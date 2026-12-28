@@ -254,8 +254,8 @@ public struct HomeWidgetCard<Content: View>: View {
     let content: Content
     let open: () -> Void
     @State private var isHovered = false
-    @Environment(\.hasTranslucentBackdrop) private var translucent
-    @Environment(\.hasFrostedSurfaces) private var frosted
+    @Environment(\.surfaceTheme) private var theme
+    @Environment(\.glassShade) private var glassShade
 
     public init(kind: HomeWidgetKind, size: CGSize, opens: Bool, @ViewBuilder content: () -> Content,
                 open: @escaping () -> Void) {
@@ -271,19 +271,21 @@ public struct HomeWidgetCard<Content: View>: View {
             .padding(HomeWidgetMetrics.padding)
             .frame(width: size.width, height: size.height, alignment: .topLeading)
             .background {
-                // Keep secondary labels readable even over a white window.
-                let shade = opens && isHovered ? 0.1 : 0.06
+                let isLit = opens && isHovered
                 let card = RoundedRectangle(cornerRadius: HomeWidgetMetrics.cornerRadius, style: .continuous)
-                if frosted {
-                    // A flat pane: the page's one fade shows through it, lit a little under the pointer.
-                    card.fill(Color(white: opens && isHovered ? 0.55 : 0.25).opacity(0.22))
-                } else {
-                    card.fill(translucent ? Color(white: shade).opacity(0.85) : .white.opacity(shade))
+                switch theme {
+                case .monochrome: card.fill(.white.opacity(isLit ? 0.1 : 0.06))
+                // A flat pane: the page's one fade shows through it, lit a little under the pointer.
+                case .frosted: card.fill(Color(white: isLit ? 0.55 : 0.25).opacity(0.22))
+                // Smoked glass, lit from above: keeps secondary labels readable even over a white window.
+                case .liquidGlass:
+                    card.fill(.black.opacity((isLit ? 0.1 : 0.2) * glassShade))
+                    card.fill(LinearGradient(colors: [.white.opacity(0.08), .white.opacity(0.02)], startPoint: .top, endPoint: .bottom))
                 }
             }
             .overlay {
-                RoundedRectangle(cornerRadius: HomeWidgetMetrics.cornerRadius, style: .continuous)
-                    .strokeBorder(.white.opacity(frosted ? 0.12 : 0.06))
+                let card = RoundedRectangle(cornerRadius: HomeWidgetMetrics.cornerRadius, style: .continuous)
+                if theme == .monochrome { card.strokeBorder(.white.opacity(0.06)) } else { SurfaceEdge(card) }
             }
             .contentShape(.rect(cornerRadius: HomeWidgetMetrics.cornerRadius))
             // A widget with nothing to open still takes the click, so it doesn't shrink the panel.

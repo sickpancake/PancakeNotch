@@ -39,28 +39,69 @@ public final class ThemeSettings {
         didSet { defaults.set(theme.rawValue, forKey: Self.key) }
     }
 
+    /// How much of the desktop Liquid Glass lets through, in percent (the slider under Notch › Theme).
+    public var glassTransparency: Double {
+        didSet { defaults.set(glassTransparency, forKey: Self.glassTransparencyKey) }
+    }
+
+    /// The clearest that still keeps grey labels readable over a white window (`NotchThemeTests`).
+    public static let defaultGlassTransparency = 50.0
+    static let glassTransparencyKey = "glassTransparency"
+
+    /// How strongly the glass is darkened: 1 by default, 0 for bare glass, 2 at the dark end.
+    public var glassShade: Double { 2 - glassTransparency / 50 }
+
     @ObservationIgnored private let defaults: UserDefaults
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         // A theme saved by a newer version that this one doesn't know reads as the default.
         theme = defaults.string(forKey: Self.key).flatMap(NotchTheme.init(rawValue:)) ?? .monochrome
+        let saved = defaults.object(forKey: Self.glassTransparencyKey) as? Double
+        glassTransparency = saved.map { min(max($0, 0), 100) } ?? Self.defaultGlassTransparency
     }
 }
 
 // Plain keys rather than `@Entry`: that macro's plugin ships only with Xcode (AGENTS.md).
-private struct TranslucentBackdropKey: EnvironmentKey { static let defaultValue = false }
-private struct FrostedSurfacesKey: EnvironmentKey { static let defaultValue = false }
+private struct SurfaceThemeKey: EnvironmentKey { static let defaultValue = NotchTheme.monochrome }
+private struct GlassShadeKey: EnvironmentKey { static let defaultValue = 1.0 }
 
 extension EnvironmentValues {
-    var hasTranslucentBackdrop: Bool {
-        get { self[TranslucentBackdropKey.self] }
-        set { self[TranslucentBackdropKey.self] = newValue }
+    /// The theme drawn behind the content: cards and buttons take its panes and edges.
+    var surfaceTheme: NotchTheme {
+        get { self[SurfaceThemeKey.self] }
+        set { self[SurfaceThemeKey.self] = newValue }
     }
-    /// The Frosted theme is drawn: cards and buttons get its panes and edges.
-    var hasFrostedSurfaces: Bool {
-        get { self[FrostedSurfacesKey.self] }
-        set { self[FrostedSurfacesKey.self] = newValue }
+    /// `ThemeSettings.glassShade`, for the glass tiles' smoke.
+    var glassShade: Double {
+        get { self[GlassShadeKey.self] }
+        set { self[GlassShadeKey.self] = newValue }
+    }
+}
+
+/// The edge a card or button takes on a see-through panel: a hairline on frost, and on glass a rim that
+/// catches light at two opposite corners, like Control Center's tiles.
+struct SurfaceEdge<S: InsettableShape>: View {
+    let shape: S
+    @Environment(\.surfaceTheme) private var theme
+
+    init(_ shape: S) { self.shape = shape }
+
+    var body: some View {
+        switch theme {
+        case .monochrome: EmptyView()
+        case .frosted: shape.strokeBorder(.white.opacity(0.12))
+        case .liquidGlass:
+            shape.strokeBorder(LinearGradient(
+                stops: [
+                    .init(color: .white.opacity(0.42), location: 0),
+                    .init(color: .white.opacity(0.14), location: 0.4),
+                    .init(color: .white.opacity(0.14), location: 0.65),
+                    .init(color: .white.opacity(0.32), location: 1),
+                ],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            ))
+        }
     }
 }
 
@@ -79,79 +120,93 @@ struct OutlineShadow: View {
 }
 
 /// The surface behind a themed panel: the desktop behind the window, blurred or seen through glass,
-/// under a tint that keeps white text readable. `fadeHeight` is how far the matte black reaches down
-/// from the top edge before it has faded away (the notch passes its cutout).
+/// under a tint that keeps white text readable.
 public struct ThemeBackdrop: View {
     let theme: NotchTheme
-    let fadeHeight: CGFloat
-    /// Off-screen pictures can't draw AppKit views: the tint alone stands in for the blur.
+    /// The camera cutout at the top center. It stays black; the frost fades down from it.
+    let cutout: CGSize
+    /// Off-screen pictures can't draw AppKit views: a plain shade stands in for the blur or the glass.
     let isSnapshot: Bool
-    /// Only Home's cards are dark enough for grey labels over a white window. Under the glass, every other
-    /// page (and the missed-peeks strip) has the area below the cutout shaded instead.
+    /// Home's cards bring their own smoked glass. Every other page (and the missed-peeks strip) puts its
+    /// labels right on the panel, so there the glass itself is a little darker.
     let shadesPage: Bool
+    /// `ThemeSettings.glassShade`.
+    let glassShade: Double
     /// The panel's corners, for the glass and its bright edge.
     let radii: NotchRadii
 
-    public init(theme: NotchTheme, fadeHeight: CGFloat = 0, isSnapshot: Bool = false, shadesPage: Bool = false,
-                radii: NotchRadii = NotchRadii(top: 0, bottom: 0)) {
+    public init(theme: NotchTheme, cutout: CGSize = .zero, isSnapshot: Bool = false, shadesPage: Bool = false,
+                glassShade: Double = 1, radii: NotchRadii = NotchRadii(top: 0, bottom: 0)) {
         self.radii = radii
         self.shadesPage = shadesPage
+        self.glassShade = glassShade
         self.theme = theme
-        self.fadeHeight = fadeHeight
+        self.cutout = cutout
         self.isSnapshot = isSnapshot
     }
 
     public var body: some View {
         ZStack(alignment: .top) {
-            if theme == .liquidGlass {
-                if isSnapshot {
-                    Color.black.opacity(0.45) // how much the real glass darkens a white window
-                } else {
-                    // The notch's sides start inside its top curves; the glass's top corners hide above the screen.
-                    GlassEffect(cornerRadius: radii.bottom)
-                        .padding(.horizontal, radii.top)
-                        .padding(.top, -2 * radii.bottom)
-                }
-            } else if isSnapshot {
-                Color.black.opacity(0.34) // how much the real blur darkens a white window
-            } else {
-                BackdropEffect()
-            }
-            if theme == .frosted, fadeHeight > 0 {
-                // One fade under the cutout, the same on every page so nothing jumps between them: matte
-                // black easing into a grey blur, still dark enough for grey labels over a white window.
-                LinearGradient(
-                    stops: [
-                        .init(color: .black, location: 0),
-                        .init(color: Color(white: 0.06).opacity(0.78), location: 0.5),
-                        .init(color: Color(white: 0.12).opacity(0.64), location: 1),
-                    ],
-                    startPoint: .top, endPoint: .bottom
-                )
-                .padding(.top, fadeHeight / 2)
-                .background(alignment: .top) { Color.black.frame(height: fadeHeight / 2) }
-            } else {
-                // Darkens the glass just enough for white text to keep its contrast over a white window.
-                Color.black.opacity(0.3)
-                Color.black.opacity(shadesPage ? 0.5 : 0).padding(.top, fadeHeight / 2)
-                if fadeHeight > 0 {
-                    LinearGradient(
-                        stops: [
-                            .init(color: .black, location: 0),
-                            .init(color: .black, location: 0.5),
-                            .init(color: .black.opacity(0), location: 1),
-                        ],
-                        startPoint: .top, endPoint: .bottom
-                    )
-                    .frame(height: fadeHeight)
-                }
-                // The bright edge glass catches, so the panel stands out from a dark desktop. The notch's
-                // own outline clips the outer half.
-                NotchShape(radii)
-                    .stroke(LinearGradient(colors: [.white.opacity(0), .white.opacity(0.35)], startPoint: .top, endPoint: .bottom), lineWidth: 2)
-            }
+            if theme == .liquidGlass { glass } else { frost }
         }
         .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private var frost: some View {
+        if isSnapshot {
+            Color.black.opacity(0.34) // how much the real blur darkens a white window
+        } else {
+            BackdropEffect()
+        }
+        // One fade under the cutout, the same on every page so nothing jumps between them: matte
+        // black easing into a grey blur, still dark enough for grey labels over a white window.
+        LinearGradient(
+            stops: [
+                .init(color: .black, location: 0),
+                .init(color: Color(white: 0.06).opacity(0.78), location: 0.5),
+                .init(color: Color(white: 0.12).opacity(0.64), location: 1),
+            ],
+            startPoint: .top, endPoint: .bottom
+        )
+        .padding(.top, cutout.height)
+        .background(alignment: .top) { Color.black.frame(height: cutout.height) }
+    }
+
+    @ViewBuilder private var glass: some View {
+        // Apple's glass always blurs. Past 75% transparency it thins out over the desktop itself, so the
+        // last stretch of the slider gets sharp instead of only brighter.
+        let clearness = max(0, 1 - 2 * glassShade)
+        ZStack {
+            if isSnapshot {
+                Color.black.opacity(0.45) // how much the real glass darkens a white window
+            } else {
+                // As wide as the notch's top curves: the glass draws a dark hairline around itself, which would
+                // cut through them if it started at the notch's sides. Its top corners hide above the screen.
+                GlassEffect(cornerRadius: radii.bottom)
+                    .padding(.top, -2 * radii.bottom)
+            }
+            // Takes the same amount of light off every color. A black tint would mix grey into the desktop's
+            // colors; this darkens a white window as much and leaves them vivid, as Control Center does.
+            Color(white: 1 - (shadesPage ? 0.23 : 0.14) * glassShade).blendMode(.plusDarker)
+            // Lifts only what is nearly black, so the glass still shows over a dark desktop.
+            Color(white: 0.06).blendMode(.lighten)
+        }
+        .opacity(1 - 0.65 * clearness)
+        // The thinned glass dims less by itself: this keeps white text visible.
+        Color.black.opacity(0.15 * clearness)
+        // Shades the row of tabs, where the glass meets the screen's black edge and the cutout.
+        LinearGradient(colors: [.black.opacity(0.25 + 0.25 * glassShade), .black.opacity(0)], startPoint: .top, endPoint: .bottom)
+            .frame(height: cutout.height * 2)
+        // The cutout stays black, as in the closed notch, with a soft shade that seats it in the glass.
+        let corner = min(14, cutout.height / 2)
+        UnevenRoundedRectangle(bottomLeadingRadius: corner, bottomTrailingRadius: corner, style: .continuous)
+            .fill(.black)
+            .frame(width: cutout.width, height: cutout.height)
+            .shadow(color: .black.opacity(0.5), radius: 12)
+        // The bright edge glass catches, so the panel stands out from a dark desktop. The notch's
+        // own outline clips the outer half.
+        NotchShape(radii)
+            .stroke(LinearGradient(colors: [.white.opacity(0), .white.opacity(0.4)], startPoint: .top, endPoint: .bottom), lineWidth: 2)
     }
 }
 

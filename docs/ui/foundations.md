@@ -34,16 +34,18 @@ App icons shown in the notch (the playing app, the media apps menu) are drawn **
 
 Monochrome is the default and the look every rule in this guide describes. A theme (`NotchTheme`,
 `Sources/NotchCore/NotchTheme.swift`, picked under Notch › Theme) only swaps the **surface behind**
-the open notch for `ThemeBackdrop`; the app window is Monochrome in every theme, and text and controls stay white on dark. Muted labels stay readable over white windows: Frosted's fade stays dark enough on its own, and under Liquid Glass Home cards add a dark backing.
+the open notch for `ThemeBackdrop`; the app window is Monochrome in every theme, and text and controls stay white on dark. Muted labels stay readable over white windows: Frosted's fade stays dark enough on its own, and under Liquid Glass the panel's tint and Home's smoked tiles do it (at least 3:1 for muted labels; `NotchThemeTests` checks both).
 
 | Theme | Open notch |
 | --- | --- |
 | Monochrome | `Color.black` |
 | Frosted | Matte black at the cutout easing into a see-through grey blur, the same on every page, with a thin light edge. Home cards are flat panes; cards and notch buttons take a hairline. |
-| Liquid Glass | `NSGlassEffectView` (macOS 26) under a light black tint, with a 1 pt bright edge; Frosted on older Macs. The glass takes in the desktop by itself, so nothing (a blur, say) goes under it in the same window |
+| Liquid Glass | `NSGlassEffectView` (macOS 26) up to the top of the screen, with only the cutout black, and a 1 pt bright edge; Frosted on older Macs. Modeled on Control Center: the tint is a `.plusDarker` blend, which takes light off without mixing grey into the desktop's colors. Home cards are smoked tiles; cards and notch buttons take a rim that catches light at two corners. The glass takes in the desktop by itself, so nothing (a blur, say) goes under it in the same window |
 
 - The closed notch, the compact notch and its ears are **pure black in every theme**.
 - Reduce transparency or Increase contrast draws every theme as Monochrome; the choice is kept, and the Theme card says why.
+- A card or button gets its themed edge from `SurfaceEdge`; read `\.surfaceTheme` for its fill. Blend modes work only in `ThemeBackdrop`: page content is drawn as its own layer, with no desktop to blend with, so tiles there use plain fills.
+- Liquid Glass has a Transparency slider (`ThemeSettings.glassTransparency`, shown only while that theme is drawn). It scales every shade over the glass through `glassShade`; the 3:1 floor holds at its default, 50%. From 75% to 100% the glass also thins out, so the desktop shows sharp, not only brighter.
 - The backdrop never moves or animates; changing theme cross-fades.
 - A see-through panel's drop shadow is `OutlineShadow`: a shadow on the panel itself would fall from every layer and show through as smudges.
 - The backdrop fades in under the closed notch's black and leaves only once that black is back, so sharp text behind never flashes through.

@@ -367,6 +367,62 @@ struct MonochromeSlider: View {
     }
 }
 
+/// A number set with a slider: its value beside the title, and a way back to the recommended one.
+struct SliderRow: View {
+    let title: String
+    let subtitle: String
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    /// The default; a way back to it shows once the value moves away.
+    let recommended: Double
+    /// The value in words, like "150 ms".
+    let label: (Double) -> String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(spacing: 14) {
+            HStack(alignment: .firstTextBaseline, spacing: 24) {
+                SettingsRowLabel(title: title, subtitle: subtitle)
+                HStack(spacing: 8) {
+                    if value != recommended {
+                        Button(String(localized: "Reset")) {
+                            withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { value = recommended }
+                        }
+                        .buttonStyle(.plain)
+                        .font(.app(size: 12.5, weight: .medium))
+                        .foregroundStyle(AppPalette.secondaryText)
+                        .help(Text("Back to the recommended \(label(recommended))"))
+                        .accessibilityLabel(Text("Reset \(title)"))
+                        .accessibilityHint(Text("Goes back to the recommended \(label(recommended))."))
+                        .transition(.opacity)
+                    }
+                    valuePill
+                }
+                .animation(.easeInOut(duration: 0.15), value: value == recommended)
+            }
+            MonochromeSlider(
+                value: $value,
+                range: range,
+                accessibilityLabel: title,
+                accessibilityValue: label(value)
+            )
+        }
+        .padding(.bottom, 4)
+        .settingsRowPadding()
+    }
+
+    private var valuePill: some View {
+        Text(label(value))
+            .font(.app(size: 13, weight: .semibold))
+            .monospacedDigit()
+            .padding(.horizontal, 10)
+            .frame(height: 26)
+            .background(AppPalette.hover, in: Capsule())
+            .overlay(PillOutline(color: AppPalette.hairline))
+            .accessibilityHidden(true)
+    }
+}
+
 /// A quiet glass capsule with a hairline border, for secondary actions.
 struct PillButtonStyle: ButtonStyle {
     /// Keeps the hovered look, for a button whose menu or list is open.
