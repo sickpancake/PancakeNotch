@@ -316,8 +316,8 @@ struct GitHubCenterTests {
         #expect(box.call(at: 1) == ["run", "rerun", "222", "--repo", "acme/app", "--failed"])
     }
 
-    @Test(arguments: ["pr", "run"])
-    func disablingGitHubDuringRerunPreventsFurtherCommands(_ pausedCommand: String) async throws {
+    @Test(arguments: ["pr", "run"], [false, true])
+    func disablingGitHubDuringRerunPreventsFurtherCommands(_ pausedCommand: String, reenable: Bool) async throws {
         let checks = Data(#"[{"bucket":"fail","link":"https://github.com/acme/app/actions/runs/222/job/2"}]"#.utf8)
         let lookup = CloudCommand.Output(status: 1, data: checks)
         let box = ResponseBox(output: lookup)
@@ -334,6 +334,7 @@ struct GitHubCenterTests {
         #expect(gate.hasStarted)
         settings.isEnabled = false
         center.stop()
+        settings.isEnabled = reenable
         gate.open()
         for _ in 0..<100 where !center.rerunning.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
         #expect(center.rerunning.isEmpty)
