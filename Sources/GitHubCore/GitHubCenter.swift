@@ -26,6 +26,7 @@ public final class GitHubCenter {
     @ObservationIgnored private let run: CloudCommand.Run
     @ObservationIgnored private let loginBinary: URL?
     @ObservationIgnored private let refreshInterval: TimeInterval
+    @ObservationIgnored private var session = 0
     @ObservationIgnored private var loop: Task<Void, Never>?
     @ObservationIgnored private var observers: [(NotificationCenter, any NSObjectProtocol)] = []
     @ObservationIgnored private var loginProcess: Process?
@@ -136,6 +137,7 @@ public final class GitHubCenter {
     }
 
     public func stop() {
+        session += 1
         loop?.cancel()
         loop = nil
         loginProcess?.terminate()
@@ -282,11 +284,14 @@ public final class GitHubCenter {
             return
         }
         rerunning.insert(request.id)
-        Task { [weak self] in
+        Task { [weak self, session] in
             guard let self else { return }
             defer { self.rerunning.remove(request.id) }
+            guard settings.isEnabled, self.session == session else { return }
             let number = String(request.number)
-            guard let checksOutput = await run(.gh, ["pr", "checks", number, "--repo", request.repo, "--json", "bucket,link"]) else {
+            let checksOutput = await run(.gh, ["pr", "checks", number, "--repo", request.repo, "--json", "bucket,link"])
+            guard settings.isEnabled, self.session == session else { return }
+            guard let checksOutput else {
                 problem = String(localized: "The GitHub CLI isn't installed.", comment: "GitHub CLI missing while rerunning checks")
                 return
             }
@@ -296,7 +301,9 @@ public final class GitHubCenter {
                     : checksOutput.message.trimmingCharacters(in: .whitespacesAndNewlines)
                 return
             }
-            guard let rerunOutput = await run(.gh, ["run", "rerun", runID, "--repo", request.repo, "--failed"]) else {
+            let rerunOutput = await run(.gh, ["run", "rerun", runID, "--repo", request.repo, "--failed"])
+            guard settings.isEnabled, self.session == session else { return }
+            guard let rerunOutput else {
                 problem = String(localized: "The GitHub CLI isn't installed.", comment: "GitHub CLI missing while rerunning checks")
                 return
             }
@@ -330,12 +337,12 @@ public final class GitHubCenter {
     }
 
     private func performRefresh() async {
-        guard loginProcess == nil, !isRefreshing else { return }
+        guard settings.isEnabled, loginProcess == nil, !isRefreshing else { return }
         isRefreshing = true
         defer { isRefreshing = false }
         let output = await run(.gh, ["api", "graphql", "-f", "query=\(GitHubGraphQL.query)"])
         // A request already in flight must not knock a waiting device sign-in back to Connect.
-        guard loginProcess == nil else { return }
+        guard settings.isEnabled, loginProcess == nil else { return }
         guard let output else {
             connection = .missingCLI
             pullRequests = []
