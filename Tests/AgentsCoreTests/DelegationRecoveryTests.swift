@@ -100,6 +100,25 @@ struct DelegationRecoveryTests {
         #expect(DelegatedHelpers().parent(of: "Not actually delegated", among: [("p", parent)]) == nil)
     }
 
+    @Test func aWrappedCallIsConfirmedByALaterResultAmongOtherToolOutputs() throws {
+        func output(_ id: String, _ text: String) throws -> String {
+            try json(["type": "response_item", "payload": ["type": "custom_tool_call_output", "call_id": id,
+                      "output": [["type": "input_text", "text": text]]]])
+        }
+        let parent = try file([
+            try output("earlier", "nothing to do with it"),
+            try json(["type": "response_item", "payload": ["type": "custom_tool_call", "name": "exec", "call_id": "exec1",
+                      "input": #"text(await tools.mcp__t3_code__delegate_task({task:"Review later"}));"#]]),
+            try output("unrelated", String(repeating: "a", count: 300_000)),
+        ])
+        let matcher = DelegatedHelpers()
+        #expect(matcher.parent(of: "Review later", among: [("codex:p", parent)]) == nil)
+        try append(output("exec1", try json(["taskId": "task", "childThreadId": "host-child"])), to: parent)
+        #expect(matcher.parent(of: "Review later", among: [("codex:p", parent)])?.parentID == "codex:p")
+        // A new candidate replays the saved call and result.
+        #expect(matcher.resolve(["a": "Review later", "b": "Something else"], among: [("codex:p", parent)])["a"]?.parentID == "codex:p")
+    }
+
     @Test func aSingleCallCannotBeAssignedToTwoIdenticalChildren() throws {
         let parent = try file([call("Identical task")])
         #expect(DelegatedHelpers().resolve(["a": "Identical task", "b": "Identical task"], among: [("p", parent)]).isEmpty)

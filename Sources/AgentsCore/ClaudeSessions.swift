@@ -242,7 +242,8 @@ enum JSONLines {
     }
 
     /// The same, also giving each line's offset in the file. Each 256 KB piece is let go once its lines
-    /// are read, so a long history streams in a few hundred KB rather than piling up until the end.
+    /// are read, so a long history streams in a few hundred KB rather than piling up until the end. The
+    /// line's bytes are only valid during the call: copy what has to be kept.
     @discardableResult
     static func read(_ url: URL, from offset: UInt64, maxLine: Int = 16 * 1024 * 1024,
                      spanningLineFilter: (length: Int, accepts: (Data) -> Bool)? = nil,
@@ -253,7 +254,7 @@ enum JSONLines {
         try? handle.seek(toOffset: offset)
         var position = offset
         var chunkOffset = offset
-        var pending = Data()
+        let pending = LineBuffer(capacity: maxLine)
         var skipping = false
         var stopped = false
         func rejectsPrefix(with bytes: Data) -> Bool {
@@ -261,7 +262,7 @@ enum JSONLines {
             guard let filter = spanningLineFilter, pending.count < filter.length,
                   pending.count + bytes.count >= filter.length else { return false }
             let head = bytes.prefix(filter.length - pending.count)
-            return !filter.accepts(pending.isEmpty ? head : pending + head)
+            return !filter.accepts(pending.count == 0 ? head : pending.line + head)
         }
         while !stopped, shouldContinue() {
             let more: Bool = autoreleasepool {
@@ -280,14 +281,14 @@ enum JSONLines {
                     guard shouldContinue() else { stopped = true; return false }
                     if !skipping, pending.count + (offset - start) <= maxLine {
                         // The line starts just after the previous complete one.
-                        if pending.isEmpty {
+                        if pending.count == 0 {
                             lineAt(chunk[lineStart..<newline], position)
                         } else if !rejectsPrefix(with: chunk[lineStart..<newline]) {
                             pending.append(chunk[lineStart..<newline])
-                            lineAt(pending, position)
+                            lineAt(pending.line, position)
                         }
                     }
-                    pending.removeAll(keepingCapacity: true)
+                    pending.removeAll()
                     skipping = false
                     position = chunkOffset + UInt64(offset + 1)
                     start = offset + 1
@@ -308,5 +309,36 @@ enum JSONLines {
         }
         // Just after the last newline. An unfinished line, even an oversized one, is retried intact.
         return position
+    }
+
+    /// A line that arrives in pieces, kept in pages of its own rather than in malloc's: malloc holds on to
+    /// freed large blocks and they still count against the app (reading a long history left 70 MB there),
+    /// while unmapping returns these at once. Pages that are never written cost nothing.
+    private final class LineBuffer {
+        private let capacity: Int
+        private var bytes: UnsafeMutableRawPointer?
+        private(set) var count = 0
+
+        init(capacity: Int) { self.capacity = capacity }
+
+        /// The caller keeps the total within `capacity`.
+        func append(_ data: Data) {
+            guard !data.isEmpty else { return }
+            if bytes == nil {
+                let pages = mmap(nil, capacity, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE, -1, 0)
+                precondition(pages != MAP_FAILED, "Out of memory")
+                bytes = pages
+            }
+            data.copyBytes(to: UnsafeMutableRawBufferPointer(start: bytes! + count, count: data.count))
+            count += data.count
+        }
+
+        func removeAll() { count = 0 }
+
+        /// What's there, without copying it. Only valid until the next change: a reader decodes its line
+        /// and lets it go.
+        var line: Data { Data(bytesNoCopy: bytes!, count: count, deallocator: .none) }
+
+        deinit { if let bytes { munmap(bytes, capacity) } }
     }
 }

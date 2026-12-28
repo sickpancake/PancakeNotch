@@ -32,6 +32,8 @@ final class DelegatedHelpers: @unchecked Sendable {
         /// those, never the whole history, and no task text stays in memory.
         var records: [(offset: UInt64, length: Int)] = []
     }
+    private static let delegateMark = Data("delegate_task".utf8)
+    private static let outputMark = Data("custom_tool_call_output".utf8)
     private var files: [String: FileState] = [:]
     private(set) var ambiguousIDs: Set<String> = []
     private var queries: [String: String] = [:]
@@ -77,7 +79,10 @@ final class DelegatedHelpers: @unchecked Sendable {
                 needsDiskCheck = size > state.offset
             }
             func consume(_ line: Data, at offset: UInt64?) {
-                guard line.range(of: Data("delegate_task".utf8)) != nil || line.range(of: Data("custom_tool_call_output".utf8)) != nil else { return }
+                // A tool's saved output only matters while a delegate call waits for it. Decoding every
+                // other one (megabytes each) is what made the footprint jump at launch.
+                guard line.range(of: Self.delegateMark) != nil
+                    || (!state.pending.isEmpty && line.range(of: Self.outputMark) != nil) else { return }
                 let wrapper = Self.wrapper(line)
                 let tasks = Self.delegatedTasks(line)
                 var additions: [String: [Evidence]] = [:]
