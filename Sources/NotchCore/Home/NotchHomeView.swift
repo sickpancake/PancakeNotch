@@ -279,7 +279,7 @@ public struct HomeWidgetCard<Content: View>: View {
                 case .frosted: card.fill(Color(white: isLit ? 0.55 : 0.25).opacity(0.22))
                 // Smoked glass, lit from above: keeps secondary labels readable even over a white window.
                 case .liquidGlass:
-                    card.fill(.black.opacity((isLit ? 0.1 : 0.2) * glassShade))
+                    card.fill(.black.opacity((isLit ? 0.15 : 0.25) * glassShade))
                     card.fill(LinearGradient(colors: [.white.opacity(0.08), .white.opacity(0.02)], startPoint: .top, endPoint: .bottom))
                 }
             }
