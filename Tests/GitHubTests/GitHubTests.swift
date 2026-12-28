@@ -205,13 +205,17 @@ struct GitHubCenterTests {
         #expect(alerts.map(\.kind) == [.reviewRequested])
     }
 
-    @Test func manualRefreshChecksSignInWhileTheModuleIsOff() async throws {
+    @Test func manualRefreshWaitsUntilTheModuleIsEnabled() async throws {
         let payload = GitHubGraphQLTests().dataForCenter(review: false)
         let box = ResponseBox(output: CloudCommand.Output(status: 0, data: payload))
         let settings = GitHubSettings(defaults: try #require(UserDefaults(suiteName: "GitHubCenterTests.\(UUID().uuidString)")))
         let center = GitHubCenter(settings: settings, run: { _, arguments in box.next(arguments) })
         #expect(!settings.isEnabled)
+        center.refresh()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(box.callCount == 0)
 
+        settings.isEnabled = true
         await waitForRefresh(center)
         #expect(center.connection == .signedIn("you"))
         #expect(box.callCount == 1)
@@ -274,6 +278,7 @@ struct GitHubCenterTests {
         defer { try? FileManager.default.removeItem(at: fake.folder) }
         let gate = RefreshGate(output: CloudCommand.Output(status: 1, data: Data(), message: "You are not logged into any GitHub hosts."))
         let settings = GitHubSettings(defaults: try #require(UserDefaults(suiteName: "GitHubCenterTests.\(UUID().uuidString)")))
+        settings.isEnabled = true
         let center = GitHubCenter(settings: settings, run: { _, _ in await gate.next() }, loginBinary: fake.binary)
 
         center.refresh()
@@ -309,6 +314,30 @@ struct GitHubCenterTests {
 
         #expect(box.call(at: 0) == ["pr", "checks", "21", "--repo", "acme/app", "--json", "bucket,link"])
         #expect(box.call(at: 1) == ["run", "rerun", "222", "--repo", "acme/app", "--failed"])
+    }
+
+    @Test(arguments: ["pr", "run"])
+    func disablingGitHubDuringRerunPreventsFurtherCommands(_ pausedCommand: String) async throws {
+        let checks = Data(#"[{"bucket":"fail","link":"https://github.com/acme/app/actions/runs/222/job/2"}]"#.utf8)
+        let lookup = CloudCommand.Output(status: 1, data: checks)
+        let box = ResponseBox(output: lookup)
+        let gate = RefreshGate(output: pausedCommand == "pr" ? lookup : CloudCommand.Output(status: 0, data: Data()))
+        let settings = GitHubSettings(defaults: try #require(UserDefaults(suiteName: "GitHubCenterTests.\(UUID().uuidString)")))
+        settings.isEnabled = true
+        let center = GitHubCenter(settings: settings, run: { _, arguments in
+            if arguments.first == pausedCommand { return await gate.next() }
+            return box.next(arguments)
+        })
+        let request = try #require(GitHubCenter.practice().pullRequests.first { $0.checks == .failed && !$0.needsReview })
+        center.rerun(request)
+        for _ in 0..<100 where !gate.hasStarted { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(gate.hasStarted)
+        settings.isEnabled = false
+        center.stop()
+        gate.open()
+        for _ in 0..<100 where !center.rerunning.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(center.rerunning.isEmpty)
+        #expect(box.callCount == (pausedCommand == "pr" ? 0 : 1))
     }
 
     @Test func rerunFailureSurfacesTheCLIError() async throws {

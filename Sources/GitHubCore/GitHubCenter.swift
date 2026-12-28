@@ -285,6 +285,7 @@ public final class GitHubCenter {
         Task { [weak self] in
             guard let self else { return }
             defer { self.rerunning.remove(request.id) }
+            guard settings.isEnabled else { return }
             let number = String(request.number)
             guard let checksOutput = await run(.gh, ["pr", "checks", number, "--repo", request.repo, "--json", "bucket,link"]) else {
                 problem = String(localized: "The GitHub CLI isn't installed.", comment: "GitHub CLI missing while rerunning checks")
@@ -296,6 +297,7 @@ public final class GitHubCenter {
                     : checksOutput.message.trimmingCharacters(in: .whitespacesAndNewlines)
                 return
             }
+            guard settings.isEnabled else { return }
             guard let rerunOutput = await run(.gh, ["run", "rerun", runID, "--repo", request.repo, "--failed"]) else {
                 problem = String(localized: "The GitHub CLI isn't installed.", comment: "GitHub CLI missing while rerunning checks")
                 return
@@ -330,12 +332,12 @@ public final class GitHubCenter {
     }
 
     private func performRefresh() async {
-        guard loginProcess == nil, !isRefreshing else { return }
+        guard settings.isEnabled, loginProcess == nil, !isRefreshing else { return }
         isRefreshing = true
         defer { isRefreshing = false }
         let output = await run(.gh, ["api", "graphql", "-f", "query=\(GitHubGraphQL.query)"])
         // A request already in flight must not knock a waiting device sign-in back to Connect.
-        guard loginProcess == nil else { return }
+        guard settings.isEnabled, loginProcess == nil else { return }
         guard let output else {
             connection = .missingCLI
             pullRequests = []
