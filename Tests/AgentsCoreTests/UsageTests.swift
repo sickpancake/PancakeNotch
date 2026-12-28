@@ -277,6 +277,17 @@ struct UsageLogTests {
         #expect(end == UInt64(text.utf8.count + 6))
     }
 
+    @Test func jsonLinesPiecesTogetherOneLongLineAfterAnother() throws {
+        let file = try temporaryFolder().appending(path: "large.jsonl")
+        // Each long line spans several chunks and is shorter than the one before, so leftovers would show.
+        let written = [String(repeating: "ab", count: 500_000), String(repeating: "c", count: 600_000), "short",
+                       String(repeating: "d", count: 300_000)]
+        try Data((written.joined(separator: "\n") + "\n").utf8).write(to: file)
+        var lines: [String] = []
+        _ = JSONLines.read(file, from: 0) { lines.append(String(decoding: $0, as: UTF8.self)) }
+        #expect(lines == written)
+    }
+
     @Test func codexPrefixFilteringPreservesUsageAndByteOffsets() throws {
         let file = try temporaryFolder().appending(path: "rollout-test.jsonl")
         let chunk = 256 * 1024

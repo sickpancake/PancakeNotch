@@ -26,6 +26,7 @@ so write them for people using the app: short, plain, no code talk.
 - **Tidier menus.** The menu bar icon has a new **Settings…** item, and right-clicking a module tab or Library tile now opens a menu that matches the notch.
 - **Safer disconnecting.** Removing a usage hub or cloud account now takes a second click. Accounts from a CLIProxyAPI hub also get a **Disconnect** button in AI Usage, which removes that account from the hub.
 - **More private and secure.** Only your user account can now open PancakeNotch's data folder, where your Shelf items, notes and usage history are kept. The updater has new security fixes too.
+- **Much less memory with a long chat history.** With months of Claude Code or Codex chats on your Mac, PancakeNotch could use over 100 MB after starting and keep it. It now reads the same history without holding on to that memory.
 - **Fixes and polish.** Buttons that swap icons, like Play and Pause, no longer make memory use jump, titles no longer cover buttons in the practice notch, and Esc in the usage hub form closes only the form. **Copy Version** includes your macOS version, **Search…** is dimmed while a settings sheet is open, VoiceOver reads search results once you stop typing, and the GitHub CLI is also found in `~/.homebrew`.
 
 ## 0.7.0
