@@ -180,7 +180,8 @@ struct UsageHubTests {
         #expect(!String(decoding: metadata, as: UTF8.self).contains("fixture-key"))
 
         center.refreshAll()
-        try await waitUntil { center.readings[hub.id]?.checkedAt != nil }
+        await center.waitForRefresh(hub)
+        #expect(center.readings[hub.id]?.checkedAt != nil)
         #expect(center.readings[hub.id]?.accounts.map(\.id) == ["fixture"])
         #expect(await feed.calls == 1)
 
@@ -192,7 +193,8 @@ struct UsageHubTests {
 
         tokens.isReadable = true
         center.refresh(hub)
-        try await waitUntil { center.readings[hub.id]?.problem != nil }
+        await center.waitForRefresh(hub)
+        #expect(center.readings[hub.id]?.problem == UsageHubError.unavailable.message)
         #expect(await feed.calls == 2)
         #expect(center.readings[hub.id]?.accounts.map(\.id) == ["fixture"])
         #expect(center.readings[hub.id]?.isRefreshing == false)
@@ -207,14 +209,6 @@ struct UsageHubTests {
         #expect(try tokens.read() == nil)
         #expect(center.readings[hub.id] == nil)
         #expect(UsageHubs(defaults: defaults).connections.isEmpty)
-    }
-
-    @MainActor private func waitUntil(_ condition: () -> Bool) async throws {
-        let clock = ContinuousClock()
-        // Generous: CI runs every suite at once and the main actor can wait seconds for a turn.
-        let deadline = clock.now + .seconds(10)
-        while !condition() && clock.now < deadline { try await clock.sleep(for: .milliseconds(5)) }
-        try #require(condition())
     }
 
     private func hub(_ kind: UsageHub.Kind, _ address: String) throws -> UsageHub {
