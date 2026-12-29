@@ -141,7 +141,7 @@ enum AppSearchCatalog {
                     String(localized: "check for updates, automatically, new version, upgrade, check now", comment: "Search words")),
 
             setting("notch.theme", String(localized: "Theme"), on: .notch,
-                    String(localized: "appearance, look, frosted, blur, liquid glass, transparent, see-through, monochrome, black, color, colour", comment: "Search words")),
+                    String(localized: "appearance, look, frosted, blur, liquid glass, transparent, transparency, see-through, opacity, clear, tint, monochrome, black, color, colour", comment: "Search words")),
             setting("notch.virtualNotch", String(localized: "Show the virtual notch"), on: .notch,
                     String(localized: "notchless, no notch, virtual notch, older macbook, menu bar, hover", comment: "Search words")),
             setting("notch.clickOnly", String(localized: "Open on click only"), on: .notch,

@@ -93,14 +93,15 @@ struct NotchView: View {
         let theme = snapshotTheme ?? ThemeSettings.shared.theme.resolved(
             reduceTransparency: reduceTransparency, increaseContrast: contrast == .increased
         )
+        let glassShade = ThemeSettings.shared.glassShade
         // Only the open notch is themed; closed and compact stay pure black like the camera cutout.
         let isThemed = state == .expanded && theme != .monochrome
         let isFrosted = isThemed && theme == .frosted
         return ZStack(alignment: .top) {
             if isThemed {
-                ThemeBackdrop(theme: theme, fadeHeight: layout.geometry.notchRect.height * 2,
+                ThemeBackdrop(theme: theme, cutout: layout.geometry.notchRect.size,
                               isSnapshot: model.snapshotClock != nil, shadesPage: !model.showsHome || layout.showsMissedPeekStrip,
-                              radii: layout.radii(for: state))
+                              glassShade: glassShade, radii: layout.radii(for: state))
                     .id(theme)
                     // In before the black above has faded away, out after it's back: with both half faded,
                     // sharp text behind the notch would flash through.
@@ -110,8 +111,8 @@ struct NotchView: View {
             // Fades away over the backdrop as the notch opens, and back before it closes.
             Color.black.opacity(isThemed ? 0 : 1)
             content(layout: layout, state: state)
-                .environment(\.hasTranslucentBackdrop, isThemed)
-                .environment(\.hasFrostedSurfaces, isFrosted)
+                .environment(\.surfaceTheme, isThemed ? theme : .monochrome)
+                .environment(\.glassShade, glassShade)
             if ears.left != nil || ears.right != nil {
                 CompactEarsView(left: ears.left, right: ears.right,
                                 overflow: model.earOverflow,

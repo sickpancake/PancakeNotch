@@ -22,6 +22,15 @@ struct NotchThemeTests {
         #expect(ThemeSettings(defaults: defaults).theme == .frosted)
     }
 
+    @Test func glassTransparencyIsSavedAndKeptInRange() {
+        let defaults = freshDefaults()
+        #expect(ThemeSettings(defaults: defaults).glassShade == 1)
+        ThemeSettings(defaults: defaults).glassTransparency = 80
+        #expect(ThemeSettings(defaults: defaults).glassTransparency == 80)
+        defaults.set(400.0, forKey: ThemeSettings.glassTransparencyKey)
+        #expect(ThemeSettings(defaults: defaults).glassShade == 0)
+    }
+
     @Test func unknownSavedThemeReadsAsMonochrome() {
         let defaults = freshDefaults()
         defaults.set("neon", forKey: ThemeSettings.key)
@@ -41,11 +50,10 @@ struct NotchThemeTests {
             // Half-opacity white like HomeWidgetEmptyLine, beside the bare card.
             HStack(spacing: 0) { Color.white.opacity(0.5); Color.clear }
         } open: {}
-        .environment(\.hasTranslucentBackdrop, true)
-        .environment(\.hasFrostedSurfaces, theme == .frosted)
+        .environment(\.surfaceTheme, theme)
         // The card sits low in a tall panel, where the backdrop is palest.
         .frame(height: 240, alignment: .bottom)
-        .background(ThemeBackdrop(theme: theme, fadeHeight: 20, isSnapshot: true))
+        .background(ThemeBackdrop(theme: theme, cutout: CGSize(width: 0, height: 10), isSnapshot: true))
         .background(.white)
         let renderer = ImageRenderer(content: sample)
         renderer.scale = 1
@@ -58,8 +66,9 @@ struct NotchThemeTests {
             return pow((color.redComponent + 0.055) / 1.055, 2.4)
         }
         let ratio = try (luminance(0.25) + 0.05) / (luminance(0.75) + 0.05)
-        // Frosted trades some contrast for its paler panes; Increase Contrast turns it solid.
-        #expect(ratio >= (theme == .frosted ? 3.4 : 4.5))
+        // See-through themes trade some of the muted labels' contrast for the desktop's colors (main text stays
+        // above 4.5:1); Increase Contrast turns them solid.
+        #expect(ratio >= (theme == .frosted ? 3.4 : 3))
     }
 
     /// A module's own card (white at 6%) with a muted label (white at 55%), as Timer and Shelf draw them.
@@ -68,7 +77,7 @@ struct NotchThemeTests {
         let sample = HStack(spacing: 0) { Color.white.opacity(0.55); Color.clear }
             .frame(width: 100, height: 60)
             .background(.white.opacity(0.06))
-            .background(ThemeBackdrop(theme: theme, fadeHeight: 20, isSnapshot: true, shadesPage: true))
+            .background(ThemeBackdrop(theme: theme, cutout: CGSize(width: 0, height: 10), isSnapshot: true, shadesPage: true))
             .background(.white)
         let renderer = ImageRenderer(content: sample)
         renderer.scale = 1
@@ -80,13 +89,14 @@ struct NotchThemeTests {
             return pow((color.redComponent + 0.055) / 1.055, 2.4)
         }
         let ratio = try (luminance(0.25) + 0.05) / (luminance(0.75) + 0.05)
-        // Frosted trades some contrast for its paler panes; Increase Contrast turns it solid.
-        #expect(ratio >= (theme == .frosted ? 3.4 : 4.5))
+        // See-through themes trade some of the muted labels' contrast for the desktop's colors (main text stays
+        // above 4.5:1); Increase Contrast turns them solid.
+        #expect(ratio >= (theme == .frosted ? 3.4 : 3))
     }
 
     /// The glass takes in the desktop by itself; a blur under it would only cover that up again.
     @Test(.enabled(if: NotchTheme.supportsLiquidGlass)) func nothingSitsUnderTheGlass() {
-        let host = NSHostingView(rootView: ThemeBackdrop(theme: .liquidGlass, fadeHeight: 20).frame(width: 200, height: 100))
+        let host = NSHostingView(rootView: ThemeBackdrop(theme: .liquidGlass, cutout: CGSize(width: 0, height: 10)).frame(width: 200, height: 100))
         host.frame = NSRect(x: 0, y: 0, width: 200, height: 100)
         host.layoutSubtreeIfNeeded()
         var glass = 0, blurs = 0

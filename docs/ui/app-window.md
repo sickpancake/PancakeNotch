@@ -90,7 +90,7 @@ look.
 | One of 2–4 short options | `MonochromeSegmented(title:options:selection:)` | Chosen option is a white capsule with black text; reads as a Picker |
 | Any of several options | `MonochromeChips(title:options:selection:)` | Same look, several can be on; each reads as on/off |
 | One of a longer list | `MonochromeDropdown(title:sections:selection:onChoose:width:)` | A pill showing the choice, a dark list that scrolls, opens at the chosen row, arrow keys and Return work |
-| A number in a range | `MonochromeSlider(value:range:step:accessibilityLabel:accessibilityValue:)` | White fill on a grey rail, 18 pt knob, arrow keys step it. Usually with the value and a "recommended" mark beside it (`DelayRow`) |
+| A number in a range | `MonochromeSlider(value:range:step:accessibilityLabel:accessibilityValue:)` | White fill on a grey rail, 18 pt knob, arrow keys step it. In a settings card use `SliderRow`, which adds the value and a Reset to the recommended one |
 | A secondary action | `Button(…)` (gets `PillButtonStyle`) | Quiet glass capsule with a hairline outline, 13 semibold, min 30 high |
 | The main action | `.buttonStyle(ProminentPillButtonStyle())` | Solid white capsule, black text. At most one per card |
 | A link that leaves the app | `Label(…, systemImage: "arrow.up.right").labelStyle(TrailingIconLabelStyle())` | Text first, small arrow after |

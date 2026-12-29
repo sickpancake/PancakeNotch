@@ -230,22 +230,24 @@ struct NotchSettingsView: View {
                         .labelsHidden()
                 }
                 .searchTarget("notch.clickOnly")
-                DelayRow(
+                SliderRow(
                     title: String(localized: "Open after hovering for"),
                     subtitle: String(localized: "How long the pointer rests on the notch before it opens."),
                     value: $preferences.openDelayMilliseconds,
                     range: 0...1000,
-                    recommended: Preferences.defaultOpenDelay
+                    recommended: Preferences.defaultOpenDelay,
+                    label: { String(localized: "\(Int($0)) ms") }
                 )
                 .searchTarget("notch.openDelay")
                 .disabled(preferences.openOnClickOnly)
                 .opacity(preferences.openOnClickOnly ? 0.4 : 1)
-                DelayRow(
+                SliderRow(
                     title: String(localized: "Close after leaving for"),
                     subtitle: String(localized: "How long the notch stays open after the pointer leaves."),
                     value: $preferences.closeDelayMilliseconds,
                     range: 100...1500,
-                    recommended: Preferences.defaultCloseDelay
+                    recommended: Preferences.defaultCloseDelay,
+                    label: { String(localized: "\(Int($0)) ms") }
                 )
                 .searchTarget("notch.closeDelay")
             }
@@ -476,63 +478,6 @@ private func openingHint(_ opening: HomeOpening, homeIsOff: Bool) -> String {
         String(localized: "The module you used last. Something that needs you still comes first.")
     case .home:
         String(localized: "Your widgets. Something that needs you still comes first.")
-    }
-}
-
-private struct DelayRow: View {
-    let title: String
-    let subtitle: String
-    @Binding var value: Double
-    let range: ClosedRange<Double>
-    /// The default; a way back to it shows once the value moves away.
-    let recommended: Double
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        VStack(spacing: 14) {
-            HStack(alignment: .firstTextBaseline, spacing: 24) {
-                SettingsRowLabel(title: title, subtitle: subtitle)
-                HStack(spacing: 8) {
-                    if value != recommended {
-                        Button(String(localized: "Reset")) {
-                            withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { value = recommended }
-                        }
-                        .buttonStyle(.plain)
-                        .font(.app(size: 12.5, weight: .medium))
-                        .foregroundStyle(AppPalette.secondaryText)
-                        .help(Text("Back to the recommended \(Int(recommended)) ms"))
-                        .accessibilityLabel(Text("Reset \(title)"))
-                        .accessibilityHint(Text("Goes back to the recommended \(Int(recommended)) milliseconds."))
-                        .transition(.opacity)
-                    }
-                    valuePill
-                }
-                .animation(.easeInOut(duration: 0.15), value: value == recommended)
-            }
-            MonochromeSlider(
-                value: $value,
-                range: range,
-                accessibilityLabel: title,
-                accessibilityValue: label
-            )
-        }
-        .padding(.bottom, 4)
-        .settingsRowPadding()
-    }
-
-    private var valuePill: some View {
-        Text(label)
-            .font(.app(size: 13, weight: .semibold))
-            .monospacedDigit()
-            .padding(.horizontal, 10)
-            .frame(height: 26)
-            .background(AppPalette.hover, in: Capsule())
-            .overlay(PillOutline(color: AppPalette.hairline))
-            .accessibilityHidden(true)
-    }
-
-    private var label: String {
-        String(localized: "\(Int(value)) ms")
     }
 }
 

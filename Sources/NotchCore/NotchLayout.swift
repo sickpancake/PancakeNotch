@@ -29,7 +29,9 @@ public struct NotchLayout: Equatable, Sendable {
     /// Height of the taller expanded panel a module can ask for (the Shelf's editor and preview).
     public static let tallExpandedBodyHeight: CGFloat = 360
     /// Transparent margin around the expanded panel so its shadow isn't clipped.
-    public static let shadowPadding: CGFloat = 24
+    public static let shadowPadding: CGFloat = 44
+    /// The least of it kept at the sides on a screen too narrow for all of it (the practice notch).
+    static let minimumSideShadowPadding: CGFloat = 24
     /// Height of the strip a module can show under the compact notch for a moment (the new song).
     public static let peekStripHeight: CGFloat = 24
 
@@ -95,7 +97,7 @@ public struct NotchLayout: Equatable, Sendable {
             let peek = isPeeking ? Self.peekStripHeight : 0
             return CGSize(width: notch.width + 2 * compactEarWidth, height: geometry.compactHeight + peek)
         case .expanded:
-            let available = geometry.screenFrame.width - 2 * (Self.shadowPadding + radii(for: .expanded).top)
+            let available = geometry.screenFrame.width - 2 * (Self.minimumSideShadowPadding + radii(for: .expanded).top)
             let width = max(notch.width, min(Self.maxExpandedBodySize.width, available))
             // A taller panel keeps a third of the screen free below it.
             let taller: CGFloat = switch panelHeight {
@@ -135,8 +137,18 @@ public struct NotchLayout: Equatable, Sendable {
     /// This is what the pointer hovers.
     public func outlineFrame(for state: NotchState) -> CGRect {
         let window = windowFrame(for: state)
-        let padding = state == .expanded ? Self.shadowPadding : 0
-        return CGRect(x: window.minX + padding, y: window.minY + padding, width: window.width - 2 * padding, height: window.height - padding)
+        let padding = shadowPadding(for: state)
+        return CGRect(
+            x: window.minX + padding.width, y: window.minY + padding.height,
+            width: window.width - 2 * padding.width, height: window.height - padding.height
+        )
+    }
+
+    /// Room for the shadow at each side and below. The sides give way first, so the notch keeps its width.
+    private func shadowPadding(for state: NotchState) -> CGSize {
+        guard state == .expanded else { return .zero }
+        let free = (geometry.screenFrame.width - shapeSize(for: state).width) / 2
+        return CGSize(width: max(Self.minimumSideShadowPadding, min(Self.shadowPadding, free)), height: Self.shadowPadding)
     }
 
     /// The pointer is on the notch outline for a state (see `area(_:contains:)`).
@@ -154,9 +166,9 @@ public struct NotchLayout: Equatable, Sendable {
     /// notch and touching the top of the screen, so the window never covers more than it shows.
     public func windowFrame(for state: NotchState) -> CGRect {
         let shape = shapeSize(for: state)
-        let padding = state == .expanded ? Self.shadowPadding : 0
-        let width = shape.width + 2 * padding
-        let height = shape.height + padding
+        let padding = shadowPadding(for: state)
+        let width = shape.width + 2 * padding.width
+        let height = shape.height + padding.height
         return CGRect(
             x: geometry.notchRect.midX - width / 2,
             y: geometry.screenFrame.maxY - height,

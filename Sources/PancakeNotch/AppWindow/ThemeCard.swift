@@ -4,7 +4,7 @@ import SwiftUI
 /// Picks the theme (issue #166): three tiles, each a small picture of the open notch in that look.
 /// While Reduce transparency or Increase contrast is on, every theme draws solid and a row says so.
 struct ThemeCard: View {
-    var themes: ThemeSettings = .shared
+    @Bindable var themes: ThemeSettings = .shared
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -15,7 +15,7 @@ struct ThemeCard: View {
         SettingsCard(header: String(localized: "Theme"), footer: footer) {
             HStack(spacing: 12) {
                 ForEach(NotchTheme.allCases, id: \.self) { theme in
-                    ThemeTile(theme: theme, isSelected: themes.theme == theme) { themes.theme = theme }
+                    ThemeTile(theme: theme, isSelected: themes.theme == theme, glassShade: themes.glassShade) { themes.theme = theme }
                 }
             }
             .padding(.horizontal, AppMetrics.cardInset)
@@ -35,6 +35,16 @@ struct ThemeCard: View {
                             .labelStyle(TrailingIconLabelStyle())
                     }
                 }
+                .transition(.opacity)
+            } else if themes.theme == .liquidGlass, NotchTheme.supportsLiquidGlass {
+                SliderRow(
+                    title: String(localized: "Transparency"),
+                    subtitle: String(localized: "How much of what's behind shows through the blur. Clearer glass makes small grey text harder to read over white windows."),
+                    value: $themes.glassTransparency,
+                    range: 0...100,
+                    recommended: ThemeSettings.defaultGlassTransparency,
+                    label: { ($0 / 100).formatted(.percent.precision(.fractionLength(0))) }
+                )
                 .transition(.opacity)
             }
         }
@@ -59,13 +69,14 @@ struct ThemeCard: View {
 private struct ThemeTile: View {
     let theme: NotchTheme
     let isSelected: Bool
+    let glassShade: Double
     let choose: () -> Void
     @State private var isHovered = false
 
     var body: some View {
         Button(action: choose) {
             VStack(spacing: 8) {
-                ThemeSwatch(theme: theme)
+                ThemeSwatch(theme: theme, glassShade: glassShade)
                     .frame(height: 58)
                     .clipShape(.rect(cornerRadius: 9, style: .continuous))
                     .overlay {
@@ -104,6 +115,7 @@ private struct ThemeTile: View {
 /// A small open notch over a pretend desktop, in the theme's look.
 private struct ThemeSwatch: View {
     let theme: NotchTheme
+    let glassShade: Double
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -113,7 +125,8 @@ private struct ThemeSwatch: View {
                 if theme == .monochrome {
                     Color.black
                 } else {
-                    ThemeBackdrop(theme: theme, fadeHeight: 16, isSnapshot: true, radii: NotchRadii(top: 0, bottom: 9))
+                    ThemeBackdrop(theme: theme, cutout: CGSize(width: 36, height: 8), isSnapshot: true, glassShade: glassShade,
+                                  radii: NotchRadii(top: 0, bottom: 9))
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     Capsule().fill(.white).frame(width: 34, height: 3.5)
