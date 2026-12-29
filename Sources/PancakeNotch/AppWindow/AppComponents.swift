@@ -398,7 +398,7 @@ struct SliderRow: View {
                     }
                     valuePill
                 }
-                .animation(.easeInOut(duration: 0.15), value: value == recommended)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: value == recommended)
             }
             MonochromeSlider(
                 value: $value,
