@@ -185,7 +185,8 @@ private struct ProgressSegments: View {
             ForEach(0..<total, id: \.self) { index in
                 Capsule()
                     .fill(index < done ? AppPalette.ink : AppPalette.rail)
-                    .frame(width: 28, height: 4)
+                    .frame(maxWidth: 28) // shrinks in a small window, so the button beside it keeps its width
+                    .frame(height: 4)
             }
         }
         .padding(.top, 2)
