@@ -213,6 +213,10 @@ public final class UsageHubs {
         }
     }
 
+    func waitForRefresh(_ hub: UsageHub) async {
+        await tasks[hub.id]?.value
+    }
+
     func stop() {
         tasks.values.forEach { $0.cancel() }
         tasks = [:]
